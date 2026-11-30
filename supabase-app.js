@@ -496,17 +496,29 @@
     if (!creatureManager.isConnected) choreManager.after(creatureManager);
     if (creatureManager.nextElementSibling !== nextWeekCard) creatureManager.after(nextWeekCard);
     if (!form.querySelector('[data-repeat-weekly-field]')) { const repeat = document.createElement('label'); repeat.className = 'repeat-weekly-control'; repeat.dataset.repeatWeeklyField = 'true'; repeat.innerHTML = '<input type="checkbox" name="repeatWeekly"> Upprepa varje vecka'; form.insertBefore(repeat, form.querySelector('button[type="submit"]')); }
-    if (form.querySelector('[data-assignee-picker]')) return;
-    const picker = document.createElement('fieldset');
-    picker.className = 'assignee-picker';
-    picker.dataset.assigneePicker = 'true';
-    picker.innerHTML = `<legend>Tilldela till</legend>${data.members.map((m) => `<label><input type="checkbox" name="assignees" value="${escHtml(m.user_id)}" checked> ${escHtml(m.display_name)}</label>`).join('')}`;
+    let picker = form.querySelector('[data-assignee-picker]');
+    if (!picker) {
+      picker = document.createElement('fieldset');
+      picker.className = 'assignee-picker';
+      picker.dataset.assigneePicker = 'true';
+      picker.innerHTML = `<legend>Gemensamma ansvariga</legend>${data.members.map((m) => `<label><input type="checkbox" name="assignees" value="${escHtml(m.user_id)}" checked> ${escHtml(m.display_name)}</label>`).join('')}`;
+    }
+    picker.dataset.countAssignees = 'true';
     if (!form.querySelector('[name="difficulty"]')) {
       const field = document.createElement('label');
       field.innerHTML = 'Svårighetsgrad<select name="difficulty"><option value="Lätt">Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select>';
       form.insertBefore(field, form.querySelector('[data-assignee-picker]') || form.querySelector('button[type="submit"]'));
     }
-    form.insertBefore(picker, form.querySelector('button[type="submit"]'));
+    if (!picker.isConnected) form.insertBefore(picker, form.querySelector('button[type="submit"]'));
+    if (!form.querySelector('[data-current-week-schedule]')) {
+      const days = ['Måndag','Tisdag','Onsdag','Torsdag','Fredag','Lördag','Söndag'];
+      const schedule = document.createElement('fieldset');
+      schedule.className = 'next-week-schedule current-week-schedule';
+      schedule.dataset.currentWeekSchedule = 'true';
+      form.classList.add('current-week-quest-form');
+      schedule.innerHTML = `<legend>Hur ska sysslan fördelas?</legend><label><input type="radio" name="scheduleMode" value="count" checked> Gemensam syssla · antal gånger</label><label><input type="radio" name="scheduleMode" value="days"> En ansvarig per veckodag</label><label class="frequency-choice" data-frequency-choice>Antal tillfällen<select name="frequency">${Array.from({length:7},(_,index)=>`<option value="${index+1}" ${index===0?'selected':''}>${index+1} ${index===0?'gång':'gånger'} i veckan</option>`).join('')}</select></label><div class="weekday-assignment-list" data-weekday-choice hidden><p class="schedule-help">Välj vilka dagar sysslan ska göras och vem som ansvarar för varje dag.</p>${days.map((day,index)=>`<div class="weekday-assignment" data-weekday-row><label class="weekday-assignment-day"><input type="checkbox" name="weekdays" value="${index+1}"><b>${day}</b></label><select name="weekdayAssignee" aria-label="Ansvarig för ${day}" disabled>${data.members.map((member)=>`<option value="${escHtml(member.user_id)}">${escHtml(member.display_name)}</option>`).join('')}</select></div>`).join('')}<output class="weekday-assignment-summary" data-schedule-summary>Välj vilka dagar sysslan ska göras.</output></div></fieldset>`;
+      picker.after(schedule);
+    }
   }
   function decorateLiveUi() {
     if (!data.familyId || !data.member) return;
@@ -1141,7 +1153,7 @@
       if (summary) summary.textContent = `${selectedDays} ${selectedDays === 1 ? 'dag' : 'dagar'} valda`;
       return;
     }
-    const scheduleForm = event.target.closest('#admin-next-week-quest');
+    const scheduleForm = event.target.closest('#admin-next-week-quest, #admin-create-quest');
     if (!scheduleForm) return;
     const mode = scheduleForm.querySelector('[name="scheduleMode"]:checked')?.value;
     if (event.target.name === 'scheduleMode') {
@@ -1432,13 +1444,39 @@
     event.stopImmediatePropagation();
     if (data.member.role !== 'admin' || !data.plan) return;
     const form = new FormData(event.target);
+    const mode = String(form.get('scheduleMode') || 'count');
     const assignees = [...event.target.querySelectorAll('[name="assignees"]:checked')].map((el) => el.value);
+    const schedule = mode === 'days'
+      ? [...event.target.querySelectorAll('[data-weekday-row]')]
+        .filter((row) => row.querySelector('[name="weekdays"]').checked)
+        .map((row) => ({ day: Number(row.querySelector('[name="weekdays"]').value), user_id: row.querySelector('[name="weekdayAssignee"]').value }))
+      : [];
+    if (mode === 'count' && !assignees.length) { window.showToast?.('Välj minst en gemensam ansvarig person.'); return; }
+    if (mode === 'days' && (!schedule.length || schedule.some((item) => !item.user_id))) { window.showToast?.('Välj minst en dag och en ansvarig person.'); return; }
+    const button = event.submitter;
+    if (button) button.disabled = true;
     try {
-      const choreId = await call(client.rpc('add_weekly_chore', { p_plan_id: data.plan.id, p_title: String(form.get('title')).trim(), p_description: String(form.get('detail') || ''), p_xp: Number(form.get('xp')), p_tokens: Number(form.get('tokens')), p_assignees: assignees, p_difficulty: String(form.get('difficulty') || 'Lätt') }));
-      if (form.get('repeatWeekly') === 'on') await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: [choreId], p_repeat: true }));
+      const choreIds = await call(client.rpc('add_current_weekly_chores', {
+        p_plan_id: data.plan.id,
+        p_title: String(form.get('title')).trim(),
+        p_description: String(form.get('detail') || ''),
+        p_xp: Number(form.get('xp')),
+        p_tokens: Number(form.get('tokens')),
+        p_difficulty: String(form.get('difficulty') || 'Lätt'),
+        p_mode: mode,
+        p_assignees: mode === 'count' ? assignees : [],
+        p_frequency: mode === 'count' ? Number(form.get('frequency')) : null,
+        p_schedule: mode === 'days' ? schedule : null
+      }));
+      if (form.get('repeatWeekly') === 'on') await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: choreIds, p_repeat: true }));
       await refresh();
-      window.showToast?.('Veckosysslan har lagts till.');
-    } catch (error) { window.showToast?.(error.message); }
+      window.showToast?.(mode === 'days' ? `${choreIds.length} dagar har fördelats på ansvariga.` : `${choreIds.length} tillfällen har lagts till för denna vecka.`);
+    } catch (error) {
+      const message = /add_current_weekly_chores|schema cache|could not find the function/i.test(error.message || '')
+        ? 'Kör SQL-uppdateringen för fördelning av veckans sysslor i Supabase.'
+        : error.message;
+      window.showToast?.(message);
+    } finally { if (button) button.disabled = false; }
   }, true);
   client.auth.onAuthStateChange((event, session) => {
     if (window.demoSandbox.active) return;

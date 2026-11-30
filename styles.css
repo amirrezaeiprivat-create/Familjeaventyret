@@ -567,6 +567,13 @@ body{font-size:var(--body-copy);line-height:1.5}
 .next-week-repeat{width:100%;margin:0}
 .planned-chore-edit .repeat-weekly-control{width:100%;margin:0}
 .planned-chore-group-actions>.repeat-weekly-control{font-size:12px;white-space:nowrap}
+.current-week-quest-form [data-count-assignees][hidden],.current-week-quest-form [data-weekday-choice][hidden]{display:none!important}
+.current-week-quest-form .next-week-schedule{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px 12px}
+.current-week-quest-form .next-week-schedule>legend,.current-week-quest-form .schedule-help,.current-week-quest-form .frequency-choice,.current-week-quest-form .weekday-assignment-list{grid-column:1/-1}
+.current-week-quest-form .schedule-help{margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+.current-week-quest-form .next-week-schedule>label:not(.frequency-choice){display:flex;align-items:center;min-height:46px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13px;font-weight:750}
+.current-week-quest-form .next-week-schedule input[type=radio]{width:18px;height:18px;flex:0 0 auto}
+@media(max-width:760px){.current-week-quest-form .next-week-schedule{grid-template-columns:minmax(0,1fr);gap:8px}.current-week-quest-form .next-week-schedule>label:not(.frequency-choice){grid-column:1;min-height:46px}.current-week-quest-form .schedule-help{font-size:13px}}
 @media(max-width:760px){.repeat-weekly-control{min-height:46px;width:100%;font-size:14px}.planned-chore-group-actions>.repeat-weekly-control{grid-column:1/-1;white-space:normal}.planned-chore-group-actions{grid-template-columns:1fr 1fr}.admin-weekly-chores .admin-list-row{align-items:stretch}.admin-weekly-chores .repeat-weekly-control{grid-column:1/-1}}
 .bank-admin-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:9px}.bank-admin-row .admin-list-copy{min-width:0}.bank-admin-row .filter-tab{white-space:nowrap}.bank-admin-row .admin-list-copy small{overflow-wrap:anywhere}.chore-bank-copy small+small{line-height:1.4}.chore-bank-offer .primary-button:disabled{opacity:.68;cursor:default;white-space:normal}.bank-chore-form>label small,.bank-chore-edit form>label small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:4px}
 @media(max-width:760px){.bank-admin-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.bank-admin-row .admin-list-copy{grid-column:1/-1}.bank-admin-row .level-chip{justify-self:start}.bank-admin-row .filter-tab{min-height:38px}.chore-bank-offer>.primary-button{max-width:100%;white-space:normal;line-height:1.2}}
