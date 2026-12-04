@@ -857,10 +857,16 @@ body{font-size:var(--body-copy);line-height:1.5}
 .admin-approval-task .admin-rejection textarea { display:block; width:100%; min-height:60px; margin-top:4px; }
 .admin-approval-task:has(.admin-rejection:not([hidden])) .admin-approval-actions { display:none; }
 .admin-add-quest > summary { display:flex; align-items:center; gap:6px; list-style:none; cursor:pointer; width:fit-content; min-height:44px; padding:11px 14px; border-radius:11px; background:var(--deep); color:white; font-size:.87rem; font-weight:800; }
-.admin-add-quest > summary::-webkit-details-marker { display:none; }
+:is(.admin-add-quest,.admin-weekly-group) > summary::-webkit-details-marker { display:none; }
 .admin-add-quest-icon { width:16px; height:16px; flex:none; }
-.admin-add-quest[open] > summary .admin-add-quest-icon-vertical { visibility:hidden; }
+:is(.admin-add-quest,.admin-weekly-group)[open] > summary .admin-add-quest-icon-vertical { visibility:hidden; }
 .admin-add-quest[open] > summary { margin-bottom:12px; }
+.admin-weekly-group { border:1px solid var(--line); border-radius:12px; margin-top:8px; }
+.admin-weekly-group > summary { display:flex; align-items:center; gap:9px; list-style:none; cursor:pointer; padding:9px 11px; min-height:44px; }
+.admin-weekly-group > summary b { flex:1; min-width:0; overflow-wrap:anywhere; }
+.admin-weekly-group > summary span { color:var(--muted); font-size:.78rem; white-space:nowrap; }
+.admin-weekly-group > summary:focus-visible { outline:2px solid var(--deep); outline-offset:2px; border-radius:10px; }
+.admin-weekly-group-occurrences { padding:0 11px; }
 .admin-form-options { grid-column:1/-1; min-width:0; border:1px solid var(--line); border-radius:12px; padding:8px 10px; }
 .admin-form-options summary { cursor:pointer; min-height:30px; padding-top:4px; font-size:.83rem; font-weight:750; }
 .admin-form-options > :not(summary) { margin-top:8px; }
