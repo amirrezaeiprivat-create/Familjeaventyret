@@ -290,35 +290,20 @@ button{touch-action:manipulation}button:focus-visible,a:focus-visible,input:focu
  .family-member-admin-row button{min-height:42px}
 }
 
-/* Section navigation keeps the original form nodes and their entered values. */
-.admin-picker {
-  display: flex; flex-wrap: wrap; gap: 6px; min-width: 0;
-  margin: 0 0 18px; padding: 8px; border: 1px solid var(--line);
-  border-radius: 16px; background: var(--card);
-}
-.admin-picker legend, .admin-picker input {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-}
-.admin-picker label { position: relative; flex: 1 1 auto; cursor: pointer }
-.admin-picker span {
-  display: grid; place-items: center; min-height: 44px; padding: 4px 10px;
-  border-radius: 10px; font-size: 14px; font-weight: 700; color: var(--ink);
-}
-.admin-picker label:hover span { background: var(--pale) }
-.admin-picker input:checked + span { background: var(--ink); color: white }
-.admin-picker input:focus-visible + span { outline: 3px solid var(--green); outline-offset: 2px }
-#view-root:not(:has(#admin-next-week-card)) [data-area="next"],
-#view-root:not(:has(#family-member-management)) [data-area="family"] { display: none }
-#view-root:not(:has(#admin-chore-bank)) [data-area="bank"] { display: none }
-.admin-picker:has(:checked) ~ .admin-section,
-.admin-picker:not(:has([value="inbox"]:checked)) ~ .admin-metrics { display: none }
-.admin-picker:has([value="inbox"]:checked) ~ :is(.admin-inbox,.creature-ability-requests),
-.admin-picker:has([value="week"]:checked) ~ :is(.weekly-plan-card,.admin-weekly-chores,.admin-section:has(#admin-create-quest)),
-.admin-picker:has([value="next"]:checked) ~ .admin-next-week-card,
-.admin-picker:has([value="family"]:checked) ~ :is(.family-member-management,.invite-family-card),
-.admin-picker:has([value="creatures"]:checked) ~ :is(#admin-family-creatures,.admin-creature-section),
-.admin-picker:has([value="tools"]:checked) ~ :is(.admin-self-coins,.sandbox-entry-card) { display: block }
-.admin-picker:has([value="bank"]:checked) ~ #admin-chore-bank { display: block }
+/* Keep admin subviews mounted so moving between sections doesn't clear form inputs. */
+.admin-workspace ~ .admin-section { display:none; }
+.admin-workspace[data-section="inbox"] ~ :is(.admin-inbox,.creature-ability-requests),
+.admin-workspace[data-section="week"] ~ :is(.weekly-plan-card,.admin-weekly-chores,.admin-section:has(#admin-create-quest)),
+.admin-workspace[data-section="next"] ~ .admin-next-week-card,
+.admin-workspace[data-section="family"] ~ :is(.family-member-management,.invite-family-card),
+.admin-workspace[data-section="creatures"] ~ :is(#admin-family-creatures,.admin-creature-section),
+.admin-workspace[data-section="tools"] ~ :is(.admin-self-coins,.sandbox-entry-card),
+.admin-workspace[data-section="prizes"] ~ #admin-ranking-prizes,
+.admin-workspace[data-section="bank"] ~ #admin-chore-bank { display:block; }
+#view-root:not(:has(#admin-next-week-card)) .admin-workspace [data-admin-section="next"],
+#view-root:not(:has(#family-member-management)) .admin-workspace [data-admin-section="family"],
+#view-root:not(:has(#admin-ranking-prizes)) .admin-workspace [data-admin-section="prizes"],
+#view-root:not(:has(#admin-chore-bank)) .admin-workspace [data-admin-group="bank"] { display:none; }
 .admin-section .admin-quest-form { grid-template-columns: repeat(6,minmax(0,1fr)) }
 .admin-section .admin-quest-form > label { grid-column: span 2; min-width: 0; font-size: 13px }
 .admin-section .admin-quest-form > label:nth-child(-n+2) { grid-column: span 3 }
@@ -348,8 +333,6 @@ button{touch-action:manipulation}button:focus-visible,a:focus-visible,input:focu
 .ranking-prize-form button{grid-column:1/-1;justify-self:start}
 .prize-card h3{overflow-wrap:anywhere}.prize-card p{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){.ranking-prize-form{grid-template-columns:minmax(0,1fr)}.ranking-prize-form button{grid-column:1;width:100%;min-height:44px}}
-.admin-picker:has([value="tools"]:checked) ~ #admin-ranking-prizes{display:block}
-#view-root:has(.admin-picker [value="prizes"]:checked) #admin-ranking-prizes{display:block!important}
 
 /* Prevent mobile browsers from auto-zooming when text fields receive focus. */
 @media(max-width:760px){input,select,textarea{font-size:16px!important}}
@@ -844,3 +827,60 @@ body{font-size:var(--body-copy);line-height:1.5}
 .home-schedule .journey-all-link { margin-top:10px; }
 .chore-bank-card { scroll-margin-top:85px; }
 .home-schedule .home-schedule-meta { display:block; margin-top:3px; color:var(--deep); font-size:.73rem; font-weight:700; }
+
+/* Admin: a short path from the phone's nav to a decision. */
+.admin-compact-heading { margin:0 0 12px; }
+.admin-compact-heading .page-title { margin:3px 0 0; }
+.admin-picker.admin-workspace { display:block; margin:0; padding:5px; background:var(--card); border:1px solid var(--line); border-radius:15px; }
+.admin-main-nav,.admin-subnav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+.admin-subnav { display:none; margin-top:5px; padding-top:5px; border-top:1px solid var(--line); }
+.admin-week-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.admin-workspace[data-group="planner"] .admin-week-nav,
+.admin-workspace[data-group="more"] .admin-more-nav { display:grid; }
+.admin-workspace button { min-width:0; min-height:44px; padding:5px 6px; border:0; border-radius:10px; background:transparent; color:var(--ink); font:inherit; font-size:.8rem; font-weight:800; cursor:pointer; }
+.admin-workspace button:hover { background:var(--pale); }
+.admin-workspace button[aria-pressed="true"] { background:var(--deep); color:white; }
+.admin-workspace button:focus-visible, .admin-add-quest summary:focus-visible,.admin-form-options summary:focus-visible { outline:2px solid var(--deep); outline-offset:2px; }
+.admin-workspace ~ .admin-inbox { margin-top:12px; padding:14px; }
+.admin-inbox .section-head { align-items:center; margin-bottom:8px; }
+.admin-inbox .section-head h2 { margin:0; }
+.admin-inbox .admin-approval-task { display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:9px; margin:0 0 8px; padding:11px; }
+.admin-approval-task .admin-list-copy b { font-size:.91rem; }
+.admin-approval-task .admin-approval-actions,.admin-approval-task .admin-rejection-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.admin-approval-task .admin-approval-actions button,.admin-approval-task .admin-rejection-actions button { min-height:44px; padding:8px 11px; font-size:.79rem; }
+.admin-approval-task .admin-approval-actions button:first-child { font-weight:800; }
+.admin-blocking-label { display:block; margin-bottom:3px; color:#8f4a27; font-size:.7rem; font-weight:800; }
+.admin-approval-task.admin-approval-blocking { border-color:#ddbb9e; }
+.admin-approval-task .admin-demo-decider,.admin-approval-task .admin-rejection { grid-column:1/-1; }
+.admin-approval-task .admin-rejection:not([hidden]) { display:grid; gap:8px; border-top:1px solid var(--line); padding-top:9px; }
+.admin-approval-task .admin-rejection label { display:block; font-size:.82rem; font-weight:750; }
+.admin-approval-task .admin-rejection textarea { display:block; width:100%; min-height:60px; margin-top:4px; }
+.admin-approval-task:has(.admin-rejection:not([hidden])) .admin-approval-actions { display:none; }
+.admin-add-quest > summary { cursor:pointer; width:fit-content; min-height:44px; padding:11px 14px; border-radius:11px; background:var(--deep); color:white; font-size:.87rem; font-weight:800; }
+.admin-add-quest[open] > summary { margin-bottom:12px; }
+.admin-form-options { grid-column:1/-1; min-width:0; border:1px solid var(--line); border-radius:12px; padding:8px 10px; }
+.admin-form-options summary { cursor:pointer; min-height:30px; padding-top:4px; font-size:.83rem; font-weight:750; }
+.admin-form-options > :not(summary) { margin-top:8px; }
+.admin-form-options label { min-width:0; }
+.admin-section .admin-quest-form .admin-quick-choice { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border:0; padding:0; }
+.admin-section .admin-quick-choice[hidden] { display:none; }
+.admin-quick-choice label { display:grid; gap:4px; font-weight:750; }
+.admin-section .admin-quest-form > [data-count-assignees][hidden],
+.admin-section .admin-quest-form [data-frequency-choice][hidden],
+.admin-section .admin-quest-form [data-weekday-choice][hidden] { display:none; }
+@media (max-width:760px){
+ .admin-main-nav,.admin-more-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .admin-inbox .admin-approval-task { grid-template-columns:minmax(0,1fr); gap:6px; }
+ .admin-approval-task .admin-approval-actions button { min-height:44px; white-space:normal; }
+ .admin-section .admin-quest-form .admin-quick-choice { grid-template-columns:minmax(0,1fr); }
+}
+.admin-inbox .admin-approval-task .admin-list-copy { grid-column:1; grid-row:1; }
+.admin-inbox .admin-approval-task .admin-approval-actions { grid-column:2; grid-row:1; align-self:center; justify-self:end; }
+@media (max-width:760px){
+ .admin-inbox .admin-approval-task .admin-approval-actions { grid-column:1; grid-row:auto; justify-self:start; }
+}
+.admin-heading.admin-compact-heading { padding:12px 15px; }
+@media (max-width:380px){
+ .admin-heading.admin-compact-heading { margin-bottom:8px; padding:10px 12px; }
+ .admin-workspace ~ .admin-inbox { margin-top:8px; padding:11px; }
+}
