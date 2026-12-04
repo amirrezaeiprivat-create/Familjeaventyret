@@ -13,7 +13,9 @@ function submitCurseForApproval(id){const curse=state.curses.find(c=>c.id===id&&
 function decideCurse(id,approver,decision,reason=''){if(state.role!=='admin'){toast('Endast administratörer får fatta beslut.');return}const curse=state.curses.find(c=>c.id===id&&c.status==='pending');if(!curse)return;if(!String(approver||'').trim()){toast('Välj en administratör som beslutsfattare.');return}curse.approver=approver;curse.decidedAt=Date.now();curse.reason=String(reason).trim();if(decision==='approved'){curse.status='defeated';curse.completedAt=Date.now();state.creatures=state.creatures.filter(creature=>creature.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,completedAt:curse.completedAt,approvedBy:approver});state.notifications.push({message:'Förbannelsen godkändes av '+approver+'.',createdAt:Date.now()})}else{curse.status='active';state.notifications.push({message:`Förbannelseuppgiften ${curse.name} nekades${curse.reason?': '+curse.reason:''}. Du kan försöka igen.`,createdAt:Date.now()})}save();render();toast(decision==='approved'?'Förbannelsen är besegrad · inga belöningar utdelade.':'Förbannelseuppgiften nekades. Den måste skickas in igen.')}function homeCompanionMarkup(){const c=state.creatures[0];if(!c)return `<div class="companion-showcase companion-empty"><div class="companion-portrait">✨</div><div class="companion-details"><b>Ingen följeslagare ännu</b><span>Hitta en ny vän i en av kistorna.</span></div><a class="link-button" href="#varelser" data-view="varelser">Till varelserna →</a></div>`;const d=creatureDefinition(c.name),id=esc(c.id),power=creaturePowerUi(c),status=c.isCursed?'Förbannelse aktiv':power.status,action=c.isCursed?`<a class="curse-creature-action home-curse-action" href="#uppdrag" data-view="uppdrag">Visa uppgift</a>`:`<button type="button" class="ability-button home-ability-button ${power.className}" data-ability="${id}" data-power-button="${id}" ${power.disabled?'disabled':''}>${power.button}</button>`;return `<div class="companion-showcase"><div class="companion-portrait" style="background:${c.background||d?.palette?.[0]||'#e8f3dc'}">${mascot(d?.icon||'fox',58,d?.palette)}</div><div class="companion-details"><b>${esc(c.name)}</b><span class="rarity">${esc(c.rarity||'VANLIG')} · NIVÅ ${c.level||1}</span><span>${esc(c.ability||'En ny vän')}</span><small class="creature-power-status ${c.isCursed?'is-locked':power.className}" data-power-status="${id}">${status}</small></div>${action}</div>`}function upcomingChores(today=questDayKey()){
  const remote=window.remoteFamily,live=remote?.familyId&&!window.demoSandbox?.active;
  const upcoming=new Map();
- const isUpcoming=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day>today;
+ const {dayNumber,keyOfDay,mondayOf}=window.familyCalendar;
+ const sunday=keyOfDay(mondayOf(dayNumber(today+'T12:00:00Z'))+6);
+ const isUpcoming=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day>today&&day<=sunday;
  const available=q=>{
   const status=latestQuestSubmission(q.id)?.status;
   return status!=='pending_approval'&&status!=='approved'&&!state.completed.includes(q.id);
@@ -26,16 +28,6 @@ function decideCurse(id,approver,decision,reason=''){if(state.role!=='admin'){to
  const own=allQuests();
  own.forEach(add);
  if(live){
-  const next=remote.nextPlan;
-  if(next?.status==='open'&&isUpcoming(next.week_start)){
-   for(const chore of remote.nextWeekChores||[]){
-    const assignment=(chore.chore_assignments||[]).find(row=>row.user_id===remote.member?.user_id);
-    if(!assignment||!isUpcoming(assignment.scheduled_for)||upcoming.has(`chore:${chore.id}`)) continue;
-    add({id:chore.id,title:chore.title,detail:chore.description,difficulty:chore.difficulty||'Lätt',
-     scheduledFor:assignment.scheduled_for,deadlineAt:assignment.deadline_at||chore.deadline_at,
-     icon:'dish',color:'green',xp:chore.xp_reward,tokens:chore.token_reward});
-   }
-  }
   for(const item of remote.choreBankItems||[]){
    if(!isUpcoming(item.scheduled_for)||!item.is_active||item.round_closed_at||!item.active_cycle_id) continue;
    if((remote.allChores||[]).some(chore=>chore.bank_round_id===item.active_cycle_id)) continue;
@@ -105,7 +97,7 @@ function homeSchedule(){
  return `<section class="journey-section home-schedule" aria-labelledby="journey-title">
   <header class="journey-heading"><div><div class="eyebrow">DINA SYSSLOR</div><h2 id="journey-title">Idag &amp; nästa</h2></div><span class="home-schedule-date">${esc(dateText(today))}</span></header>
   <section class="home-schedule-group" aria-labelledby="home-today"><h3 id="home-today">Idag</h3>${groups.today.length?list(groups.today,'today'):'<p class="home-schedule-empty">Du har inga sysslor att göra idag.</p>'}</section>
-  <section class="home-schedule-group" aria-labelledby="home-next"><h3 id="home-next">Nästa</h3>${groups.next.length?list(groups.next.slice(0,2),'next'):'<p class="home-schedule-empty">Inget mer planerat än.</p>'}${groups.next.length>2?`<a class="home-schedule-empty home-planned-more" href="#uppdrag" data-view="uppdrag" data-home-planned>+${groups.next.slice(2).length} till planerade.</a>`:''}</section>
+  <section class="home-schedule-group" aria-labelledby="home-next"><h3 id="home-next">Nästa</h3>${groups.next.length?list(groups.next.slice(0,2),'next'):'<p class="home-schedule-empty">Inget mer planerat den här veckan.</p>'}${groups.next.length>2?`<a class="home-schedule-empty home-planned-more" href="#uppdrag" data-view="uppdrag" data-home-planned>+${groups.next.slice(2).length} till planerade.</a>`:''}</section>
   ${groups.pending.length?`<section class="home-schedule-group" aria-labelledby="home-pending"><h3 id="home-pending">Väntar på klartecken</h3>${list(groups.pending,'pending')}</section>`:''}
   ${groups.closed.length?`<details class="home-schedule-history"><summary>Tiden gick ut (${groups.closed.length})</summary>${list(groups.closed,'closed')}</details>`:''}
   <a class="journey-all-link" href="#uppdrag" data-view="uppdrag" data-home-all>Visa alla uppdrag <span aria-hidden="true">→</span></a>
@@ -149,7 +141,7 @@ function home(){
 const questStatusOptions = [
   { id: 'open', label: 'Att göra', empty: 'Inga uppdrag att göra just nu.' },
   { id: 'pending', label: 'Väntar', empty: 'Inga uppdrag väntar på godkännande.' },
-  { id: 'planned', label: 'Planerade', empty: 'Inga sysslor planerade framåt.' },
+  { id: 'planned', label: 'Planerade', empty: 'Inga fler sysslor planerade den här veckan.' },
   { id: 'approved', label: 'Klart', empty: 'Inga godkända uppdrag än.' },
 ];
 const questDifficulties = ['Alla', 'Lätt', 'Mellan', 'Svår'];
