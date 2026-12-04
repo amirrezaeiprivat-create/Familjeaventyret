@@ -428,7 +428,7 @@
     syncWeeklyMode(form);
     const disclosure=document.createElement('details');
     disclosure.className='admin-add-quest';
-    disclosure.innerHTML='<summary>+ Lägg till syssla</summary>';
+    disclosure.innerHTML='<summary><svg class="admin-add-quest-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10"/><path class="admin-add-quest-icon-vertical" d="M8 3v10"/></svg><span>Lägg till syssla</span></summary>';
     form.before(disclosure);
     disclosure.append(form);
     button.textContent='Spara syssla';
