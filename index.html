@@ -27,7 +27,15 @@
       <div class="sidebar-bottom"><div class="nav-label">FAMILJ</div><button type="button" class="sidebar-player" data-view="profil" aria-label="Öppna min profil"><div class="avatar avatar-small">🧑🏻‍🚀</div><div><b>Alex</b><small>Admin · äventyrsnivå 8</small></div></button></div>
     </aside>
     <main class="main-area">
-      <header class="topbar"><div class="mobile-brand"><span class="brand-mark">✦</span> familjeäventyret</div><div class="breadcrumbs">Familjen Rezaei <span>/</span> <b id="crumb-label">Översikt</b></div><div class="top-actions"><div class="streak-pill"><span>♨</span><b id="streak-value">5</b><small>dagars svit</small></div><button class="icon-button notification-button" aria-label="Aviseringar">♧<i></i></button><button type="button" class="avatar top-avatar" data-view="profil" aria-label="Öppna min profil">🧑🏻‍🚀</button></div></header>
+      <header class="topbar topbar--adventure">
+        <div class="mobile-brand"><span class="brand-mark" aria-hidden="true">✦</span><span class="mobile-brand-name">familjeäventyret</span></div>
+        <div class="breadcrumbs">Familjen Rezaei <span>/</span> <b id="crumb-label">Översikt</b></div>
+        <div class="top-actions">
+          <div class="streak-pill" role="img" aria-label="5 dagars svit" title="Dagars svit"><svg class="top-streak-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.4 3.2c.4 3.5-2.9 4.9-2.9 7.4-1.1-.4-1.7-1.1-1.9-2.2a8.1 8.1 0 0 0-2.1 5.3 6.5 6.5 0 0 0 13 0c0-4-3.1-7.9-6.1-10.5Z"/><path d="M12 19.7a2.1 2.1 0 0 0 2.1-2.1c0-1.1-.8-2.2-2.1-3.3-1.3 1.1-2.1 2.2-2.1 3.3a2.1 2.1 0 0 0 2.1 2.1Z"/></svg><b id="streak-value">5</b><small>dagars svit</small></div>
+          <button type="button" class="icon-button notification-button" aria-label="Aviseringar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10a6 6 0 0 0-12 0c0 3-1.1 4.5-2 5.9a1 1 0 0 0 .8 1.6h14.4a1 1 0 0 0 .8-1.6C19.1 14.5 18 13 18 10ZM10 21h4"/></svg><i hidden aria-hidden="true"></i></button>
+          <button type="button" class="avatar top-avatar" data-view="profil" aria-label="Öppna min profil">🧑🏻‍🚀</button>
+        </div>
+      </header>
       <div id="view-root"></div>
       <nav class="mobile-nav mobile-nav--adventure" aria-label="Mobilmeny">
         <button type="button" class="mobile-nav-item active" data-view="hem" aria-current="page"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="mobile-nav-icon-fill" d="M3.5 10.6 12 3.5l8.5 7.1M5.5 9.2v9.7a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.2"/><path d="M10 19.9v-5.2h4v5.2"/></svg></span><small>Hem</small></button>

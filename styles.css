@@ -962,3 +962,42 @@ body:has(.admin-weekly-info[open]) { overflow:hidden; }
   }
   :root .mobile-nav--adventure .mobile-nav-item.active small { font-weight:850; }
 }
+
+/* Quiet utility row and a small, readable wallet on the home screen. */
+.topbar--adventure .top-streak-icon,.topbar--adventure .notification-button svg { width:20px; height:20px; display:block; }
+.topbar--adventure .top-streak-icon { color:#9e4f2c; }
+.topbar--adventure .notification-button { display:grid; place-items:center; color:var(--ink); }
+.topbar--adventure .notification-button i { top:9px; right:8px; width:6px; height:6px; background:#b75b3b; box-shadow:0 0 0 2px var(--card); }
+.topbar--adventure .notification-button i[hidden] { display:none; }
+.home-intro h1 { overflow-wrap:anywhere; }
+.home-intro .home-balances { flex-wrap:wrap; gap:7px; }
+:root .home-intro .home-balance {
+  display:inline-flex; align-items:center; gap:5px; padding:5px 9px; min-height:30px; border-radius:999px;
+  background:color-mix(in srgb,var(--card) 74%,var(--bg)); box-shadow:none; line-height:1.15;
+}
+.home-balance svg { width:16px; height:16px; flex:none; }
+.home-balance-xp svg { color:var(--deep); }
+.home-balance-coins svg { color:#885d20; }
+.home-intro .home-balance b { font-size:.84rem; font-variant-numeric:tabular-nums; }
+.home-intro .home-balance small { display:inline; font-size:.72rem; color:color-mix(in srgb,var(--ink) 76%,var(--card)); }
+@media (max-width:760px) {
+  .topbar--adventure { height:54px; padding-inline:12px; gap:4px; }
+  .topbar--adventure .mobile-brand { min-width:0; gap:7px; font-size:clamp(12px,3.8vw,15px); letter-spacing:-.025em; }
+  .topbar--adventure .mobile-brand .brand-mark { width:27px; height:27px; border-radius:9px; flex:none; font-size:17px; }
+  .mobile-brand-name { white-space:nowrap; }
+  .topbar--adventure .top-actions { flex:none; gap:2px; }
+  :root .topbar--adventure .streak-pill {
+    border:0; border-radius:999px; background:color-mix(in srgb,#b36a36 10%,var(--card));
+    padding:4px 7px; gap:3px; min-height:28px; min-width:34px;
+  }
+  .topbar--adventure .top-streak-icon { width:16px; height:16px; }
+  .topbar--adventure .streak-pill b { font-size:.79rem; }
+  .topbar--adventure .notification-button { width:44px; height:44px; padding:0; border:0; box-shadow:none; background:none; -webkit-tap-highlight-color:transparent; }
+  .topbar--adventure .notification-button:active { color:var(--deep); }
+  .topbar--adventure .top-avatar { width:44px; height:44px; border:0; background:none; font-size:25px; box-shadow:none; }
+  .topbar--adventure .top-avatar.active { background:var(--pale); }
+  #view-root:has(> .home-intro) { padding-top:16px; }
+  .home-intro { gap:8px; }
+  .home-intro h1 { font-size:clamp(23px,6.6vw,29px); line-height:1.13; margin:4px 0 0; letter-spacing:-.035em; }
+  .home-intro + .grid-main { margin-top:13px; }
+}
