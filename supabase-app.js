@@ -46,10 +46,14 @@
     const action = body.contains(document.activeElement) ? document.activeElement : null;
     const actionRow = action?.closest('[data-weekly-occurrence]')?.dataset.weeklyOccurrence;
     const actionIndex = actionRow ? [...action.closest('[data-weekly-occurrence]').querySelectorAll('input, button')].indexOf(action) : -1;
+    const listWasOpen = Boolean(weeklyInfo.markup && body.querySelector('.admin-info-occurrences')?.open);
+    const summaryWasFocused = action?.matches('.admin-info-occurrences > summary');
     body.innerHTML = markup;
+    const list = body.querySelector('.admin-info-occurrences');
+    if (list) list.open = listWasOpen;
     weeklyInfo.markup = markup;
     const row = [...body.querySelectorAll('[data-weekly-occurrence]')].find((item) => item.dataset.weeklyOccurrence === actionRow);
-    if (action) (row?.querySelectorAll('input, button')[actionIndex] || weeklyInfoDialog.querySelector('[data-close-weekly-info]')).focus({preventScroll:true});
+    if (action) (row?.querySelectorAll('input, button')[actionIndex] || (summaryWasFocused && list?.firstElementChild) || weeklyInfoDialog.querySelector('[data-close-weekly-info]')).focus({preventScroll:true});
     body.scrollTop = scroll;
   }
   function openWeeklyInfo(trigger) {
@@ -683,7 +687,7 @@
       const reward = (item) => `${item.difficulty || 'Lätt'} · ${item.xp_reward} XP · ${item.token_reward} mynt`;
       const firstReward = reward(occurrences[0]);
       const sharedReward = occurrences.every((item) => reward(item) === firstReward) ? firstReward : '';
-      const markup = `<div class="admin-info-overview"><div><span class="level-chip">${weeklyCount(occurrences.length)}</span>${sharedReward ? `<span>${escHtml(sharedReward)} per tillfälle</span>` : ''}</div>${sharedDescription ? `<p class="admin-info-description">${escHtml(sharedDescription)}</p>` : ''}</div><section aria-labelledby="weekly-info-occurrences"><h3 id="weekly-info-occurrences">Alla tillfällen</h3>${occurrences.map((item,index) => occurrenceMarkup(item,index,sharedDescription)).join('')}</section>`;
+      const markup = `<div class="admin-info-overview"><div><span class="level-chip">${weeklyCount(occurrences.length)}</span>${sharedReward ? `<span>${escHtml(sharedReward)} per tillfälle</span>` : ''}</div>${sharedDescription ? `<p class="admin-info-description">${escHtml(sharedDescription)}</p>` : ''}</div><details class="admin-info-occurrences"><summary>${adminDisclosureIcon}<span>Alla tillfällen</span></summary>${occurrences.map((item,index) => occurrenceMarkup(item,index,sharedDescription)).join('')}</details>`;
       return [key,{title,count:occurrences.length,markup}];
     }));
     const weeklyChoreMarkup = [...weeklyInfoGroups].map(([key,{title,count}]) => `<button type="button" class="admin-weekly-group" data-open-weekly-info="${escHtml(key)}" aria-haspopup="dialog"><b>${escHtml(title)}</b><span>${weeklyCount(count)}</span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button>`).join('');
