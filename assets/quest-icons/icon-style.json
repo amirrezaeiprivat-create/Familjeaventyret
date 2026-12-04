@@ -1,0 +1,59 @@
+{
+  "name": "familjeaventyret-sysslor-diskret",
+  "grid": 24,
+  "live": 20,
+  "paint": "fill",
+  "minBar": 1.8,
+  "stroke": {
+    "width": 2,
+    "linecap": "round",
+    "linejoin": "round"
+  },
+  "radius": {
+    "outer": 3,
+    "inner": 1.3
+  },
+  "sizes": [
+    16,
+    20,
+    24
+  ],
+  "prefix": "syssla",
+  "tones": {
+    "slate": {},
+    "sand": {},
+    "sage": {}
+  },
+  "palette": {
+    "light": {
+      "default": {
+        "slate": "#4C5B51",
+        "sand": "#74695C",
+        "sage": "#4A6A57"
+      }
+    }
+  },
+  "context": {
+    "font": "Nunito, sans-serif",
+    "radius": 13,
+    "brand": "#225239",
+    "onBrand": "#F9FFF3",
+    "surface": "#FBF8F3",
+    "sidebar": "#F3F4EC",
+    "text": "#342F2C",
+    "border": "#BBC9B5"
+  },
+  "rationale": [
+    {
+      "decision": "20 px glyphs with no additional background",
+      "because": "Keep the task title first and the controls quiet.",
+      "source": "styles.css"
+    },
+    {
+      "decision": "Single check, hourglass, double check",
+      "because": "Use simple shapes, not colour alone, to tell the states apart.",
+      "source": "app.js"
+    }
+  ],
+  "primaryCheck": false
+}

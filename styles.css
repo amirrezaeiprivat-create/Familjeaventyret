@@ -662,3 +662,116 @@ body{font-size:var(--body-copy);line-height:1.5}
   .mobile-nav-item small { font-size:clamp(9px,2.5vw,11px); }
   .mobile-nav-item:focus-visible { outline-offset:-2px; }
 }
+
+/* Vardagsflödet först, med samma tydliga kontroller som i uppdragslistan. */
+.journey-section .quest-action,
+.shop-card .buy-button,
+.notifications-dialog .modal-close,
+.notifications-dialog .notification-clear { min-height:44px; }
+.journey-section .quest-action:focus-visible,
+.shop-card .buy-button:focus-visible,
+.notifications-dialog button:focus-visible { outline:2px solid #264d36; outline-offset:3px; }
+.shop-card .chest b { color:#393329; font-size:14px; }
+.shop-card .chest .chest-risk { color:#5f5346; font-size:12px; line-height:1.35; }
+.shop-card .chest .buy-button { margin-top:9px; color:#614619; font-size:13px; white-space:normal; }
+.notifications-dialog { position:fixed; inset:0; margin:auto; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); color:var(--ink,#302c27); }
+.notifications-dialog::backdrop { background:#20282075; }
+.notifications-dialog h2 { margin:2px 48px 14px; font-size:22px; line-height:1.25; }
+.notifications-dialog .modal-close { display:grid; place-items:center; min-width:44px; background:#e9ede5; color:#344537; }
+.notifications-dialog .modal-close:hover { background:#dce7dc; }
+.notifications-dialog p { color:#4f564e; }
+@media(max-width:760px) {
+  .left-col>.hero-card { min-height:104px; }
+  .left-col>.hero-card .hero-art { transform:translateY(-50%) scale(.56); }
+  .quest-path-step .quest-action { min-height:44px; font-size:12px; }
+  .quest-path-step .quest-info b { font-size:13px; }
+  .quest-path-step .quest-info span { font-size:11px; }
+  .journey-pending { font-size:12px; color:#534a3f; }
+  .shop-card .chest .buy-button { width:100%; min-width:0; max-width:190px; }
+}
+
+/* Hem: uppdragskort utan separat ikonspår. */
+.journey-section .quest-path { padding-inline-start:0; }
+.journey-section .quest-path-step { display:block; }
+.journey-section .quest-path-step::after { content:none; }
+.journey-section .quest-row-compact {
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  padding:10px;
+}
+.journey-section .quest-row-compact:first-of-type { padding-top:10px; }
+.journey-section .quest-row-compact .quest-icon { width:32px; height:32px; }
+.journey-section .quest-row-compact .quest-info { min-width:0; overflow-wrap:anywhere; }
+.journey-section .quest-row-compact .quest-reward { display:none; }
+.journey-section .quest-row-compact .quest-action {
+  grid-column:3;
+  grid-row:1;
+  display:grid;
+  place-items:center;
+  margin:0;
+  padding:0;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  border-radius:11px;
+  color:var(--deep);
+  background:var(--pale);
+}
+.journey-section .quest-row-compact .quest-action:hover {
+  background:color-mix(in srgb,var(--deep) 14%,var(--card));
+}
+.journey-section .is-next .quest-row-compact { border-color:color-mix(in srgb,var(--deep) 48%,var(--line)); }
+.journey-section .is-complete .quest-row-compact .quest-status,
+.journey-section .is-pending .quest-row-compact .quest-status,
+.journey-section .is-locked .quest-row-compact .quest-status:not(.schedule-hint) {
+  display:block;
+  margin-top:3px;
+  color:#4e594d;
+  font-size:11px;
+  line-height:1.35;
+}
+
+/* Startsidan: den kvadratiska åtgärden skiljer sig från de passiva statusmärkena. */
+.journey-section .quest-row-compact .quest-action {
+  border:1px solid #c8d0c6;
+  border-radius:11px;
+  color:#4c5b51;
+  background:#fff;
+  box-shadow:none;
+}
+.journey-section .quest-row-compact .quest-action :is(svg,img) {
+  width:24px;
+  height:24px;
+  filter:drop-shadow(0 1px 0 #ffffffc0);
+}
+.journey-section .quest-row-compact .quest-action:hover {
+  background:#f4f8f2;
+  border-color:#91aa93;
+}
+.journey-section .quest-row-compact .quest-action:active {
+  transform:translateY(2px);
+  box-shadow:inset 0 1px 1px #365b3c33;
+}
+.home-quest-badge {
+  grid-column:3;
+  grid-row:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  min-height:32px;
+}
+.home-quest-badge-detail {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+.journey-section .quest-row-compact .quest-action img { width:24px; height:24px; filter:none; }
+.home-quest-badge img { width:20px; height:20px; }
