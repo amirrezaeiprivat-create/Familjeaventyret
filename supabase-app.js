@@ -78,17 +78,7 @@
   async function familyGate() {
     showGate(`<h1>Gå med i familjen</h1><p>Skapa familjens äventyr eller använd en inbjudningskod.</p><form id="family-form" class="auth-form"><label>Ditt visningsnamn<input name="displayName" autocomplete="name" maxlength="60" value="${escHtml(data.member?.display_name || '')}" required></label><label>Familjenamn<input name="familyName" maxlength="80" value="Familjen Rezaei" required></label><button class="primary-button" name="action" value="create" type="submit">Skapa ny familj</button><label>Inbjudningskod<input name="invite" autocomplete="off" maxlength="40" placeholder="t.ex. banan-klöver"></label><button class="auth-secondary" name="action" value="join" type="submit">Gå med med kod</button></form><button class="auth-switch" data-signout>Logga ut</button>`);
   }
-  function getMonday() {
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    now.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    return now.toLocaleDateString('sv-SE');
-  }
-  function getNextMonday() {
-    const date = new Date(`${getMonday()}T12:00:00`);
-    date.setDate(date.getDate() + 7);
-    return date.toLocaleDateString('sv-SE');
-  }
+  const bankCooldownDays = (item) => item.cooldown_days == null ? 7 : Number(item.cooldown_days);
   async function bootFamily() {
     if (window.demoSandbox.active) return;
     const user = (await call(client.auth.getUser())).user;
@@ -147,10 +137,13 @@
     const state = window.gameState;
     if (!state) throw new Error('Spelstatusen kunde inte läsas in. Ladda om sidan.');
     const familyId = data.familyId;
+    const {dayNumber,atDay,keyOfDay,mondayOf,monthDay,longestStreak}=window.familyCalendar;
+    const day = dayNumber(), today = keyOfDay(day), monday = mondayOf(day);
+    const currentWeek = keyOfDay(monday), nextWeek = keyOfDay(monday + 7);
     const [family, members, plans, chores, bankItems, bankReservations, submissions, creatures, creatureEffects, abilityRequests, chestCredits, familyChallenges, weeklyRewards, prizeRows] = await Promise.all([
       call(client.from('families').select('name').eq('id', familyId).single()),
       call(client.from('family_members').select('family_id,user_id,display_name,role,xp,tokens,shards,streak,is_active').eq('family_id', familyId).eq('is_active', true)),
-      call(client.from('weekly_plans').select('*').eq('family_id', familyId).in('week_start', [getMonday(), getNextMonday()])),
+      call(client.from('weekly_plans').select('*').eq('family_id', familyId).in('week_start', [currentWeek, nextWeek])),
       call(client.from('chores').select('*,chore_assignments(user_id,deadline_at,scheduled_for),quest_submissions(*)').eq('family_id', familyId).eq('is_active', true)),
       optionalRows(client.from('chore_bank_items').select('*').eq('family_id', familyId).order('created_at', { ascending: false })),
       optionalRows(client.from('chore_bank_reservations').select('*').eq('family_id', familyId)),
@@ -165,25 +158,17 @@
     ]);
     const approved = submissions.filter(row => row.user_id === data.member.user_id &&
       row.status === 'approved' && row.chores?.kind === 'weekly');
-    const dayNumbers = [...new Set(approved.map(row => Math.floor(Date.parse(row.decided_at) / 86400000)))]
-      .filter(Number.isFinite).sort((a, b) => a - b);
-    let run = 0;
-    let best = 0;
-    dayNumbers.forEach((day, index) => {
-      run = day === dayNumbers[index - 1] + 1 ? run + 1 : 1;
-      best = Math.max(best, run);
-    });
-    const now = new Date();
-    const startMonth = now.getMonth() - (now.getMonth() + 1) % 3;
-    const seasonStart = window.activeSeason?.key === 'christmas'
-      ? new Date(now.getFullYear(), 11, 18) : new Date(now.getFullYear(), startMonth, 1);
+    const best = longestStreak(approved.map(row => row.decided_at));
+    const localDate = atDay(day), month = localDate.getUTCMonth(), year = localDate.getUTCFullYear();
+    const startMonth = month - (month + 1) % 3;
+    const seasonStart = window.activeSeason?.key === 'christmas' ? monthDay(year,11,18) : monthDay(year,startMonth);
     state.profileAwards = [
       ['🌱', 'Första steget', 'Ett godkänt uppdrag', approved.length >= 1],
       ['🔥', 'På gång!', 'Fem dagars svit', Math.max(best, members.find(m => m.user_id === data.member.user_id)?.streak || 0) >= 5],
       ['🦊', 'Ny vän', 'Hitta en varelse', creatures.length > 0],
       ['✨', 'Guldstjärna', 'Tio godkända uppdrag', approved.length >= 10],
       ['👪', 'Laget först', 'Få veckans familjebelöning', weeklyRewards.length > 0],
-      ['🏆', window.activeSeason?.name || 'Säsongsäventyret', 'Ett godkänt uppdrag denna säsong', approved.some(row => Date.parse(row.decided_at) >= seasonStart.getTime())]
+      ['🏆', window.activeSeason?.name || 'Säsongsäventyret', 'Ett godkänt uppdrag denna säsong', approved.some(row => row.decided_at != null && dayNumber(row.decided_at) >= seasonStart)]
     ];
     data.familyName = family.name;
     data.prizes = prizeRows[0] || { day_prize: "", week_prize: "", season_prize: "" };
@@ -194,8 +179,8 @@
       try { data.familyCreatures = await call(client.rpc('admin_list_family_creatures', { p_family_id: familyId })); }
       catch (error) { if (!['PGRST202','42883'].includes(error.code)) throw error; }
     }
-    data.plan = plans.find((plan) => plan.week_start === getMonday()) || null;
-    data.nextPlan = plans.find((plan) => plan.week_start === getNextMonday()) || null;
+    data.plan = plans.find((plan) => plan.week_start === currentWeek) || null;
+    data.nextPlan = plans.find((plan) => plan.week_start === nextWeek) || null;
     data.creatures = creatures.filter((creature) => !creature.removed_at);
     data.creatureEffects = creatureEffects;
     data.abilityRequests = abilityRequests;
@@ -209,15 +194,21 @@
     scheduleBankCooldownRefresh();
     data.submissions = submissions;
     if (data.member.role === 'admin' && !data.plan) {
-      const planId = await call(client.rpc('create_weekly_plan', { p_family_id: familyId, p_week_start: getMonday() }));
-      data.plan = { id: planId, family_id: familyId, week_start: getMonday(), status: 'open' };
+      const planId = await call(client.rpc('create_weekly_plan', { p_family_id: familyId, p_week_start: currentWeek }));
+      data.plan = { id: planId, family_id: familyId, week_start: currentWeek, status: 'open' };
     }
     if (data.member.role === 'admin' && !data.nextPlan) {
-      const planId = await call(client.rpc('create_weekly_plan', { p_family_id: familyId, p_week_start: getNextMonday() }));
-      data.nextPlan = { id: planId, family_id: familyId, week_start: getNextMonday(), status: 'open' };
+      const planId = await call(client.rpc('create_weekly_plan', { p_family_id: familyId, p_week_start: nextWeek }));
+      data.nextPlan = { id: planId, family_id: familyId, week_start: nextWeek, status: 'open' };
     }
     data.chores = allChores.filter((chore) => (chore.chore_assignments || []).some((a) => a.user_id === data.member.user_id) && (chore.kind === 'curse' || (data.plan && chore.plan_id === data.plan.id)));
-    data.actionableCount = data.chores.filter((chore) => chore.kind === 'weekly' && data.plan && chore.plan_id === data.plan.id && !submissions.some((submission) => submission.chore_id === chore.id && submission.user_id === data.member.user_id && (submission.status === 'approved' || submission.status === 'pending_approval'))).length;
+    data.actionableCount = data.chores.filter(chore => {
+      if(chore.kind!=='weekly'||!data.plan||chore.plan_id!==data.plan.id) return false;
+      const assignment=(chore.chore_assignments||[]).find(item=>item.user_id===data.member.user_id);
+      return (!assignment?.scheduled_for||assignment.scheduled_for<=today) && !submissions.some(submission=>
+        submission.chore_id===chore.id&&submission.user_id===data.member.user_id&&
+        (submission.status==='approved'||submission.status==='pending_approval'));
+    }).length;
     data.weeklyChores = allChores.filter((chore) => chore.kind === 'weekly' && chore.is_active && data.plan && chore.plan_id === data.plan.id);
     data.nextWeekChores = allChores.filter((chore) => chore.kind === 'weekly' && chore.is_active && data.nextPlan && chore.plan_id === data.nextPlan.id);
     data.memberProgress = members.map((member) => {
@@ -329,7 +320,7 @@
     if (!section) form.closest('.admin-section')?.before(card);
   }
   function decorateDemoAdmin(form) {
-    if (!window.demoSandbox.active || data.member?.role !== 'admin') return;
+    if (!form || !window.demoSandbox.active || data.member?.role !== 'admin') return;
     const state = window.gameState;
     if (!state) return;
     let bankCard = document.getElementById('admin-chore-bank');
@@ -337,12 +328,12 @@
       bankCard = document.createElement('section');
       bankCard.id = 'admin-chore-bank';
       bankCard.className = 'card admin-section admin-chore-bank';
-      bankCard.innerHTML = '<div class="section-head"><div><div class="eyebrow">EXTRA ÄVENTYR · DEMO</div><h2>Sysselbanken</h2><p class="admin-muted">Prova att skapa och plocka extrasysslor. Alla ändringar stannar i demoläget.</p></div><span class="level-chip">ENDAST DEMO</span></div><form id="demo-admin-create-bank-item" class="admin-quest-form bank-chore-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Vattna blommorna"></label><label>Beskrivning<input name="description" maxlength="300" placeholder="Kort instruktion"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="15" required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="3" required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt">Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><label>Personer som behövs<input name="requiredPeople" type="number" min="1" max="8" value="1" required></label><label>Vila efter slutförd (dagar)<input name="cooldownDays" type="number" min="1" max="90" value="7" required></label><button class="primary-button" type="submit">＋ Lägg i Sysselbanken</button></form><div class="bank-admin-list"></div>';
+      bankCard.innerHTML = '<div class="section-head"><div><div class="eyebrow">EXTRA ÄVENTYR · DEMO</div><h2>Sysselbanken</h2><p class="admin-muted">Prova att skapa och plocka extrasysslor. Alla ändringar stannar i demoläget.</p></div><span class="level-chip">ENDAST DEMO</span></div><form id="demo-admin-create-bank-item" class="admin-quest-form bank-chore-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Vattna blommorna"></label><label>Beskrivning<input name="description" maxlength="300" placeholder="Kort instruktion"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="15" required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="3" required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt">Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><label>Personer som behövs<input name="requiredPeople" type="number" min="1" max="8" value="1" required></label><label>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" value="7" required></label><button class="primary-button" type="submit">＋ Lägg i Sysselbanken</button></form><div class="bank-admin-list"></div>';
       form.closest('.admin-section')?.after(bankCard);
     }
     const items = state.demoBankItems || [];
     const bankList = bankCard.querySelector('.bank-admin-list');
-    const bankMarkup = items.length ? items.map((item) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.difficulty || 'Lätt')} · ${item.xp_reward} XP · ${item.token_reward} mynt · ${Number(item.required_people)||1} person${Number(item.required_people)===1?'':'er'} · ${Number(item.cooldown_days)||7} dagars vila${item.cooldown_until && new Date(item.cooldown_until).getTime()>Date.now() ? ' · Vilar' : ' · Tillgänglig'}</small>${item.description ? `<small>${escHtml(item.description)}</small>` : ''}</div><button type="button" class="filter-tab" data-demo-edit-bank="${escHtml(item.id)}">Redigera</button><button type="button" class="filter-tab admin-remove" data-demo-delete-bank="${escHtml(item.id)}">Ta bort</button></div>`).join('') : '<p class="admin-muted">Banken är tom. Lägg till en syssla för att prova den.</p>';
+    const bankMarkup = items.length ? items.map((item) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.difficulty || 'Lätt')} · ${item.xp_reward} XP · ${item.token_reward} mynt · ${Number(item.required_people)||1} person${Number(item.required_people)===1?'':'er'} · ${bankCooldownDays(item)} dagars vila${item.cooldown_until && new Date(item.cooldown_until).getTime()>Date.now() ? ' · Vilar' : ' · Tillgänglig'}</small>${item.description ? `<small>${escHtml(item.description)}</small>` : ''}</div><button type="button" class="filter-tab" data-demo-edit-bank="${escHtml(item.id)}">Redigera</button><button type="button" class="filter-tab admin-remove" data-demo-delete-bank="${escHtml(item.id)}">Ta bort</button></div>`).join('') : '<p class="admin-muted">Banken är tom. Lägg till en syssla för att prova den.</p>';
     if (bankList && bankList.dataset.signature !== bankMarkup) { bankList.innerHTML = bankMarkup; bankList.dataset.signature = bankMarkup; }
 
     let weekCard = document.getElementById('demo-weekly-chores');
@@ -367,7 +358,7 @@
     const members = data.members.length ? data.members : [{ user_id: data.member?.user_id || 'demo-admin', display_name: data.member?.display_name || 'Admin' }];
     const now = Date.now();
     const items = state.demoBankItems || [];
-    const html = `<section class="card chore-bank-card demo-chore-bank"><div class="chore-bank-heading"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p>Reservera en extrasyssla. När alla platser är fyllda får deltagarna uppgiften.</p></div><span class="chore-bank-mark">＋</span></div>${items.length ? `<div class="chore-bank-list">${items.filter((item) => item.is_active !== false).map((item) => { const reserved = Array.isArray(item.reserved_by) ? item.reserved_by : []; const needed = Math.max(1, Number(item.required_people) || 1); const until = item.cooldown_until ? new Date(item.cooldown_until).getTime() : 0; const cooling = until > now; const left = cooling ? Math.max(1, Math.ceil((until - now) / 86400000)) : 0; return `<article class="chore-bank-offer"><div class="chore-bank-icon">✦</div><div class="chore-bank-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.description || 'Extra syssla')} · ${escHtml(item.difficulty || 'Lätt')}</small><span>+${item.xp_reward} XP · ${item.token_reward} mynt</span><small>${cooling ? `Vilar i ${left} dagar` : `${reserved.length}/${needed} personer reserverade`} · ${Number(item.cooldown_days)||7} dagars vila</small></div><div class="bank-claim-actions">${cooling ? '<span class="level-chip">VILAR</span>' : members.map((member) => { const already = reserved.includes(member.user_id); return `<button class="filter-tab bank-join-button" type="button" data-demo-bank-reserve="${escHtml(item.id)}" data-demo-bank-user="${escHtml(member.user_id)}" ${already ? 'disabled' : ''}>${already ? 'Reserverad: ' : 'Anslut: '}${escHtml(member.display_name)}</button>`; }).join('')}</div></article>`; }).join('')}</div>` : '<div class="chore-bank-empty"><span>🌱</span><b>Inga extrasysslor just nu</b><small>Skapa en syssla i adminpanelen för att prova banken.</small></div>'}</section>`;
+    const html = `<section class="card chore-bank-card demo-chore-bank"><div class="chore-bank-heading"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p>Reservera en extrasyssla. När alla platser är fyllda får deltagarna uppgiften.</p></div><span class="chore-bank-mark">＋</span></div>${items.length ? `<div class="chore-bank-list">${items.filter((item) => item.is_active !== false).map((item) => { const reserved = Array.isArray(item.reserved_by) ? item.reserved_by : []; const needed = Math.max(1, Number(item.required_people) || 1); const until = item.cooldown_until ? new Date(item.cooldown_until).getTime() : 0; const cooling = until > now; const left = cooling ? Math.max(1, Math.ceil((until - now) / 86400000)) : 0; return `<article class="chore-bank-offer"><div class="chore-bank-icon">✦</div><div class="chore-bank-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.description || 'Extra syssla')} · ${escHtml(item.difficulty || 'Lätt')}</small><span>+${item.xp_reward} XP · ${item.token_reward} mynt</span><small>${cooling ? `Vilar i ${left} dagar` : `${reserved.length}/${needed} personer reserverade`} · ${bankCooldownDays(item)} dagars vila</small></div><div class="bank-claim-actions">${cooling ? '<span class="level-chip">VILAR</span>' : members.map((member) => { const already = reserved.includes(member.user_id); return `<button class="filter-tab bank-join-button" type="button" data-demo-bank-reserve="${escHtml(item.id)}" data-demo-bank-user="${escHtml(member.user_id)}" ${already ? 'disabled' : ''}>${already ? 'Reserverad: ' : 'Anslut: '}${escHtml(member.display_name)}</button>`; }).join('')}</div></article>`; }).join('')}</div>` : '<div class="chore-bank-empty"><span>🌱</span><b>Inga extrasysslor just nu</b><small>Skapa en syssla i adminpanelen för att prova banken.</small></div>'}</section>`;
     const signature = JSON.stringify(items);
     if (current.dataset.demoBankSignature !== signature) { current.outerHTML = html; document.querySelector('#view-root .demo-chore-bank').dataset.demoBankSignature = signature; }
   }
@@ -624,7 +615,7 @@
       const assigned = data.weekProgress?.assigned || 0;
       const percent = assigned ? Math.round(completed / assigned * 100) : 0;
       const pending = data.memberProgress.reduce((sum, member) => sum + member.pending, 0);
-      const daysLeft = Math.max(0, 6 - ((new Date().getDay() + 6) % 7));
+      const daysLeft = (window.familyCalendar.mondayOf(window.familyCalendar.dayNumber()) + 6) - window.familyCalendar.dayNumber();
       const chip = weeklyChallenge.querySelector('.level-chip');
       if (chip && chip.textContent !== `${daysLeft} dagar kvar`) chip.textContent = `${daysLeft} dagar kvar`;
       const description = weeklyChallenge.querySelector('p');
@@ -681,7 +672,7 @@
     if (data.member?.role !== 'admin') return;
     window.demoSandbox.snapshot = window.gameState;
     window.demoSandbox.active = true;
-    const liveOffers = (data.choreBankItems || []).filter((item) => item.is_active && !item.claimed_at).map((item) => ({ ...item, required_people: 1, cooldown_days: 7, reserved_by: [] }));
+    const liveOffers = (data.choreBankItems || []).filter((item) => item.is_active && !item.claimed_at).map((item) => ({ ...item, required_people: Math.max(1, Number(item.required_people) || 1), cooldown_days: bankCooldownDays(item), reserved_by: [] }));
     window.demoSandbox.bankItems = liveOffers.length ? JSON.parse(JSON.stringify(liveOffers)) : [
       { id: 'demo-bank-dish', title: 'Plocka ur diskmaskinen', description: 'Ställ tillbaka den rena disken.', difficulty: 'Lätt', xp_reward: 20, token_reward: 8, is_active: true },
       { id: 'demo-bank-plants', title: 'Vattna växterna', description: 'Ge familjens växter lite omsorg.', difficulty: 'Mellan', xp_reward: 35, token_reward: 15, is_active: true },
@@ -769,9 +760,10 @@
             const member = data.members.find((entry) => entry.user_id === participantId);
             demoState.customQuests.push({ id: `demo-bank-task-${item.id}-${participantId}-${Date.now()}`, title: item.title, detail: item.description || 'Extra syssla', icon: 'dish', color: 'green', difficulty: item.difficulty || 'Lätt', xp: Number(item.xp_reward) || 0, tokens: Number(item.token_reward) || 0, demoBankId: item.id, assignedTo: member?.display_name || 'Familjemedlem' });
           });
-          item.cooldown_until = new Date(Date.now() + Math.max(1, Number(item.cooldown_days) || 7) * 86400000).toISOString();
+          const days = bankCooldownDays(item);
+          item.cooldown_until = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null;
           item.reserved_by = [];
-          window.showToast?.('Alla platser fylldes. Sysslan delades ut och banken vilar nu.');
+          window.showToast?.(days > 0 ? 'Alla platser fylldes. Sysslan delades ut och banken vilar nu.' : 'Alla platser fylldes. Sysslan delades ut.');
         } else window.showToast?.(`${item.reserved_by.length}/${required} personer har reserverat sysslan.`);
         window.demoSandbox.workingState = demoState; window.renderGame?.(); return;
       }
@@ -788,7 +780,7 @@
         event.preventDefault(); event.stopImmediatePropagation();
         const item = (demoState.demoBankItems || []).find((entry) => String(entry.id) === editDemoBank.dataset.demoEditBank);
         if (!item) return;
-        window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">×</button><div class="eyebrow">DEMOLÄGE · SYSSELBANKEN</div><h2>Redigera banksyssla</h2><form id="demo-edit-bank-item"><input type="hidden" name="id" value="${escHtml(item.id)}"><label>Sysslans namn<input name="title" maxlength="85" required value="${escHtml(item.title)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(item.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP<input name="xp" type="number" min="0" max="500" required value="${Number(item.xp_reward)||0}"></label><label>Mynt<input name="tokens" type="number" min="0" max="100" required value="${Number(item.token_reward)||0}"></label></div><label>Svårighetsgrad<select name="difficulty"><option ${item.difficulty==='Lätt'?'selected':''}>Lätt</option><option ${item.difficulty==='Mellan'?'selected':''}>Mellan</option><option ${item.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Personer som behövs<input name="requiredPeople" type="number" min="1" max="8" required value="${Number(item.required_people)||1}"></label><label>Vila efter slutförd (dagar)<input name="cooldownDays" type="number" min="1" max="90" required value="${Number(item.cooldown_days)||7}"></label><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
+        window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">×</button><div class="eyebrow">DEMOLÄGE · SYSSELBANKEN</div><h2>Redigera banksyssla</h2><form id="demo-edit-bank-item"><input type="hidden" name="id" value="${escHtml(item.id)}"><label>Sysslans namn<input name="title" maxlength="85" required value="${escHtml(item.title)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(item.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP<input name="xp" type="number" min="0" max="500" required value="${Number(item.xp_reward)||0}"></label><label>Mynt<input name="tokens" type="number" min="0" max="100" required value="${Number(item.token_reward)||0}"></label></div><label>Svårighetsgrad<select name="difficulty"><option ${item.difficulty==='Lätt'?'selected':''}>Lätt</option><option ${item.difficulty==='Mellan'?'selected':''}>Mellan</option><option ${item.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Personer som behövs<input name="requiredPeople" type="number" min="1" max="8" required value="${Number(item.required_people)||1}"></label><label>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" required value="${bankCooldownDays(item)}"></label><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
         return;
       }
       const deleteDemoBank = event.target.closest('[data-demo-delete-bank]');
@@ -1190,14 +1182,14 @@
         const title = String(values.get('title') || '').trim();
         if (!title) return;
         demoState.demoBankItems = demoState.demoBankItems || [];
-        demoState.demoBankItems.unshift({ id: `demo-bank-${Date.now()}`, title, description: String(values.get('description')||'').trim(), difficulty: String(values.get('difficulty')||'Lätt'), xp_reward: Number(values.get('xp'))||0, token_reward: Number(values.get('tokens'))||0, required_people: Math.max(1, Number(values.get('requiredPeople'))||1), cooldown_days: Math.max(1, Number(values.get('cooldownDays'))||7), reserved_by: [], is_active: true });
+        demoState.demoBankItems.unshift({ id: `demo-bank-${Date.now()}`, title, description: String(values.get('description')||'').trim(), difficulty: String(values.get('difficulty')||'Lätt'), xp_reward: Number(values.get('xp'))||0, token_reward: Number(values.get('tokens'))||0, required_people: Math.max(1, Number(values.get('requiredPeople'))||1), cooldown_days: Number(values.get('cooldownDays') ?? 7), reserved_by: [], is_active: true });
         window.demoSandbox.workingState = demoState; formElement.reset(); formElement.elements.xp.value = '15'; formElement.elements.tokens.value = '3'; formElement.elements.requiredPeople.value = '1'; formElement.elements.cooldownDays.value = '7'; window.renderGame?.(); window.showToast?.('Sysslan lades till i demolägets Sysselbank.'); return;
       }
       if (formElement.id === 'demo-edit-bank-item' && demoState) {
         event.preventDefault(); event.stopImmediatePropagation();
         const item = (demoState.demoBankItems||[]).find((entry) => String(entry.id) === String(values.get('id')));
         if (!item) return;
-        Object.assign(item, { title: String(values.get('title')||'').trim(), description: String(values.get('description')||'').trim(), difficulty: String(values.get('difficulty')||'Lätt'), xp_reward: Number(values.get('xp'))||0, token_reward: Number(values.get('tokens'))||0, required_people: Math.max(1,Number(values.get('requiredPeople'))||1), cooldown_days: Math.max(1,Number(values.get('cooldownDays'))||7) });
+        Object.assign(item, { title: String(values.get('title')||'').trim(), description: String(values.get('description')||'').trim(), difficulty: String(values.get('difficulty')||'Lätt'), xp_reward: Number(values.get('xp'))||0, token_reward: Number(values.get('tokens'))||0, required_people: Math.max(1,Number(values.get('requiredPeople'))||1), cooldown_days: Number(values.get('cooldownDays') ?? 7) });
         document.getElementById('modal-root').innerHTML = ''; window.demoSandbox.workingState = demoState; window.renderGame?.(); window.showToast?.('Banksysslan uppdaterades i demoläget.'); return;
       }
       if (formElement.id === 'demo-edit-weekly' && demoState) {
