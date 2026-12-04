@@ -29,23 +29,36 @@ function decideCurse(id,approver,decision,reason=''){if(state.role!=='admin'){to
  }).join('');
  return `<div class="welcome-row"><div><div class="eyebrow" id="current-date">DINA ÄVENTYR</div><h1>God morgon, ${esc(name)}! <span>☀️</span></h1></div><div class="welcome-right"><div class="currency"><span>✦</span><b>${state.xp}</b><small>XP</small></div><div class="currency"><span>◉</span><b>${demoCoinText()}</b><small>mynt</small></div></div></div><div class="grid-main"><div class="left-col">${window.curseBanner(state)}<section class="journey-section" aria-labelledby="journey-title"><div class="journey-heading"><div><h2 id="journey-title">Dagens sysslor</h2></div><div class="journey-count"><b>${approvedCount}<span>/${tasks.length}</span></b><small>godkända</small></div></div><div class="journey-progress" role="progressbar" aria-label="Dina godkända sysslor" aria-valuemin="0" aria-valuemax="${tasks.length||1}" aria-valuenow="${approvedCount}"><span style="width:${percent}%"></span></div>${pendingCount?`<p class="journey-pending">◷ ${pendingCount} ${pendingCount===1?'syssla väntar':'sysslor väntar'} på godkännande.</p>`:''}${tasks.length?`<ol class="quest-path">${rows}</ol>`:`<div class="journey-empty"><span>🌱</span><b>Stigen väntar på nya sysslor</b><p>När en vuxen tilldelar dig sysslor dyker de upp här.</p></div>`}<a class="journey-all-link" href="#uppdrag" data-view="uppdrag">Visa alla uppdrag <span>→</span></a></section><section class="hero-card"><div class="hero-copy"><span class="hero-season" id="hero-season-label">🍂 HÖSTENS SAGA</span><h2>Små steg.<br>Stora äventyr.</h2><div class="hero-stats"><span class="hero-stat"><b id="hero-days-left">14</b> dagar kvar</span></div></div><div class="hero-art"><div class="sun-disc"></div><span class="leaf one">❧</span><span class="leaf two">❧</span><span class="leaf three">✦</span><span class="hero-creature">${mascot("fox",118)}</span></div></section><section><div class="section-head"><h2>Familjens framsteg</h2><button class="link-button" data-view="ranking">Visa ranking →</button></div><div class="card family-card"><div class="family-progress-summary">Familjen har gjort <b>12 av 18 uppdrag</b> den här veckan</div><div class="progress"><span style="width:67%"></span></div></div></section></div><div class="right-col"><section class="card player-card"><div class="player-top"><div class="player-portrait">🧑🏻‍🚀</div><div class="player-meta"><b>Alex Lind</b><small>På väg mot nästa nivå</small></div><span class="level-chip">NIVÅ 8</span></div><div class="xp-label"><span>Äventyrs-XP</span><b>${state.xp} / ${state.xpNext}</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="player-foot"><span>👥 Familjerank</span><b>#2 av 4</b><span>↗ ${state.streak} dagar i rad</span></div></section><section class="card companion-card"><div class="companion-top"><b>Din följeslagare</b><a href="#varelser" data-view="varelser">Samlingen →</a></div>${homeCompanionMarkup()}</section><section class="card family-card"><div class="section-head"><h2>Familjen idag</h2><span style="font-size:9px;color:#8c958d">3 av 8 klara</span></div><div class="member-line"><div class="member-avatar" style="background:#f4e7d8">🧔🏻</div><b>Robin</b><div class="tiny-progress"><span style="width:70%"></span></div><small>3/4</small></div><div class="member-line"><div class="member-avatar" style="background:#f8e5ea">👩🏼</div><b>Sam</b><div class="tiny-progress"><span style="width:50%;background:#ec92a9"></span></div><small>2/4</small></div><div class="member-line"><div class="member-avatar" style="background:#e7edfa">👧🏽</div><b>Ella</b><div class="tiny-progress"><span style="width:40%;background:#9baee8"></span></div><small>2/4</small></div></section><section class="card activity-card"><div class="section-head"><h2>Senaste nytt</h2><span style="font-size:9px;color:#8c958d">Familjen</span></div><div class="activity-line"><div class="activity-face">👧🏽</div><div class="activity-text"><b>Ella</b> klarade uppdraget Bädda sängen<small>För 12 minuter sedan · +10 XP</small></div></div><div class="activity-line"><div class="activity-face">✨</div><div class="activity-text"><b>Sam</b> hittade en ny varelse!<small>För 1 timme sedan · Glimra</small></div></div></section></div></div>`
 }function choreBankCard(){
- const offers=(window.remoteFamily?.choreBankItems||[]).filter(item=>item.is_active);
- const reservations=window.remoteFamily?.choreBankReservations||[];
- const userId=window.remoteFamily?.member?.user_id;
- const timeLabel=value=>new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(value));
- return `<section class="card chore-bank-card"><div class="chore-bank-heading"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p>Reservera en plats. När alla platser är fyllda får deltagarna uppgiften bland sina vanliga sysslor.</p></div><span class="chore-bank-mark">＋</span></div>${offers.length?`<div class="chore-bank-list">${offers.map(item=>{
-  const itemReservations=reservations.filter(row=>row.item_id===item.id);
-  const required=Math.max(1,Number(item.required_people)||1);
-  const reserved=itemReservations.length;
-  const reservedByMe=itemReservations.some(row=>row.user_id===userId);
-  const cooldownUntil=item.cooldown_until&&new Date(item.cooldown_until).getTime()>Date.now()?item.cooldown_until:null;
-  const full=reserved>=required;
-  const disabled=Boolean(cooldownUntil||reservedByMe||full);
-  const buttonLabel=cooldownUntil?`Tillgänglig ${timeLabel(cooldownUntil)}`:reservedByMe?`Du är reserverad · ${reserved}/${required}`:required>1?`Reservera plats · ${reserved}/${required}`:'Ta på mig';
-  const slotLabel=required>1?`Platser ${reserved}/${required}${itemReservations.length?` · ${itemReservations.map(row=>esc(window.remoteFamily?.members?.find(member=>member.user_id===row.user_id)?.display_name||'Reserverad')).join(', ')}`:''}`:'1 person';
-  const cooldownLabel=Number(item.cooldown_days)===0?'Ingen vila efter utdelning':`Vila ${Number(item.cooldown_days)||0} dagar efter utdelning`;
-  return `<article class="chore-bank-offer"><div class="chore-bank-icon">✦</div><div class="chore-bank-copy"><b>${esc(item.title)}</b><small>${esc(item.description||'Extra syssla')} · ${esc(item.difficulty)}</small><span>+${item.xp_reward} XP · ${item.token_reward} mynt</span><small>${slotLabel} · ${cooldownLabel}${cooldownUntil?` · Vilar till ${timeLabel(cooldownUntil)}`:''}</small></div><button class="primary-button" type="button" data-claim-bank-chore="${esc(item.id)}" ${disabled?'disabled':''}>${buttonLabel}</button></article>`;
- }).join('')}</div>`:'<div class="chore-bank-empty"><span>🌱</span><b>Inga extrasysslor just nu</b><small>Kom tillbaka senare – nya uppdrag kan dyka upp här.</small></div>'}</section>`;
+ const bank=window.remoteFamily;
+ const offers=(bank?.choreBankItems||[]).filter(item=>item.is_active);
+ const reservations=bank?.choreBankReservations||[],userId=bank?.member?.user_id;
+ const today=questDayKey();
+ const labelDate=date=>new Intl.DateTimeFormat('sv-SE',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
+ const available=[], upcoming=[], reserved=[], resting=[];
+ for(const item of offers){
+  if(item.round_closed_at || (item.scheduled_for&&item.scheduled_for<today)) continue;
+  const held=reservations.filter(row=>row.item_id===item.id);
+  const mine=held.some(row=>row.user_id===userId);
+  const cooling=Date.parse(item.cooldown_until)>Date.now();
+  (mine?reserved:cooling?resting:item.scheduled_for>today?upcoming:available).push({item,held,mine,cooling});
+ }
+ upcoming.sort((a,b)=>a.item.scheduled_for.localeCompare(b.item.scheduled_for));
+ const row=({item,held,mine,cooling})=>{
+  const needed=Math.max(1,Number(item.required_people)||1);
+  const full=held.length>=needed;
+  const facts=[item.estimated_minutes?`ca ${item.estimated_minutes} min`:'',item.difficulty||'Lätt',`${item.xp_reward} XP`,`${item.token_reward} mynt`].filter(Boolean).join(' · ');
+  const open=item.scheduled_for?`${labelDate(item.scheduled_for)} · öppet till dagens slut`:'';
+  const action=mine?'<button class="filter-tab" type="button" data-cancel-bank-reservation="'+esc(item.id)+'" data-bank-round="'+esc(item.round_version||'')+'">Lämna platsen</button>'
+   :cooling?`<span class="level-chip">Tillbaka ${esc(new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}).format(new Date(item.cooldown_until)))}</span>`
+   :`<button class="primary-button" type="button" data-claim-bank-chore="${esc(item.id)}" data-bank-round="${esc(item.round_version||'')}" ${full?'disabled':''}>${needed>1||item.scheduled_for>today?'Reservera plats':'Ta sysslan'}</button>`;
+  return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><small>${needed>1?`${held.length} av ${needed} platser tagna`:'1 person'}${open?' · '+esc(open):''}</small></div>${action}</article>`;
+ };
+ const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
+ return `<section class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2>Sysselbanken</h2><p>Välj något extra att hjälpa till med. Fyllda grupper hittar sina sysslor under Uppdrag.</p></div></div>
+ ${group('Lediga nu',available,'Inga lediga extrasysslor just nu.')}
+ ${group('Kommande',upcoming)}
+ ${group('Mina reservationer',reserved)}
+ ${resting.length?`<details class="bank-v2-resting"><summary>Sysslor som vilar (${resting.length})</summary>${group('Under vila',resting)}</details>`:''}</section>`;
 }
 const questStatusOptions = [
   { id: 'open', label: 'Att göra', empty: 'Inga uppdrag att göra just nu.' },

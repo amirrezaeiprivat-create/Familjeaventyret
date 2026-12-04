@@ -775,3 +775,49 @@ body{font-size:var(--body-copy);line-height:1.5}
 
 .journey-section .quest-row-compact .quest-action img { width:24px; height:24px; filter:none; }
 .home-quest-badge img { width:20px; height:20px; }
+
+/* Sysselbanken: lediga, kommande och egna reservationer. */
+.bank-v2 { margin-top:18px; }
+.bank-v2 h2,.bank-v2 h3 { margin:0; }
+.bank-v2 .bank-v2-group { margin-top:18px; }
+.bank-v2 .bank-v2-group>p { margin:6px 0; color:var(--muted); font-size:.875rem; }
+.bank-v2 .chore-bank-offer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; }
+.bank-v2 .chore-bank-copy { min-width:0; overflow-wrap:anywhere; }
+.bank-v2 .chore-bank-copy small { color:#565f54; font-size:.8125rem; }
+.bank-v2 .chore-bank-offer button { min-height:44px; }
+.bank-v2 .bank-v2-resting { margin-top:18px; }
+.bank-v2 .bank-v2-resting summary { cursor:pointer; padding:8px 0; }
+.bank-v2-republish { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
+.bank-v2-republish label { display:grid; gap:4px; }
+.bank-v2-mode input { width:auto!important; min-height:0!important; }
+@media(max-width:480px){
+ .bank-v2 .chore-bank-offer { grid-template-columns:minmax(0,1fr); }
+ .bank-v2 .chore-bank-offer button { justify-self:start; }
+}
+#admin-create-bank-chore .bank-v2-publish-options {
+  grid-column:1/-1;
+  display:grid;
+  gap:6px;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--card);
+}
+#admin-create-bank-chore .bank-v2-mode {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:9px;
+  margin:0;
+  min-height:44px;
+}
+#admin-create-bank-chore .bank-v2-mode input {
+  width:19px!important;
+  height:19px;
+  flex:0 0 19px;
+  margin:0;
+  padding:0;
+  accent-color:#436c50;
+}
+#bank-v2-mode-help { color:#565f54; font-size:.8125rem; line-height:1.45; }
+#admin-create-bank-chore [data-bank-cooldown][hidden] { display:none!important; }
