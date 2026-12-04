@@ -821,3 +821,26 @@ body{font-size:var(--body-copy);line-height:1.5}
 }
 #bank-v2-mode-help { color:#565f54; font-size:.8125rem; line-height:1.45; }
 #admin-create-bank-chore [data-bank-cooldown][hidden] { display:none!important; }
+
+/* Hem: spelarens plan, utan extra navigationsnivåer. */
+.home-schedule .journey-heading { align-items:flex-start; margin-bottom:14px; gap:10px; }
+.home-schedule .journey-heading h2 { margin:2px 0 0; }
+.home-schedule-date { flex:none; margin-top:3px; color:var(--muted,#536253); font-size:.75rem; font-weight:700; text-align:right; }
+.home-schedule-group + .home-schedule-group,
+.home-schedule-history { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.home-schedule-group h3 { margin:0 0 7px; color:var(--deep); font-size:.85rem; }
+.home-schedule .quest-path { margin:0; gap:6px; }
+.home-schedule-empty { margin:4px 0 0; color:var(--muted,#536253); font-size:.78rem; }
+.home-schedule-summary { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:46px; padding:8px 10px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+.home-schedule-summary div { min-width:0; overflow-wrap:anywhere; }
+.home-schedule-summary b, .home-schedule-summary small { display:block; }
+.home-schedule-summary b { font-size:.83rem; }
+.home-schedule-summary small { margin-top:2px; color:var(--muted,#536253); font-size:.73rem; }
+.home-schedule-summary .home-quest-badge { flex:none; }
+.home-bank-link { flex:none; display:inline-flex; align-items:center; gap:4px; min-height:44px; color:var(--deep); font-size:.73rem; font-weight:800; }
+.home-schedule-history summary { cursor:pointer; color:var(--muted,#536253); font-size:.78rem; font-weight:700; }
+.home-schedule-history[open] summary { margin-bottom:7px; }
+.home-bank-link:focus-visible, .home-schedule-history summary:focus-visible { outline:2px solid var(--deep); outline-offset:3px; border-radius:3px; }
+.home-schedule .journey-all-link { margin-top:10px; }
+.chore-bank-card { scroll-margin-top:85px; }
+.home-schedule .home-schedule-meta { display:block; margin-top:3px; color:var(--deep); font-size:.73rem; font-weight:700; }
