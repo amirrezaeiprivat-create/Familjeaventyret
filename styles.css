@@ -938,17 +938,21 @@ body:has(.admin-weekly-info[open]) { overflow:hidden; }
     flex:1 1 0; min-height:53px; width:0; min-width:0; padding:2px 0; gap:3px;
     background:transparent; color:color-mix(in srgb,var(--ink) 74%,var(--card));
     border-radius:12px; touch-action:manipulation;
+    /* Keep touch feedback inside the icon rather than painting the whole button. */
+    -webkit-tap-highlight-color:transparent;
+    transition:none;
   }
   :root .mobile-nav--adventure .mobile-nav-item .mobile-nav-icon {
     width:min(48px,100%); height:30px; border-radius:999px; display:grid; place-items:center;
     background:transparent; color:inherit; filter:none; box-shadow:none; transform:none;
-    transition:background-color .15s ease;
+    transition:none;
   }
   .mobile-nav-icon svg { width:22px; height:22px; }
   :root .mobile-nav--adventure .mobile-nav-item small {
     color:inherit; font-size:clamp(10px,2.9vw,12px); letter-spacing:0; line-height:1.15; font-weight:650;
   }
-  :root .mobile-nav--adventure .mobile-nav-item.active { background:transparent; color:var(--deep); }
+  :root .mobile-nav--adventure .mobile-nav-item:is(.active,:active) { background:transparent; }
+  :root .mobile-nav--adventure .mobile-nav-item.active { color:var(--deep); }
   :root .mobile-nav--adventure .mobile-nav-item.active .mobile-nav-icon {
     background:color-mix(in srgb,var(--deep) 14%,var(--card)); color:inherit;
   }
@@ -957,7 +961,4 @@ body:has(.admin-weekly-info[open]) { overflow:hidden; }
     fill:color-mix(in srgb,currentColor 15%,transparent);
   }
   :root .mobile-nav--adventure .mobile-nav-item.active small { font-weight:850; }
-}
-@media (prefers-reduced-motion:reduce) {
-  :root .mobile-nav--adventure .mobile-nav-item .mobile-nav-icon { transition:none; }
 }
