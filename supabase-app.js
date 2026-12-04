@@ -21,16 +21,91 @@
   const baseWeeklyTitle = (title) => String(title || '').replace(/\s·\s(?:måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|tillfälle\s+\d+(?:\/\d+)?)$/i, '').trim();
   const weeklyGroupKey = (chore) => `${chore.plan_id}:${chore.created_by || ''}:${chore.created_at}:${baseWeeklyTitle(chore.title).toLocaleLowerCase('sv-SE')}`;
   const weeklyManagerMarkup = new WeakMap();
-  const openWeeklyGroups = new Set();
-  let weeklyGroupScope = '';
-  document.addEventListener('toggle', (event) => {
-    const group = event.target;
-    if (!group.isConnected || !group.matches?.('#admin-weekly-chores > details[data-weekly-group]')) return;
-    if (group.open) openWeeklyGroups.add(group.dataset.weeklyGroup);
-    else openWeeklyGroups.delete(group.dataset.weeklyGroup);
-  }, true);
+  let weeklyInfo = null;
+  let weeklyInfoDialog;
+  let weeklyInfoGroups = new Map();
+  const weeklyCount = (n) => `${n} ${n === 1 ? 'tillfälle' : 'tillfällen'}`;
+  const weeklyInfoScope = () => `${data.familyId}:${data.member?.user_id}:${data.plan?.id || ''}`;
+  function closeWeeklyInfo() {
+    weeklyInfoDialog?.close();
+  }
+  function renderWeeklyInfo() {
+    if (!weeklyInfo) return;
+    if (weeklyInfo.scope !== weeklyInfoScope() || data.member?.role !== 'admin') {
+      weeklyInfo = null;
+      closeWeeklyInfo();
+      return;
+    }
+    const group = weeklyInfoGroups.get(weeklyInfo.key);
+    const title = weeklyInfoDialog.querySelector('#weekly-info-title');
+    title.textContent = group?.title || weeklyInfo.title;
+    const body = weeklyInfoDialog.querySelector('.admin-info-body');
+    const markup = group?.markup || '<p class="admin-muted">Det finns inga tillfällen kvar för den här sysslan den här veckan.</p>';
+    if (weeklyInfo.markup === markup) return;
+    const scroll = body.scrollTop;
+    const action = body.contains(document.activeElement) ? document.activeElement : null;
+    const actionRow = action?.closest('[data-weekly-occurrence]')?.dataset.weeklyOccurrence;
+    const actionIndex = actionRow ? [...action.closest('[data-weekly-occurrence]').querySelectorAll('input, button')].indexOf(action) : -1;
+    body.innerHTML = markup;
+    weeklyInfo.markup = markup;
+    const row = [...body.querySelectorAll('[data-weekly-occurrence]')].find((item) => item.dataset.weeklyOccurrence === actionRow);
+    if (action) (row?.querySelectorAll('input, button')[actionIndex] || weeklyInfoDialog.querySelector('[data-close-weekly-info]')).focus({preventScroll:true});
+    body.scrollTop = scroll;
+  }
+  function openWeeklyInfo(trigger) {
+    const key = trigger.dataset.openWeeklyInfo;
+    const group = weeklyInfoGroups.get(key);
+    if (!group || data.member?.role !== 'admin') return;
+    if (!weeklyInfoDialog) {
+      weeklyInfoDialog = document.createElement('dialog');
+      weeklyInfoDialog.className = 'admin-weekly-info';
+      weeklyInfoDialog.setAttribute('aria-labelledby','weekly-info-title');
+      weeklyInfoDialog.innerHTML = '<header class="admin-info-header"><div><div class="eyebrow">VECKANS UPPGIFTER</div><h2 id="weekly-info-title"></h2></div><button type="button" class="admin-info-close" data-close-weekly-info aria-label="Stäng uppgiftsinfo" autofocus>×</button></header><div class="admin-info-body"></div><p class="admin-info-feedback" role="status" hidden></p>';
+      weeklyInfoDialog.addEventListener('click', (event) => {
+        if (event.target.closest('[data-close-weekly-info]')) closeWeeklyInfo();
+      });
+      weeklyInfoDialog.addEventListener('close', () => {
+        if (!weeklyInfo || weeklyInfo.editing || weeklyInfoDialog.open) return;
+        const key = weeklyInfo.key;
+        weeklyInfo = null;
+        const fallback = document.querySelector('#admin-weekly-chores h2');
+        const trigger = [...document.querySelectorAll('[data-open-weekly-info]')].find((button) => button.dataset.openWeeklyInfo === key);
+        (trigger || fallback)?.focus({preventScroll:true});
+      });
+      document.body.append(weeklyInfoDialog);
+    }
+    weeklyInfo = {key,title:group.title,scope:weeklyInfoScope()};
+    weeklyInfoDialog.querySelector('.admin-info-body').scrollTop = 0;
+    weeklyInfoDialog.querySelector('.admin-info-feedback').hidden = true;
+    renderWeeklyInfo();
+    weeklyInfoDialog.showModal();
+  }
   const adminDisclosureIcon = '<svg class="admin-add-quest-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 8h10"/><path class="admin-add-quest-icon-vertical" d="M8 3v10"/></svg>';
   const root = document.getElementById('modal-root');
+  new MutationObserver(() => {
+    if (!weeklyInfo?.editing || root.querySelector('#admin-edit-current-weekly-chore')) return;
+    weeklyInfo.editing = false;
+    renderWeeklyInfo();
+    if (weeklyInfo && !weeklyInfoDialog.open) {
+      weeklyInfoDialog.showModal();
+      const edit = [...weeklyInfoDialog.querySelectorAll('[data-edit-current-weekly-chore]')].find((button) => button.dataset.editCurrentWeeklyChore === weeklyInfo.editedChore);
+      edit?.focus();
+    }
+  }).observe(root,{childList:true});
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && weeklyInfo?.editing && root.querySelector('#admin-edit-current-weekly-chore')) {
+      event.preventDefault();
+      root.innerHTML = '';
+    }
+  });
+  const appToast = document.getElementById('toast');
+  if (appToast) new MutationObserver(() => {
+    if (!weeklyInfoDialog?.open) return;
+    const feedback = weeklyInfoDialog.querySelector('.admin-info-feedback');
+    feedback.textContent = appToast.textContent;
+    feedback.hidden = !feedback.textContent;
+  }).observe(appToast,{childList:true,characterData:true,subtree:true});
+
   let realtimeChannel = null;
   const call = async (promise) => {
     const { data: result, error } = await promise;
@@ -580,12 +655,6 @@
     }
     let choreManager = document.getElementById('admin-weekly-chores');
     if (!choreManager) { choreManager = document.createElement('section'); choreManager.id = 'admin-weekly-chores'; choreManager.className = 'card admin-section admin-weekly-chores'; }
-    const groupScope = `${data.familyId}:${data.member.user_id}:${data.plan?.id || ''}`;
-    if (groupScope !== weeklyGroupScope) {
-      openWeeklyGroups.clear();
-      weeklyGroupScope = groupScope;
-      weeklyManagerMarkup.delete(choreManager);
-    }
     const weeklyGroups = new Map();
     const dateForChore = (chore) => (chore.chore_assignments || []).map((row) => row.scheduled_for).filter(Boolean).sort()[0] || '9999';
     for (const chore of [...data.weeklyChores].sort((a,b) => dateForChore(a).localeCompare(dateForChore(b)) || a.title.localeCompare(b.title,'sv',{numeric:true}))) {
@@ -595,24 +664,35 @@
       weeklyGroups.get(key).occurrences.push(chore);
     }
     const formatter=new Intl.DateTimeFormat('sv-SE',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
-    const occurrenceMarkup = (chore, index) => {
+    const occurrenceMarkup = (chore, index, sharedDescription) => {
       const date = dateForChore(chore);
       const assignees=(chore.chore_assignments||[]).map(assignment=>{
         const name=memberNames.get(assignment.user_id);
         return name&&assignment.scheduled_for&&assignment.scheduled_for!==date?`${formatter.format(new Date(assignment.scheduled_for+'T12:00:00Z'))}: ${name}`:name;
       }).filter(Boolean);
       const completed = (chore.quest_submissions || []).some((submission) => submission.status === 'approved');
-      const label = date === '9999' ? `Tillfälle ${index+1}` : formatter.format(new Date(date+'T12:00:00Z'));
-      return `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(label)}</b><small>${escHtml(assignees.join(', ') || 'Ingen tilldelad')} · ${escHtml(chore.difficulty || 'Lätt')} · ${chore.xp_reward} XP · ${chore.token_reward} mynt</small></div><label class="repeat-weekly-control"><input type="checkbox" data-repeat-weekly-chore="${escHtml(chore.id)}" ${chore.repeat_weekly ? 'checked' : ''} ${chore.quest_submissions?.length || data.plan?.status !== 'open' ? 'disabled' : ''}> Upprepa varje vecka</label><button class="filter-tab" type="button" data-edit-current-weekly-chore="${escHtml(chore.id)}" ${chore.quest_submissions?.length || data.plan?.status !== 'open' ? 'disabled title="Uppgiften har redan skickats in eller veckan är stängd."' : ''}>Redigera</button><button class="filter-tab admin-remove" type="button" data-delete-weekly-chore="${escHtml(chore.id)}" ${completed ? 'disabled title="En redan godkänd uppgift kan inte tas bort."' : ''}>Ta bort</button></div>`;
+      const label = date === '9999' ? `Tillfälle ${index+1} · Ingen fast dag` : formatter.format(new Date(date+'T12:00:00Z'));
+      const status = (chore.quest_submissions || []).some((item) => item.status === 'pending_approval') ? 'Väntar på godkännande'
+        : completed ? 'Har godkända inskick' : (chore.quest_submissions || []).some((item) => item.status === 'rejected') ? 'Tillbakaskickad' : '';
+      const description = String(chore.description || '').trim();
+      return `<div class="admin-list-row" data-weekly-occurrence="${escHtml(chore.id)}"><div class="admin-list-copy"><b>${escHtml(label)}</b><small>${escHtml(assignees.join(', ') || 'Ingen tilldelad')} · ${escHtml(chore.difficulty || 'Lätt')} · ${chore.xp_reward} XP · ${chore.token_reward} mynt</small>${description && description !== sharedDescription ? `<small class="admin-info-description">${escHtml(description)}</small>` : ''}${status ? `<small class="admin-info-occurrence-status">${escHtml(status)}</small>` : ''}</div><label class="repeat-weekly-control"><input type="checkbox" data-repeat-weekly-chore="${escHtml(chore.id)}" ${chore.repeat_weekly ? 'checked' : ''} ${chore.quest_submissions?.length || data.plan?.status !== 'open' ? 'disabled' : ''}> Upprepa varje vecka</label><button class="filter-tab" type="button" data-edit-current-weekly-chore="${escHtml(chore.id)}" ${chore.quest_submissions?.length || data.plan?.status !== 'open' ? 'disabled title="Uppgiften har redan skickats in eller veckan är stängd."' : ''}>Redigera</button><button class="filter-tab admin-remove" type="button" data-delete-weekly-chore="${escHtml(chore.id)}" ${completed ? 'disabled title="En redan godkänd uppgift kan inte tas bort."' : ''}>Ta bort</button></div>`;
     };
-    const weeklyChoreMarkup = [...weeklyGroups].sort(([,a],[,b]) => a.title.localeCompare(b.title,'sv')).map(([key,{title,occurrences}]) => `<details class="admin-weekly-group" data-weekly-group="${escHtml(key)}"><summary>${adminDisclosureIcon}<b>${escHtml(title)}</b><span>${occurrences.length} ${occurrences.length === 1 ? 'tillfälle' : 'tillfällen'}</span></summary><div class="admin-weekly-group-occurrences">${occurrences.map(occurrenceMarkup).join('')}</div></details>`).join('');
-    const managerMarkup = `<div class="section-head"><div><h2>Veckans uppgifter</h2><p class="admin-muted">Öppna en syssla för att se och hantera dess tillfällen.</p></div><span class="level-chip">${data.weeklyChores.length} ${data.weeklyChores.length === 1 ? 'TILLFÄLLE' : 'TILLFÄLLEN'}</span></div>${weeklyChoreMarkup || '<p class="admin-muted">Inga aktiva veckosysslor att hantera.</p>'}`;
+    weeklyInfoGroups = new Map([...weeklyGroups].sort(([,a],[,b]) => a.title.localeCompare(b.title,'sv')).map(([key,{title,occurrences}]) => {
+      const firstDescription = String(occurrences[0].description || '').trim();
+      const sharedDescription = occurrences.every((item) => String(item.description || '').trim() === firstDescription) ? firstDescription : '';
+      const reward = (item) => `${item.difficulty || 'Lätt'} · ${item.xp_reward} XP · ${item.token_reward} mynt`;
+      const firstReward = reward(occurrences[0]);
+      const sharedReward = occurrences.every((item) => reward(item) === firstReward) ? firstReward : '';
+      const markup = `<div class="admin-info-overview"><div><span class="level-chip">${weeklyCount(occurrences.length)}</span>${sharedReward ? `<span>${escHtml(sharedReward)} per tillfälle</span>` : ''}</div>${sharedDescription ? `<p class="admin-info-description">${escHtml(sharedDescription)}</p>` : ''}</div><section aria-labelledby="weekly-info-occurrences"><h3 id="weekly-info-occurrences">Alla tillfällen</h3>${occurrences.map((item,index) => occurrenceMarkup(item,index,sharedDescription)).join('')}</section>`;
+      return [key,{title,count:occurrences.length,markup}];
+    }));
+    const weeklyChoreMarkup = [...weeklyInfoGroups].map(([key,{title,count}]) => `<button type="button" class="admin-weekly-group" data-open-weekly-info="${escHtml(key)}" aria-haspopup="dialog"><b>${escHtml(title)}</b><span>${weeklyCount(count)}</span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button>`).join('');
+    const managerMarkup = `<div class="section-head"><div><h2 tabindex="-1">Veckans uppgifter</h2><p class="admin-muted">Öppna en syssla för att se detaljer och tillfällen.</p></div><span class="level-chip">${data.weeklyChores.length} ${data.weeklyChores.length === 1 ? 'TILLFÄLLE' : 'TILLFÄLLEN'}</span></div>${weeklyChoreMarkup || '<p class="admin-muted">Inga aktiva veckosysslor att hantera.</p>'}`;
     if (weeklyManagerMarkup.get(choreManager) !== managerMarkup) {
-      for (const key of openWeeklyGroups) if (!weeklyGroups.has(key)) openWeeklyGroups.delete(key);
       choreManager.innerHTML = managerMarkup;
-      for (const group of choreManager.querySelectorAll('details[data-weekly-group]')) group.open = openWeeklyGroups.has(group.dataset.weeklyGroup);
       weeklyManagerMarkup.set(choreManager,managerMarkup);
     }
+    renderWeeklyInfo();
     if (!choreManager.isConnected) document.getElementById('weekly-plan-card')?.after(choreManager);
     let creatureManager = document.getElementById('admin-family-creatures');
     if (!creatureManager) { creatureManager = document.createElement('section'); creatureManager.id = 'admin-family-creatures'; creatureManager.className = 'card admin-section admin-family-creatures'; }
@@ -1024,6 +1104,8 @@
       }
       return;
     }
+    const infoTrigger = event.target.closest('[data-open-weekly-info]');
+    if (infoTrigger) { openWeeklyInfo(infoTrigger); return; }
     const editCurrentChore = event.target.closest('[data-edit-current-weekly-chore]');
     if (editCurrentChore && data.familyId && data.member?.role === 'admin') {
       event.preventDefault(); event.stopImmediatePropagation();
@@ -1037,7 +1119,13 @@
       const memberFields = data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" ${selectedUsers.has(member.user_id) ? 'checked' : ''}> ${escHtml(member.display_name)}</label>`).join('');
       const weekdays = ['Måndag','Tisdag','Onsdag','Torsdag','Fredag','Lördag','Söndag'];
       const dayOptions = weekdays.map((day,index) => { const date = new Date(`${data.plan.week_start}T12:00:00Z`); date.setUTCDate(date.getUTCDate()+index); const value = new Intl.DateTimeFormat('sv-SE',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(date); return `<option value="${value}" ${value===scheduledFor?'selected':''}>${day} · ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',timeZone:'UTC'}).format(date)}</option>`; }).join('');
+      if (weeklyInfoDialog?.open && weeklyInfoDialog.contains(editCurrentChore)) {
+        weeklyInfo.editing = true;
+        weeklyInfo.editedChore = chore.id;
+        closeWeeklyInfo();
+      }
       window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">×</button><div class="eyebrow">DENNA VECKA</div><h2>Redigera veckouppgift</h2><p>Ändra uppgiftens namn, belöning, ansvariga eller dag.</p><form id="admin-edit-current-weekly-chore"><input type="hidden" name="choreId" value="${escHtml(chore.id)}"><label>Uppgiftens namn<input name="title" maxlength="85" required value="${escHtml(baseTitle)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(chore.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP-belöning<input name="xp" type="number" min="0" max="500" required value="${chore.xp_reward}"></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" required value="${chore.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option ${chore.difficulty==='Lätt'?'selected':''}>Lätt</option><option ${chore.difficulty==='Mellan'?'selected':''}>Mellan</option><option ${chore.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Planerad dag<select name="scheduledFor"><option value="" ${!scheduledFor?'selected':''}>Ingen särskild dag</option>${dayOptions}</select></label><fieldset class="planned-chore-assignees"><legend>Ansvariga personer</legend>${memberFields}</fieldset><label class="repeat-weekly-control"><input type="checkbox" name="repeatWeekly" ${chore.repeat_weekly ? 'checked' : ''}> Upprepa varje vecka</label><p class="planned-chore-note">Om en viss dag väljs ska exakt en person vara ansvarig. Redigering låses när uppgiften skickats in.</p><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
+      if (weeklyInfo?.editing) root.querySelector('#admin-edit-current-weekly-chore input[name="title"]')?.focus();
       return;
     }
     const editWeeklyGroup = event.target.closest('[data-edit-weekly-group]');
