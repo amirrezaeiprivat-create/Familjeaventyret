@@ -580,3 +580,85 @@ body{font-size:var(--body-copy);line-height:1.5}
 
 .demo-chore-bank{border-color:#cde6cf;background:linear-gradient(145deg,#fbfff9,#fffdf8)}
 @media(max-width:760px){.chore-bank-card{padding:18px 15px;margin-top:15px}.chore-bank-heading{gap:10px}.chore-bank-heading h2{font-size:20px}.chore-bank-offer{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:13px}.chore-bank-copy b{font-size:14px}.chore-bank-empty{padding:22px 12px}.bank-claim-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap}.bank-join-button{min-height:42px;font-size:11px}}
+
+/* Quest board: grouped status, mobile-friendly controls and more readable cards. */
+.quests-page-head.quests-intro {
+  display:block;
+  margin-bottom:16px;
+  padding:clamp(17px,3vw,27px);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:linear-gradient(125deg,var(--card),color-mix(in srgb,var(--pale) 67%,var(--card)));
+}
+.quests-intro p { margin:0; max-width:42ch; font-size:14px; line-height:1.5; color:var(--ink); }
+.quest-toolbar { margin:16px 0 12px; }
+.quest-status-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.quest-status-filter {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:4px 7px;
+  min-height:50px;
+  padding:8px 11px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--card);
+  font-weight:750;
+  text-align:left;
+}
+.quest-status-filter[aria-pressed="true"] { border-color:var(--deep); background:var(--pale); color:var(--deep); }
+.quest-status-filter b {
+  display:grid;
+  place-items:center;
+  min-width:24px;
+  min-height:24px;
+  padding:0 4px;
+  border-radius:999px;
+  background:var(--bg);
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+.quest-difficulty-filters { flex-wrap:wrap; margin:9px 0 0; padding:0; }
+.quest-difficulty-filters .filter-tab { min-height:44px; }
+.quest-results { padding:8px clamp(12px,2.1vw,22px); }
+.quest-results-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:8px 0 12px; }
+.quest-results-head h2 { margin:0; font-size:19px; }
+.quest-results-head span { font-size:12px; font-weight:700; color:var(--deep); }
+.quest-results .quest-row { border-radius:0; padding:13px 0; }
+.quest-results .quest-row.is-scheduled { opacity:1; }
+.quest-results .quest-row .quest-info b { font-size:15px; }
+.quest-results .quest-row .quest-info .quest-status { font-weight:700; }
+.quest-results .quest-action { min-height:44px; font-size:13px; font-weight:800; }
+.quest-results .quest-row .quest-info > span, .quest-results .quest-reward { color:color-mix(in srgb,var(--ink) 70%,var(--muted)); }
+.quest-results .quest-row .quest-info .quest-status:not(.rejected-status) { color:var(--deep); }
+.main-nav [hidden], .admin-nav-label[hidden], .admin-nav-item[hidden], .mobile-nav [hidden] { display:none !important; }
+.quest-results [data-quest-status="approved"] .quest-action,
+.quest-results [data-quest-status="pending"] .quest-action,
+.quest-results [data-quest-status="planned"] .quest-action,
+.quest-results [data-quest-status="locked"] .quest-action { display:none; }
+.quest-empty { display:grid; justify-items:center; gap:8px; padding:24px 12px; text-align:center; }
+.quest-empty > span { display:grid; place-items:center; width:37px; height:37px; border-radius:12px; color:var(--deep); background:var(--pale); }
+.quest-empty p { margin:0; line-height:1.5; }
+.quest-empty .filter-tab { min-height:44px; }
+.quest-status-filter:focus-visible,.quest-toolbar button:focus-visible,.quest-results button:focus-visible,
+.mobile-nav-item:focus-visible,.main-nav button:focus-visible,.admin-nav-item:focus-visible {
+  outline:2px solid var(--deep);
+  outline-offset:2px;
+}
+@media (max-width:760px) {
+  .quest-status-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .quest-results .quest-row { column-gap:10px; }
+  .quest-results .quest-row .quest-action {
+    grid-column:2;
+    grid-row:3;
+    justify-self:stretch;
+    margin:0;
+    min-width:0;
+    white-space:normal;
+    text-align:center;
+  }
+  .quest-results .quest-row .quest-reward { display:block; grid-column:2; grid-row:2; justify-self:start; }
+  .mobile-nav-item small { font-size:clamp(9px,2.5vw,11px); }
+  .mobile-nav-item:focus-visible { outline-offset:-2px; }
+}
