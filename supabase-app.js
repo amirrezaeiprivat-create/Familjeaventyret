@@ -120,29 +120,141 @@
     try { return await call(promise); }
     catch (error) { if (['42P01','PGRST205'].includes(error.code)) return []; throw error; }
   };
-  async function openFamilyChest(button) {
+  let weeklyChestDialog, weeklyChestCurrent, weeklyChestWorking = false, weeklyChestQueued = false;
+  const weeklyChestSeen = new Set();
+  const chestNoticeScope = () => data.familyId && data.member?.user_id
+    ? `${data.familyId}:${data.member.user_id}` : null;
+  const isUnreadWeeklyChest = (credit, scope) => {
+    if (!credit.id || credit.chest_type !== 'diamond' || !credit.source?.startsWith('weekly_reward:') ||
+        credit.popup_seen_at || credit.redeemed_at || (credit.user_id && credit.user_id !== data.member?.user_id)) return false;
+    const key = `weekly-chest-seen:${scope}:${credit.id}`;
+    return !weeklyChestSeen.has(key) && storageRead(localStorage, key) !== '1';
+  };
+  function storageRead(storage, key) { try { return storage.getItem(key); } catch { return null; } }
+  function storageWrite(storage, key, value) { try { storage.setItem(key, value); } catch {} }
+  function storageRemove(storage, key) { try { storage.removeItem(key); } catch {} }
+  function closeWeeklyChestNotice() {
+    weeklyChestCurrent = null;
+    if (weeklyChestDialog?.open) weeklyChestDialog.close();
+  }
+  function queueWeeklyChestNotice() {
+    if (weeklyChestQueued) return;
+    weeklyChestQueued = true;
+    setTimeout(() => {
+      weeklyChestQueued = false;
+      const scope = chestNoticeScope();
+      if (!scope || document.querySelector('.app-shell')?.hidden || window.demoSandbox.active) {
+        closeWeeklyChestNotice();
+        return;
+      }
+      if (weeklyChestWorking || document.hidden) return;
+      const credits = data.chestCredits.filter((credit) => isUnreadWeeklyChest(credit, scope));
+      if (weeklyChestCurrent?.scope === scope && credits.some((credit) => credit.id === weeklyChestCurrent.id)) return;
+      closeWeeklyChestNotice();
+      const credit = credits.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) ||
+        String(a.id).localeCompare(String(b.id)))[0];
+      if (!credit || root.querySelector('.auth-screen,.modal-backdrop') || document.querySelector('dialog[open]')) return;
+      if (!weeklyChestDialog) {
+        weeklyChestDialog = document.createElement('dialog');
+        weeklyChestDialog.className = 'modal weekly-chest-notice';
+        weeklyChestDialog.setAttribute('aria-labelledby', 'weekly-chest-heading');
+        weeklyChestDialog.setAttribute('aria-describedby', 'weekly-chest-description');
+        weeklyChestDialog.innerHTML = `<span class="weekly-chest-art" aria-hidden="true">${chestIllustration('Diamantkista', 134)}</span>
+          <div class="eyebrow">VECKANS FAMILJEBELÖNING</div><h2 id="weekly-chest-heading">Du fick en diamantkista!</h2>
+          <p id="weekly-chest-description">Familjen klarade veckans sysslor. Öppna din gratis kista nu eller spara den till senare.</p>
+          <p class="weekly-chest-error" role="status" hidden></p>
+          <div class="weekly-chest-actions"><button type="button" class="primary-button" data-weekly-chest-open autofocus>Öppna gratis</button>
+          <button type="button" class="secondary-button" data-weekly-chest-later>Senare</button></div>`;
+        weeklyChestDialog.addEventListener('cancel', (event) => {
+          event.preventDefault();
+          void respondToWeeklyChest(false);
+        });
+        weeklyChestDialog.addEventListener('click', (event) => {
+          if (event.target.closest('[data-weekly-chest-open]')) void respondToWeeklyChest(true);
+          if (event.target.closest('[data-weekly-chest-later]')) void respondToWeeklyChest(false);
+        });
+        document.body.append(weeklyChestDialog);
+      }
+      weeklyChestCurrent = { id: credit.id, scope };
+      weeklyChestDialog.querySelector('.weekly-chest-error').hidden = true;
+      weeklyChestDialog.showModal();
+    }, 0);
+  }
+  async function respondToWeeklyChest(open) {
+    const current = weeklyChestCurrent;
+    if (weeklyChestWorking || !current || current.scope !== chestNoticeScope() || window.demoSandbox.active) return;
+    if (!data.chestCredits.some((credit) => credit.id === current.id && isUnreadWeeklyChest(credit, current.scope))) {
+      queueWeeklyChestNotice();
+      return;
+    }
+    const errorText = weeklyChestDialog.querySelector('.weekly-chest-error');
+    errorText.hidden = true;
+    weeklyChestWorking = true;
+    weeklyChestDialog.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    try {
+      if (open) {
+        // The popup never falls through to the regular coin-funded purchase handler.
+        const button = document.createElement('button');
+        button.dataset.chest = 'Diamantkista';
+        button.dataset.chestCredit = current.id;
+        const outcome = await openFamilyChest(button, { beforeReveal: closeWeeklyChestNotice, quiet: true });
+        if (outcome === 'retry' && current.scope === chestNoticeScope()) {
+          errorText.textContent = 'Kistan kunde inte öppnas just nu. Försök igen.';
+          errorText.hidden = false;
+        }
+      } else {
+        const key = `weekly-chest-seen:${current.scope}:${current.id}`;
+        weeklyChestSeen.add(key);
+        storageWrite(localStorage, key, '1');
+        closeWeeklyChestNotice();
+        // Keep the unredeemed credit on the shelf; record only the notice as seen.
+        try { await call(client.rpc('ack_weekly_chest_notice', { p_credit_id: current.id })); }
+        catch (error) { console.warn('Weekly chest notice could only be saved on this device', error?.code); }
+      }
+    } finally {
+      weeklyChestWorking = false;
+      weeklyChestDialog.querySelectorAll('button').forEach((button) => { button.disabled = false; });
+      if (weeklyChestDialog.open) weeklyChestDialog.querySelector('[data-weekly-chest-open]').focus();
+      queueWeeklyChestNotice();
+    }
+  }
+  new MutationObserver(queueWeeklyChestNotice).observe(root, { childList: true });
+  document.addEventListener('close', queueWeeklyChestNotice, true);
+  document.addEventListener('visibilitychange', queueWeeklyChestNotice);
+
+  async function openFamilyChest(button, { beforeReveal, quiet = false } = {}) {
     const chestType = ({ 'Träkista':'wooden', 'Silverkista':'silver', 'Guldkista':'gold', 'Diamantkista':'diamond' })[button.dataset.chest];
     if (!chestType) return;
-    const keyName = `family-chest:${data.familyId}:${chestType}`;
-    let requestKey = sessionStorage.getItem(keyName);
-    if (!requestKey) { requestKey = crypto.randomUUID(); sessionStorage.setItem(keyName, requestKey); }
+    const scope = chestNoticeScope(), creditId = button.dataset.chestCredit;
+    const keyName = `family-chest:${scope}:${chestType}:${creditId || 'paid'}`;
+    let requestKey = storageRead(sessionStorage, keyName);
+    if (!requestKey) { requestKey = crypto.randomUUID(); storageWrite(sessionStorage, keyName, requestKey); }
     button.disabled = true;
     try {
-      const result = await call(client.rpc('open_creature_chest', { p_family_id: data.familyId, p_chest_type: chestType, p_request_key: requestKey, p_credit_id: button.dataset.chestCredit || null }));
-      sessionStorage.removeItem(keyName);
+      const result = await call(client.rpc('open_creature_chest', { p_family_id: data.familyId, p_chest_type: chestType, p_request_key: requestKey, p_credit_id: creditId || null }));
+      storageRemove(sessionStorage, keyName);
+      if (creditId && scope === chestNoticeScope()) data.chestCredits = data.chestCredits.filter((credit) => credit.id !== creditId);
       await refresh();
+      if (scope !== chestNoticeScope() || window.demoSandbox.active || document.querySelector('.app-shell')?.hidden) return 'opened';
       const creature = creatureDefinition(result.creature_name);
       const art = creature ? mascot(creature.icon, 122, creature.palette) : uiIcon('sparkle');
       const chestArt = chestIllustration(button.dataset.chest, 100);
       const body = result.is_cursed
         ? `<div class="curse-reveal"><span class="curse-reveal-word">FÖRBANNELSE!</span><div class="modal-creature">${art}</div><span class="rarity cursed-rarity">FÖRBANNELSE</span><h2>${escHtml(result.creature_name)} har vaknat…</h2><p>${escHtml(result.curse_task || '')}</p><p class="curse-modal-note">Deadline ${result.deadline_hours} timmar · Vanliga uppdrag låses tills förbannelsen godkänts.</p><button class="primary-button" data-close>Jag tar mig an det</button></div>`
         : `<span class="modal-chest">${chestArt}</span><div class="eyebrow">KISTAN ÄR ÖPPNAD!</div><span class="modal-creature">${art}</span><span class="rarity">${escHtml(creature?.label || result.rarity)}</span><h2>${result.is_duplicate ? 'En vän skickar en hälsning!' : `Möt ${escHtml(result.creature_name)}!`}</h2><p>${result.is_duplicate ? `Du har redan ${escHtml(result.creature_name)}. Du fick ${result.tokens_awarded} mynt.` : escHtml(creature?.description || 'En ny vän har hittat hem!')}</p><button class="primary-button" data-close>Härligt!</button>`;
+      beforeReveal?.();
       window.openModal?.(`<button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button>${body}`);
+      return 'opened';
     } catch (error) {
-      if (/not enough coins|unknown chest|sign in|membership|required/i.test(error.message || '')) sessionStorage.removeItem(keyName);
+      if (/not enough coins|unknown chest|sign in|membership|required|chest credit is invalid/i.test(error.message || '')) storageRemove(sessionStorage, keyName);
+      if (quiet && creditId && /chest credit is invalid/i.test(error.message || '')) {
+        await refresh();
+        if (scope !== chestNoticeScope() || !data.chestCredits.some((credit) => credit.id === creditId)) return 'gone';
+      }
       const message = /not enough coins/i.test(error.message || '') ? 'Du behöver fler mynt för den kistan.' : /unknown chest/i.test(error.message || '') ? 'Den kistan finns inte.' : error.message || 'Kistan kunde inte öppnas just nu. Försök igen.';
-      window.showToast?.(message);
+      if (!quiet) window.showToast?.(message);
       button.disabled = false;
+      return 'retry';
     }
   }
 
@@ -191,6 +303,7 @@
     window.gameState.streak = data.member.streak;
     window.renderGame?.();
     decorateAdminForm();
+    queueWeeklyChestNotice();
     if (realtimeChannel) client.removeChannel(realtimeChannel);
     realtimeChannel = client.channel(`family-${data.familyId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'family_members', filter: `family_id=eq.${data.familyId}` }, () => bootstrapFamily().catch(errorMessage))
@@ -244,7 +357,7 @@
       call(client.from('families').select('name').eq('id', familyId).single()),
       call(client.from('family_members').select('family_id,user_id,display_name,role,xp,tokens,shards,streak,is_active').eq('family_id', familyId).eq('is_active', true)),
       call(client.from('weekly_plans').select('*').eq('family_id', familyId).in('week_start', [currentWeek, nextWeek])),
-      call(client.from('chores').select('*,chore_assignments(user_id,deadline_at,scheduled_for),quest_submissions(*)').eq('family_id', familyId).eq('is_active', true)),
+      call(client.from('chores').select('*,weekly_plans(*),chore_assignments(user_id,deadline_at,scheduled_for),quest_submissions(*)').eq('family_id', familyId).eq('is_active', true)),
       optionalRows(client.from('chore_bank_items').select('*').eq('family_id', familyId).order('created_at', { ascending: false })),
       optionalRows(client.from('chore_bank_reservations').select('*').eq('family_id', familyId)),
       call(client.from('quest_submissions').select('*,chores(title,kind,xp_reward,token_reward)').eq('family_id', familyId).order('submitted_at', { ascending: false })),
@@ -323,7 +436,7 @@
     const mapped = submissions.map((s) => ({ id: s.id, questId: s.chore_id, questTitle: s.chores?.title || 'Uppdrag', submittedBy: members.find((m) => m.user_id === s.user_id)?.display_name || 'Familjemedlem', userId: s.user_id, kind: s.chores?.kind || 'weekly', submittedAt: new Date(s.submitted_at).getTime(), decidedAt: s.decided_at ? new Date(s.decided_at).getTime() : null, status: s.status, xp: s.xp_reward, tokens: s.token_reward, reason: s.rejection_reason }));
     state.questSubmissions = mapped;
     state.completed = submissions.filter((s) => s.status === 'approved' && s.chores?.kind === 'weekly' && s.user_id === data.member.user_id).map((s) => s.chore_id);
-    state.customQuests = data.chores.filter((c) => c.kind === 'weekly' && (c.chore_assignments || []).some((item) => item.user_id === data.member.user_id)).map((c) => { const assignment = (c.chore_assignments || []).find((item) => item.user_id === data.member.user_id); return ({ id: c.id, title: c.title, detail: c.description, scheduledFor: assignment?.scheduled_for || null, deadlineAt: assignment?.deadline_at || c.deadline_at || null, icon: 'dish', color: 'green', xp: c.xp_reward, tokens: c.token_reward, difficulty: c.difficulty || 'Lätt' }); });
+    state.customQuests = data.chores.filter((c) => c.kind === 'weekly' && (c.chore_assignments || []).some((item) => item.user_id === data.member.user_id)).map((c) => { const assignment = (c.chore_assignments || []).find((item) => item.user_id === data.member.user_id); return ({ id: c.id, title: c.title, detail: c.description, scheduledFor: assignment?.scheduled_for || null, deadlineAt: assignment?.deadline_at || c.deadline_at || null, weekClosesAt: c.weekly_plans?.auto_close_due_at || null, icon: 'dish', color: 'green', xp: c.xp_reward, tokens: c.token_reward, difficulty: c.difficulty || 'Lätt' }); });
     state.curses = allChores.filter((c) => c.kind === 'curse').map((c) => {
       const last = c.quest_submissions?.sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at))[0];
       const mine = (c.chore_assignments || []).some((a) => a.user_id === data.member.user_id);
@@ -607,7 +720,8 @@
       const weekly = document.createElement('section');
       weekly.id = 'weekly-plan-card';
       weekly.className = 'card admin-section weekly-plan-card';
-      weekly.innerHTML = `<div class="section-head"><div><h2>Veckans sysslor</h2><p class="admin-muted">Tilldela varje uppgift till familjemedlemmar. När alla är godkända kan ni hämta veckans diamantkistor.</p></div><span class="level-chip">${data.plan?.status === 'closed' ? 'STÄNGD' : 'ÖPPEN'}</span></div><button class="primary-button" type="button" data-close-week ${data.plan?.status === 'closed' ? 'disabled' : ''}>Stäng veckan och dela ut diamantkistor</button>`;
+      const closed = data.plan?.status === 'closed' || Date.parse(data.plan?.auto_close_due_at) <= Date.now();
+      weekly.innerHTML = `<div class="section-head"><div><h2>Veckans sysslor</h2><p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59. Sysslor som skickats in i tid kan godkännas efteråt.</p></div><span class="level-chip">${closed ? 'STÄNGD' : 'ÖPPEN'}</span></div>`;
       form.closest('.admin-section')?.before(weekly);
     }
     let nextWeekCard = document.getElementById('admin-next-week-card');
@@ -878,13 +992,14 @@
   viewObserver.observe(document.getElementById('view-root'), { childList: true });
   async function refresh() {
     if (window.demoSandbox.active) return;
-    try { await loadFamilyData(); window.renderGame?.(); decorateAdminForm(); }
+    try { await loadFamilyData(); window.renderGame?.(); decorateAdminForm(); queueWeeklyChestNotice(); }
     catch (error) { errorMessage(error); }
   }
   function startDemoMode() {
     if (data.member?.role !== 'admin') return;
     window.demoSandbox.snapshot = window.gameState;
     window.demoSandbox.active = true;
+    closeWeeklyChestNotice();
     const liveOffers = (data.choreBankItems || []).filter((item) => item.is_active && !item.claimed_at).map((item) => ({ ...item, required_people: Math.max(1, Number(item.required_people) || 1), cooldown_days: bankCooldownDays(item), reserved_by: [] }));
     window.demoSandbox.bankItems = liveOffers.length ? JSON.parse(JSON.stringify(liveOffers)) : [
       { id: 'demo-bank-dish', title: 'Plocka ur diskmaskinen', description: 'Ställ tillbaka den rena disken.', difficulty: 'Lätt', xp_reward: 20, token_reward: 8, is_active: true },
@@ -1225,7 +1340,7 @@
     }
     const mode = event.target.closest('[data-auth-mode]');
     if (mode) { loginForm(mode.dataset.authMode); return; }
-    if (event.target.closest('[data-signout]')) { await client.auth.signOut(); loginForm(); }
+    if (event.target.closest('[data-signout]')) { closeWeeklyChestNotice(); await client.auth.signOut(); loginForm(); }
     if (event.target.closest('[data-create-invite]')) {
       try {
         const role = document.getElementById('invite-role')?.value || 'player';
@@ -1233,13 +1348,6 @@
         const output = document.getElementById('invite-code-output');
         output.value = code;
         output.textContent = `Inbjudningskod: ${code}`;
-      } catch (error) { window.showToast?.(error.message); }
-    }
-    if (event.target.closest('[data-close-week]')) {
-      try {
-        const count = await call(client.rpc('close_weekly_plan', { p_plan_id: data.plan.id }));
-        await refresh();
-        window.showToast?.(`${count} diamantkistor delades ut.`);
       } catch (error) { window.showToast?.(error.message); }
     }
     const chestCredit = event.target.closest('[data-chest-credit]');
@@ -1309,7 +1417,7 @@
       const choreId = questButton.dataset.quest;
       const quest = window.gameState.customQuests.find(item=>String(item.id)===choreId);
       const submission = latestQuestSubmission(choreId);
-      const lateMessage = 'Tiden för inlämning har gått ut.';
+      const lateMessage = questDeadlineState(quest).weekClosed ? 'Veckan är stängd för nya inlämningar.' : 'Tiden för inlämning har gått ut.';
       if (!quest || pendingQuestSubmissions.has(choreId) || ['pending_approval','approved'].includes(submission?.status)) return;
       if (questDeadlineState(quest).expired) {
         window.renderGame?.(); window.showToast?.(lateMessage); return;
@@ -1321,9 +1429,9 @@
         await refresh();
         window.showToast?.('Uppgiften väntar nu på en vuxens klartecken.');
       } catch (error) {
-        if (/deadline has passed/i.test(error.message || '')) {
+        if (/deadline has passed|Veckan är stängd för nya inlämningar/i.test(error.message || '')) {
           await refresh();
-          window.showToast?.(lateMessage);
+          window.showToast?.(/Veckan är stängd/i.test(error.message || '') ? 'Veckan är stängd för nya inlämningar.' : lateMessage);
         } else window.showToast?.(error.message || 'Uppgiften kunde inte skickas in. Försök igen.');
       } finally {
         pendingQuestSubmissions.delete(choreId);

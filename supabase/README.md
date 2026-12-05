@@ -31,3 +31,18 @@ Lägg aldrig en `service_role`- eller secret key i klientfilerna.
 
 
 Migrationen `20261123110000_edit_current_weekly_chores.sql` lägger till säker redigering av öppna sysslor under Denna vecka. Kör den i SQL Editor om den inte redan är installerad.
+
+## Automatisk veckostängning och kistavisering
+
+Kör först `20261205090000_auto_close_weeks.sql` och därefter
+`20261205090100_schedule_weekly_close.sql` som projektets PostgreSQL-administratör.
+Den senare använder [Supabase Cron](https://supabase.com/docs/guides/cron).
+Kontrollera att jobbet `familjeaventyret-close-weeks` är aktivt före frontenddistribution.
+
+Skrivningar till veckan stoppas för nya inlämningar söndag 23.59 i
+Europe/Stockholm. Serverjobbet stänger planen och kontrollerar väntande
+belöningar varje minut. Tidigare veckor utan automatiskt stoppdatum
+ändras inte. Sent administratörsgodkännande är tillåtet för inlämningar
+före stoppet; en ofullständig eller nekad vecka ger ingen familjekista.
+En veckobelöning skapar högst en kistkredit per aktiv familjemedlem.
+Popupens kvittens är inte samma sak som att lösa in kistan.

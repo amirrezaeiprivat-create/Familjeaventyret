@@ -13,7 +13,9 @@ function questDeadlineState(quest, now=Date.now()) {
     && (!effect.expires_at||Date.parse(effect.expires_at)>now))
   : [];
  const past=Number.isFinite(deadline)&&deadline<now;
- return {deadline,expired:past&&!graceEffects.length,grace:past&&graceEffects.length>0,graceEffects};
+ const cutoff=Date.parse(quest?.weekClosesAt);
+ const weekClosed=Number.isFinite(cutoff)&&now>=cutoff;
+ return {deadline,cutoff,weekClosed,expired:weekClosed||(past&&!graceEffects.length),grace:!weekClosed&&past&&graceEffects.length>0,graceEffects};
 }
 let questDeadlineTimer;
 function scheduleQuestDeadlineRender() {
@@ -24,8 +26,9 @@ function scheduleQuestDeadlineRender() {
  for(const quest of allQuests()){
   const status=latestQuestSubmission(quest.id)?.status;
   if(state.completed.includes(quest.id)||status==='pending_approval'||status==='approved') continue;
-  const {deadline,graceEffects}=questDeadlineState(quest,now);
+  const {deadline,cutoff,graceEffects}=questDeadlineState(quest,now);
   if(deadline>=now) next=Math.min(next,deadline+1);
+  if(cutoff>now) next=Math.min(next,cutoff);
   for(const effect of graceEffects){
    const expiry=Date.parse(effect.expires_at);
    if(expiry>now) next=Math.min(next,expiry);
@@ -82,11 +85,11 @@ function homeSchedule(){
   const submission=latestQuestSubmission(q.id);
   if(state.completed.includes(q.id)||submission?.status==='approved') continue;
   seen.add(String(q.id));
-  const {deadline,expired:late,grace}=questDeadlineState(q,now);
+  const {deadline,expired:late,grace,weekClosed}=questDeadlineState(q,now);
   const day=q.scheduledFor||'';
   const deadlineDay=Number.isFinite(deadline)?calendar.dayKey(deadline):'';
   const entry={q,day,deadline:Number.isFinite(deadline)?deadline:Infinity,
-   info:grace?'Extra tid för inlämning':late?'Tiden för inlämning har gått ut':deadlineDay===today?`Sista tid kl. ${timeText(deadline)}`:day&&day<today?'Planerad tidigare':deadlineDay&&deadlineDay>today?`Sista dag: ${dateText(deadlineDay)}`:'',
+   info:grace?'Extra tid för inlämning':weekClosed?'Veckan är stängd':late?'Tiden för inlämning har gått ut':deadlineDay===today?`Sista tid kl. ${timeText(deadline)}`:day&&day<today?'Planerad tidigare':deadlineDay&&deadlineDay>today?`Sista dag: ${dateText(deadlineDay)}`:'',
    submittedAt:submission?.submittedAt||0};
   const bucket=submission?.status==='pending_approval'?'pending':late?'closed':day>today?null:'today';
   if(bucket) groups[bucket].push(entry);
@@ -184,13 +187,13 @@ function weeklyFamilyChallenge() {
  const assigned=live?(progress?.assigned||0):localQuests.length;
  const completed=Math.min(assigned,live?(progress?.completed||0):localQuests.filter(q=>state.completed.includes(q.id)).length);
  const pending=live?(remote.memberProgress||[]).reduce((sum,member)=>sum+member.pending,0):0;
- const closed=live&&remote.plan?.status==='closed';
+ const closed=live&&(remote.plan?.status==='closed'||Date.parse(remote.plan?.auto_close_due_at)<=Date.now());
  const today=window.familyCalendar.dayNumber();
  const daysLeft=window.familyCalendar.mondayOf(today)+6-today;
  const timeLabel=closed?'Veckan stängd':daysLeft===0?'Sista dagen':daysLeft===1?'1 dag kvar':daysLeft+' dagar kvar';
  const percent=assigned?Math.round(completed/assigned*100):0;
  const description=assigned?live
-  ? 'Alla tilldelade sysslor ska godkännas innan veckan kan stängas för familjens diamantkistor.'+(pending?' '+pending+' väntar på godkännande.':'')
+  ? 'Alla veckans sysslor behöver skickas in före söndag 23.59 och bli godkända för att familjen ska få diamantkistor.'+(pending?' '+pending+' väntar på godkännande.':'')
   : 'Följ framstegen i den lokala förhandsvisningen.'
   : 'Veckans framsteg visas här när sysslor har tilldelats.';
  return `<section class="card family-card quest-family-challenge" style="margin-top:15px" aria-labelledby="quest-challenge-title"><div class="section-head"><h2 id="quest-challenge-title">${uiIcon('sparkle')} Veckans familjeutmaning</h2><span class="level-chip">${timeLabel}</span></div><p style="font-size:11px;color:var(--muted)">${description}</p>${assigned?`<div class="progress" aria-hidden="true"><span style="width:${percent}%"></span></div><div class="xp-label"><span>${completed} av ${assigned} sysslor godkända</span><b>${percent}%</b></div>`:''}</section>`;
