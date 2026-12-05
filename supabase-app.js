@@ -19,6 +19,7 @@
   const escHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   const weekdayNames = ['måndag','tisdag','onsdag','torsdag','fredag','lördag','söndag'];
   const baseWeeklyTitle = (title) => String(title || '').replace(/\s·\s(?:måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|tillfälle\s+\d+(?:\/\d+)?)$/i, '').trim();
+  const weeklyTitleKey = (title) => title.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('sv-SE');
   const weeklyGroupKey = (chore) => `${chore.plan_id}:${chore.created_by || ''}:${chore.created_at}:${baseWeeklyTitle(chore.title).toLocaleLowerCase('sv-SE')}`;
   const weeklyManagerMarkup = new WeakMap();
   let weeklyInfo = null;
@@ -732,29 +733,129 @@
     if(mode==='days'&&(!schedule.length||schedule.some(item=>!item.user_id))) throw new Error('Välj minst en dag och en ansvarig per dag.');
     return {mode,assignees,schedule,frequency:Number(values.get('frequency'))};
   }
-  function renderWeekRewardReadiness(weekly) {
+  const readinessTaskLabels = { unassigned: 'Utan ansvarig', missing: 'Saknar inskick' };
+  let readinessTaskDialog, readinessTaskView;
+  const readinessDateFormatter = new Intl.DateTimeFormat('sv-SE', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'});
+  function weekRewardReadiness() {
     const cutoff = Date.parse(data.plan?.auto_close_due_at);
     const closed = data.plan?.status === 'closed' || cutoff <= Date.now();
     const beforeCutoff = (date) => !Number.isFinite(cutoff) || !date || Date.parse(date) < cutoff;
-    const weekChores = data.weeklyChores.filter((chore) => beforeCutoff(chore.created_at));
+    const weekChores = (data.weeklyChores || []).filter((chore) => beforeCutoff(chore.created_at));
     const curses = data.allChores.filter((chore) => chore.kind === 'curse' && chore.is_active && !chore.resolved_at && beforeCutoff(chore.created_at));
-    const counts = { unassigned: 0, missing: 0, pending: 0 };
+    const tasks = { unassigned: [], missing: [] };
+    let pending = 0;
     if (!closed) {
-      // Preview the cutoff's required rows: one per assignment, or one missing row
-      // for an unassigned chore. A rejected or late submission does not count.
+      // The list and count use the same required rows as the checklist.
       for (const chore of [...weekChores, ...curses]) {
         const assignments = chore.chore_assignments || [];
-        if (!assignments.length) counts.unassigned++;
+        if (!assignments.length) tasks.unassigned.push({ chore });
         for (const assignment of assignments) {
           const latest = (chore.quest_submissions || []).filter((row) =>
             row.user_id === assignment.user_id && beforeCutoff(row.submitted_at) &&
             ['pending_approval', 'approved'].includes(row.status)
           ).sort((a,b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at) || String(a.id).localeCompare(String(b.id)))[0];
-          if (!latest) counts.missing++;
-          else if (latest.status === 'pending_approval') counts.pending++;
+          if (!latest) tasks.missing.push({ chore, assignment });
+          else if (latest.status === 'pending_approval') pending++;
         }
       }
     }
+    return { closed, weekChores, curses, tasks, pending };
+  }
+  function updateReadinessTaskDialog(readiness) {
+    if (!readinessTaskDialog?.open) return;
+    if (data.member?.role !== 'admin' || window.demoSandbox.active || readinessTaskView.scope !== weeklyInfoScope() || readiness?.closed) {
+      readinessTaskDialog.close();
+      return;
+    }
+    if (!readiness) return;
+    const rows = readiness.tasks[readinessTaskView.key];
+    const count = readinessTaskDialog.querySelector('[data-readiness-task-total]');
+    const total = readinessTaskView.key === 'missing'
+      ? `${rows.length} inskick saknas`
+      : `${rows.length} ${rows.length === 1 ? 'uppgift' : 'uppgifter'}`;
+    if (count.textContent !== total) count.textContent = total;
+    const list = readinessTaskDialog.querySelector('.admin-info-body');
+    const names = new Map(data.members.map(member => [member.user_id, member.display_name]));
+    const groups = new Map();
+    for (const {chore, assignment} of rows) {
+      const title = baseWeeklyTitle(chore.title.trim()) || chore.title;
+      const key = weeklyTitleKey(title);
+      if (!groups.has(key)) groups.set(key, {title, occurrences:new Map()});
+      const occurrences = groups.get(key).occurrences;
+      if (!occurrences.has(chore.id)) occurrences.set(chore.id, {chore, assignments:[]});
+      if (assignment) occurrences.get(chore.id).assignments.push(assignment);
+    }
+    const formatDate = (day) => {
+      const date = day && new Date(`${day}T12:00:00Z`);
+      return date && Number.isFinite(date.getTime()) ? readinessDateFormatter.format(date) : '';
+    };
+    const byDate = ({assignments}) => assignments.map(row=>row.scheduled_for).filter(Boolean).sort()[0] || '9999';
+    const markup = groups.size ? `<ul class="readiness-task-groups">${[...groups].sort(([,a],[,b])=>a.title.localeCompare(b.title,'sv')).map(([key,{title,occurrences}]) => {
+      const items = [...occurrences.values()].sort((a,b)=>byDate(a).localeCompare(byDate(b)) || a.chore.title.localeCompare(b.chore.title,'sv',{numeric:true}));
+      return `<li><details class="admin-info-occurrences" data-readiness-group="${escHtml(key)}">
+        <summary>${adminDisclosureIcon}<span>${escHtml(title)}</span><small>${weeklyCount(items.length)}</small></summary>
+        <ol class="readiness-task-list">${items.map(({chore,assignments},index) => {
+          const day = byDate({assignments});
+          const when = formatDate(day);
+          const title = `Tillfälle ${index+1} · ${when || 'Ingen fast dag'}`;
+          const people = assignments.map(({user_id,scheduled_for}) => {
+            const name = names.get(user_id) || 'Medlem';
+            const otherDay = scheduled_for !== day && formatDate(scheduled_for);
+            return otherDay ? `${name} (${otherDay})` : name;
+          });
+          const meta = [people.length ? people.join(', ') : 'Ingen ansvarig', chore.kind === 'curse' ? 'Förbannelse' : ''].filter(Boolean).join(' · ');
+          return `<li><b>${escHtml(title)}</b><small>${escHtml(meta)}</small></li>`;
+        }).join('')}</ol>
+      </details></li>`;
+    }).join('')}</ul>` : '<p class="admin-muted" role="status">Inga uppgifter kvar i den här listan.</p>';
+    if (readinessTaskView.markup !== markup) {
+      const scroll = list.scrollTop;
+      const expanded = new Set([...list.querySelectorAll('details[open]')].map(group=>group.dataset.readinessGroup));
+      const focused = list.contains(document.activeElement);
+      const focusKey = focused && document.activeElement.closest('details')?.dataset.readinessGroup;
+      list.innerHTML = markup;
+      let focusTarget;
+      for (const group of list.querySelectorAll('details')) {
+        group.open = expanded.has(group.dataset.readinessGroup);
+        if (group.dataset.readinessGroup === focusKey) focusTarget = group.firstElementChild;
+      }
+      if (focused) (focusTarget || readinessTaskDialog.querySelector('.admin-info-close'))?.focus({preventScroll:true});
+      list.scrollTop = scroll;
+      readinessTaskView.markup = markup;
+    }
+  }
+  function openReadinessTasks(trigger) {
+    const key = trigger.dataset.weekReadinessTasks;
+    if (!Object.hasOwn(readinessTaskLabels,key) || data.member?.role !== 'admin' || window.demoSandbox.active) return;
+    const readiness = weekRewardReadiness();
+    if (readiness.closed || !readiness.tasks[key].length || readinessTaskDialog?.open) return;
+    if (!readinessTaskDialog) {
+      readinessTaskDialog = document.createElement('dialog');
+      readinessTaskDialog.className = 'admin-weekly-info readiness-task-dialog';
+      readinessTaskDialog.setAttribute('aria-labelledby','readiness-task-title');
+      readinessTaskDialog.innerHTML = '<header class="admin-info-header"><div><div class="eyebrow">VECKANS DIAMANTKISTA</div><h2 id="readiness-task-title"></h2><p class="admin-muted" data-readiness-task-total></p></div><form method="dialog"><button class="admin-info-close" type="submit" aria-label="Stäng uppgiftslistan" autofocus>×</button></form></header><div class="admin-info-body"></div>';
+      readinessTaskDialog.addEventListener('close', () => {
+        if (readinessTaskDialog.open || !readinessTaskView) return;
+        const {key, scope} = readinessTaskView;
+        readinessTaskView = null;
+        if (scope !== weeklyInfoScope() || data.member?.role !== 'admin') return;
+        const source = document.querySelector(`[data-week-readiness-tasks="${key}"]`);
+        const fallback = document.querySelector('#weekly-plan-card h2');
+        if (!source && fallback) fallback.tabIndex = -1;
+        (source || fallback)?.focus({preventScroll:true});
+      });
+      document.body.append(readinessTaskDialog);
+    }
+    readinessTaskView = {key, scope:weeklyInfoScope()};
+    readinessTaskDialog.querySelector('h2').textContent = readinessTaskLabels[key];
+    readinessTaskDialog.querySelector('.admin-info-body').replaceChildren();
+    readinessTaskDialog.showModal();
+    updateReadinessTaskDialog(readiness);
+  }
+  function renderWeekRewardReadiness(weekly) {
+    const readiness = weekRewardReadiness();
+    const { closed, weekChores, curses, tasks, pending } = readiness;
+    const counts = { unassigned: tasks.unassigned.length, missing: tasks.missing.length, pending };
     const empty = !weekChores.length;
     const ready = !closed && !empty && !counts.unassigned && !counts.missing && !counts.pending && !curses.length;
     const status = closed ? 'STÄNGD' : empty ? 'INGA VECKOSYSSLOR' : ready ? 'REDO' : 'PÅGÅR';
@@ -763,12 +864,12 @@
       : empty ? 'Det behövs minst en veckosyssla för att få diamantkistan.'
       : ready ? 'Allt är godkänt just nu. Om inget ändras delas diamantkistorna ut när veckan stängs.'
       : 'Alla ansvariga måste skicka in sina veckosysslor och familjens aktiva förbannelser i tid. Godkännanden kan göras efter stängningen.';
-    const row = (key, value, label, action, target) => `<li data-week-readiness-count="${key}"><strong>${value}</strong><span>${label}</span>${value ? `<button class="filter-tab" type="button" data-week-readiness-jump="${target}">${action}</button>` : ''}</li>`;
+    const row = (key, value, label, action, target) => `<li data-week-readiness-count="${key}"><strong>${value}</strong><span>${label}</span>${value ? `<button class="filter-tab" type="button" ${target ? `data-week-readiness-jump="${target}"` : `data-week-readiness-tasks="${key}" aria-haspopup="dialog" aria-label="${action}: ${label}"`}>${action}</button>` : ''}</li>`;
     const markup = `<div class="section-head"><div><h2>Veckans diamantkista</h2><p class="admin-muted">${intro}</p></div><span class="level-chip">${status}</span></div>
       ${closed ? '<button class="filter-tab" type="button" data-week-readiness-jump="inbox">Öppna Att godkänna</button>' : `<p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59, svensk tid.</p>
       ${!empty || curses.length ? `<ul class="week-readiness-list" aria-label="Vad som återstår">
-        ${row('unassigned', counts.unassigned, 'Utan ansvarig', 'Visa uppgifter', weekChores.some(chore => !chore.chore_assignments?.length) ? 'chores' : 'curses')}
-        ${row('missing', counts.missing, 'Saknar inskick', 'Visa uppgifter', empty ? 'curses' : 'chores')}
+        ${row('unassigned', counts.unassigned, readinessTaskLabels.unassigned, 'Visa uppgifter')}
+        ${row('missing', counts.missing, readinessTaskLabels.missing, 'Visa uppgifter')}
         ${row('pending', counts.pending, 'Väntar på godkännande', 'Öppna inkorgen', 'inbox')}
         ${row('curses', curses.length, 'Aktiva förbannelser', 'Visa förbannelser', 'curses')}
       </ul><p class="admin-muted week-readiness-note">Inskick räknas per ansvarig. Aktiva förbannelser kan också ingå i raderna ovan.</p>` : ''}`}`;
@@ -776,6 +877,7 @@
       weekly.innerHTML = markup;
       weekly.dataset.readinessMarkup = markup;
     }
+    updateReadinessTaskDialog(readiness);
   }
 
   function decorateAdminForm() {
@@ -896,7 +998,7 @@
     const dateForChore = (chore) => (chore.chore_assignments || []).map((row) => row.scheduled_for).filter(Boolean).sort()[0] || '9999';
     for (const chore of [...data.weeklyChores].sort((a,b) => dateForChore(a).localeCompare(dateForChore(b)) || a.title.localeCompare(b.title,'sv',{numeric:true}))) {
       const title = baseWeeklyTitle(chore.title.trim()) || chore.title;
-      const key = title.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('sv-SE');
+      const key = weeklyTitleKey(title);
       if (!weeklyGroups.has(key)) weeklyGroups.set(key,{title, occurrences:[]});
       weeklyGroups.get(key).occurrences.push(chore);
     }
@@ -1114,7 +1216,7 @@
       const badge = document.createElement('span'); badge.className = 'approval-admin-name'; badge.textContent = `Beslut av ${name}`; select.replaceWith(badge);
     });
   }
-  const viewObserver = new MutationObserver(() => { if (window.demoSandbox.active) { decorateDemoAdmin(document.getElementById('admin-create-quest')); decorateDemoQuests(); return; } decorateLiveUi(); decorateAdminForm(); });
+  const viewObserver = new MutationObserver(() => { updateReadinessTaskDialog(); if (window.demoSandbox.active) { decorateDemoAdmin(document.getElementById('admin-create-quest')); decorateDemoQuests(); return; } decorateLiveUi(); decorateAdminForm(); });
   viewObserver.observe(document.getElementById('view-root'), { childList: true });
   async function refresh() {
     if (window.demoSandbox.active) return;
@@ -1362,6 +1464,8 @@
       } finally { markNotifications.disabled=false; }
       return;
     }
+    const readinessTasks = event.target.closest('[data-week-readiness-tasks]');
+    if (readinessTasks) { openReadinessTasks(readinessTasks); return; }
     const readinessJump = event.target.closest('[data-week-readiness-jump]');
     if (readinessJump && data.member?.role === 'admin') {
       const target = readinessJump.dataset.weekReadinessJump;
@@ -1378,8 +1482,6 @@
           document.querySelector('.admin-workspace [data-admin-group="inbox"]')?.click();
           heading = document.getElementById('admin-inbox-title');
         }
-      } else {
-        heading = document.querySelector('#admin-weekly-chores h2');
       }
       if (heading) {
         heading.tabIndex = -1;
@@ -2020,7 +2122,7 @@
   }, true);
   client.auth.onAuthStateChange((event, session) => {
     if (window.demoSandbox.active) return;
-    if (!session) { data.familyId = null; data.member = null; if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
+    if (!session) { data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
     else if (event === 'SIGNED_IN' && !data.familyId) setTimeout(() => { if (!data.familyId) bootstrapFamily().catch(errorMessage); }, 0);
   });
   document.querySelector('.app-shell').hidden = true;

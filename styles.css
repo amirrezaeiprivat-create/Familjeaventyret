@@ -1144,3 +1144,14 @@ dialog.weekly-chest-notice {
 .notice-action-link { margin-left: auto; font-size: 12px; color: var(--deep); white-space: nowrap; }
 .notice-inbox .notice-row[data-unread] { padding-inline: 8px; border-radius: 8px; background: var(--pale); }
 .notice-inbox .notice-mark-read { justify-self: start; margin: 0; }
+
+.readiness-task-dialog .admin-info-close { width:44px; }
+.readiness-task-dialog [data-readiness-task-total] { margin:5px 0 0; }
+.readiness-task-groups,.readiness-task-list { display:grid; gap:8px; list-style:none; margin:0; padding:0; }
+.readiness-task-list li { display:grid; gap:3px; padding:11px 13px; border:1px solid var(--line); border-radius:12px; background:var(--bg); overflow-wrap:anywhere; }
+.readiness-task-list b { line-height:1.28; }
+.readiness-task-list small { color:var(--muted); font-size:.8rem; }
+
+.readiness-task-groups summary > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.readiness-task-groups summary small { flex:none; color:var(--muted); font-size:.75rem; font-weight:650; }
+.readiness-task-list { margin:0 0 4px 8px; }
