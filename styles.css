@@ -1177,3 +1177,11 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 .shop-card .chest .chest-shortfall { color:var(--ui-readable);font-size:.75rem;line-height:1.3; }
 .shop-card .chest-shop-note { margin:12px 0 0;color:var(--ui-readable);font-size:.75rem; }
 .quest-info .quest-due-label { display:block;margin-top:3px;color:var(--deep);font-size:.77rem;font-weight:750; }
+.quest-past-pending { margin:8px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg); }
+.quest-past-pending h3 { margin:0;color:var(--deep);font-size:.92rem; }
+.quest-past-pending p { margin:4px 0 8px;color:var(--ui-readable);font-size:.8rem; }
+.quest-past-pending ul { padding:0;margin:0;list-style:none; }
+.quest-past-pending li { display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line); }
+.quest-past-pending li > div { min-width:0;overflow-wrap:anywhere; }
+.quest-past-pending small { display:block;color:var(--ui-readable);font-size:.76rem; }
+.home-pending-more { display:inline-block;margin-top:8px;color:var(--deep);font-weight:750; }

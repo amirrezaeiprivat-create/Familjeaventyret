@@ -362,7 +362,7 @@
       call(client.from('chores').select('*,weekly_plans(*),chore_assignments(user_id,deadline_at,scheduled_for),quest_submissions(*)').eq('family_id', familyId).eq('is_active', true)),
       optionalRows(client.from('chore_bank_items').select('*').eq('family_id', familyId).order('created_at', { ascending: false })),
       optionalRows(client.from('chore_bank_reservations').select('*').eq('family_id', familyId)),
-      call(client.from('quest_submissions').select('*,chores(title,kind,xp_reward,token_reward)').eq('family_id', familyId).order('submitted_at', { ascending: false })),
+      call(client.from('quest_submissions').select('*,chores(title,kind,difficulty,xp_reward,token_reward)').eq('family_id', familyId).order('submitted_at', { ascending: false })),
       optionalRows(client.from('creature_inventory').select('*').eq('family_id', familyId).eq('user_id', data.member.user_id).order('acquired_at')),
       optionalRows(client.from('creature_effects').select('*').eq('family_id', familyId).eq('user_id', data.member.user_id).gt('uses_remaining', 0).order('created_at')),
       optionalRows(client.from('creature_ability_requests').select('*').eq('family_id', familyId).order('created_at', { ascending: false })),
@@ -435,7 +435,7 @@
     state.tokens = data.member.tokens;
     state.shards = 0;
     state.streak = data.member.streak;
-    const mapped = submissions.map((s) => ({ id: s.id, questId: s.chore_id, questTitle: s.chores?.title || 'Uppdrag', submittedBy: members.find((m) => m.user_id === s.user_id)?.display_name || 'Familjemedlem', userId: s.user_id, kind: s.chores?.kind || 'weekly', submittedAt: new Date(s.submitted_at).getTime(), decidedAt: s.decided_at ? new Date(s.decided_at).getTime() : null, status: s.status, xp: s.xp_reward, tokens: s.token_reward, reason: s.rejection_reason }));
+    const mapped = submissions.map((s) => ({ id: s.id, questId: s.chore_id, questTitle: s.chores?.title || 'Uppdrag', submittedBy: members.find((m) => m.user_id === s.user_id)?.display_name || 'Familjemedlem', userId: s.user_id, kind: s.chores?.kind || 'weekly', difficulty: s.chores?.difficulty, submittedAt: new Date(s.submitted_at).getTime(), decidedAt: s.decided_at ? new Date(s.decided_at).getTime() : null, status: s.status, xp: s.xp_reward, tokens: s.token_reward, reason: s.rejection_reason }));
     state.questSubmissions = mapped;
     state.completed = submissions.filter((s) => s.status === 'approved' && s.chores?.kind === 'weekly' && s.user_id === data.member.user_id).map((s) => s.chore_id);
     state.customQuests = data.chores.filter((c) => c.kind === 'weekly' && (c.chore_assignments || []).some((item) => item.user_id === data.member.user_id)).map((c) => { const assignment = (c.chore_assignments || []).find((item) => item.user_id === data.member.user_id); return ({ id: c.id, title: c.title, detail: c.description, scheduledFor: assignment?.scheduled_for || null, deadlineAt: assignment?.deadline_at || c.deadline_at || null, weekClosesAt: c.weekly_plans?.auto_close_due_at || null, icon: 'dish', color: 'green', xp: c.xp_reward, tokens: c.token_reward, difficulty: c.difficulty || 'Lätt' }); });
@@ -717,6 +717,94 @@
       if(element) element.hidden=!visible;
     }
   }
+  const adminDraftForms = ['admin-create-quest','admin-next-week-quest','admin-create-bank-chore'];
+  const adminDrafts = new Map();
+  let restoreDraftFocus;
+  function adminDraftScope(id){
+    if (!data.familyId || data.member?.role !== 'admin' || window.demoSandbox.active) return '';
+    const plan=id==='admin-create-quest'?data.plan:id==='admin-next-week-quest'?data.nextPlan:null;
+    if(id!=='admin-create-bank-chore' && plan?.status!=='open') return '';
+    return JSON.stringify([data.familyId,data.member.user_id,plan?.id||'bank',id]);
+  }
+  function draftFields(form){
+    const keys=new Map();
+    const counts=new Map();
+    for(const field of form.querySelectorAll('input[name],select[name],textarea[name]')){
+      if(field.readOnly || field.type==='hidden') continue;
+      const keyField=field.type==='checkbox'||field.type==='radio';
+      const index=counts.get(field.name)||0;
+      counts.set(field.name,index+1);
+      const key=JSON.stringify([field.name,keyField?field.value:index]);
+      keys.set(key,field);
+    }
+    return keys;
+  }
+  function saveAdminDraft(form){
+    if(!adminDraftForms.includes(form?.id) || !form.isConnected) return;
+    const scope=adminDraftScope(form.id);
+    if(!scope || form.dataset.adminDraftScope!==scope) return;
+    adminDrafts.set(form.id,{scope,values:new Map([...draftFields(form)].map(([key,field])=>[key,{value:field.value,checked:field.checked}])),
+      more:Boolean(form.querySelector('.admin-form-options')?.open)});
+  }
+  document.addEventListener('input',event=>saveAdminDraft(event.target.form));
+  document.addEventListener('change',event=>saveAdminDraft(event.target.form));
+  document.addEventListener('toggle',event=>{
+    if(event.target.matches?.('.admin-form-options')) {
+      const form=event.target.closest('form');
+      if(adminDrafts.has(form?.id)) saveAdminDraft(form);
+    }
+  },true);
+  window.beforeAdminComposerRender=()=>{
+    restoreDraftFocus=null;
+    const active=document.activeElement,form=active?.form;
+    if(!form || !adminDraftForms.includes(form.id) || !adminDrafts.has(form.id)) return;
+    const key=[...draftFields(form)].find(([,field])=>field===active)?.[0];
+    if(key) restoreDraftFocus={key,scope:form.dataset.adminDraftScope,start:active.selectionStart,end:active.selectionEnd};
+  };
+  function restoreAdminDraft(form){
+    if(!form || form.hasAttribute('data-admin-draft-scope')) return;
+    const scope=adminDraftScope(form.id);
+    form.dataset.adminDraftScope=scope;
+    const draft=adminDrafts.get(form.id);
+    if(!scope || draft?.scope!==scope){
+      if(draft?.scope!==scope) adminDrafts.delete(form.id);
+      return;
+    }
+    const fields=draftFields(form);
+    for(const [key,field] of fields){
+      const saved=draft.values.get(key);
+      if(!saved) continue;
+      if(field.type==='checkbox'||field.type==='radio') field.checked=saved.checked;
+      else if(field.tagName!=='SELECT'||[...field.options].some(option=>option.value===saved.value&&!option.disabled)) field.value=saved.value;
+    }
+    const difficulty=form.elements.difficulty?.value;
+    const rewards=window.choreDifficultyRewards[difficulty];
+    if(rewards){form.elements.xp.value=rewards.xp;form.elements.tokens.value=rewards.tokens;}
+    if(form.id==='admin-create-bank-chore') syncBankListingForm(form);
+    else {
+      form.closest('.admin-add-quest').open=true;
+      form.querySelector('.admin-form-options').open=draft.more;
+      syncWeeklyMode(form);
+      form.querySelectorAll('[data-weekday-row]').forEach(row=>{
+        const checkbox=row.querySelector('[name="weekdays"]');
+        row.classList.toggle('is-selected',checkbox.checked);
+        row.querySelector('select').disabled=!checkbox.checked;
+      });
+      updateWeekdaySummary(form);
+    }
+    if(restoreDraftFocus?.scope===scope){
+      const target=fields.get(restoreDraftFocus.key);
+      if(target?.getClientRects().length && !document.querySelector('dialog[open]')){
+        target.focus({preventScroll:true});
+        if(typeof restoreDraftFocus.start==='number') target.setSelectionRange?.(restoreDraftFocus.start,restoreDraftFocus.end);
+      }
+      restoreDraftFocus=null;
+    }
+  }
+  function clearAdminDraft(form){
+    if (adminDrafts.get(form.id)?.scope===form.dataset.adminDraftScope) adminDrafts.delete(form.id);
+  }
+
   function readWeeklyChoice(element,values) {
     const mode=String(values.get('scheduleMode')||'count');
     if(mode==='quick'){
@@ -1072,6 +1160,7 @@
     }
     enhanceWeeklyComposer(form,data.plan);
     enhanceWeeklyComposer(nextWeekCard?.querySelector('#admin-next-week-quest'),data.nextPlan);
+    adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
   }
   function decorateLiveUi() {
     if (!data.familyId || !data.member) return;
@@ -1811,19 +1900,20 @@
       if (person) person.disabled = !event.target.checked;
       row?.classList.toggle('is-selected', event.target.checked);
     }
-    if (event.target.name === 'weekdays' || event.target.name === 'weekdayAssignee') {
-      const rows = [...scheduleForm.querySelectorAll('[data-weekday-row]')].filter((row) => row.querySelector('[name="weekdays"]').checked);
-      const summary = scheduleForm.querySelector('[data-schedule-summary]');
-      if (!rows.length) { summary.textContent = 'Välj vilka dagar sysslan ska göras.'; return; }
-      const totals = new Map();
-      rows.forEach((row) => {
-        const person = row.querySelector('[name="weekdayAssignee"]');
-        const name = person.selectedOptions[0]?.textContent || 'Familjemedlem';
-        totals.set(name, (totals.get(name) || 0) + 1);
-      });
-      summary.textContent = `${rows.length} dagar · ${[...totals].map(([name,count]) => `${name} ${count}`).join(' · ')}`;
-    }
+    if (event.target.name === 'weekdays' || event.target.name === 'weekdayAssignee') updateWeekdaySummary(scheduleForm);
   });
+  function updateWeekdaySummary(form) {
+    const rows = [...form.querySelectorAll('[data-weekday-row]')].filter(row=>row.querySelector('[name="weekdays"]').checked);
+    const summary = form.querySelector('[data-schedule-summary]');
+    if(!summary) return;
+    if(!rows.length){summary.textContent='Välj vilka dagar sysslan ska göras.';return;}
+    const totals = new Map();
+    rows.forEach(row=>{
+      const name=row.querySelector('[name="weekdayAssignee"]').selectedOptions[0]?.textContent||'Familjemedlem';
+      totals.set(name,(totals.get(name)||0)+1);
+    });
+    summary.textContent=`${rows.length} ${rows.length===1?'dag':'dagar'} · ${[...totals].map(([name,count])=>`${name} ${count}`).join(' · ')}`;
+  }
   document.addEventListener('submit', async (event) => {
     if (window.demoSandbox.active) {
       const demoState = window.gameState;
@@ -1905,6 +1995,7 @@
       const button = event.submitter; if (button) button.disabled = true;
       try {
         await call(client.rpc('admin_create_chore_bank_listing', { p_family_id: data.familyId, p_title: title, p_description: description, p_xp: xp, p_tokens: tokens, p_difficulty: difficulty, p_required_people: requiredPeople, p_cooldown_days: cooldownDays, p_scheduled_for:values.get('scheduledFor')||null, p_estimated_minutes:Number(values.get('estimatedMinutes')), p_manual:values.get('manualRepublish')==='on' }));
+        clearAdminDraft(event.target);
         event.target.reset(); event.target.elements.xp.value = '30'; event.target.elements.tokens.value = '15';
         await refresh(); window.showToast?.('Extrasysslan lades i Sysselbanken.');
       } catch (error) { window.showToast?.(error.message || 'Extrasysslan kunde inte sparas.'); }
@@ -2066,6 +2157,7 @@
         const count = mode === 'days'
           ? await call(client.rpc('add_assigned_weekly_chores', { ...common, p_schedule: schedule }))
           : await call(client.rpc('add_scheduled_weekly_chores', { ...common, p_assignees: assignees, p_frequency: frequency }));
+        clearAdminDraft(event.target);
         await refresh();
         if (form.get('repeatWeekly') === 'on') {
           const newGroup = data.nextWeekChores.filter((chore) => !existingNextChoreIds.has(chore.id) && chore.created_by === data.member.user_id && baseWeeklyTitle(chore.title).toLocaleLowerCase('sv-SE') === title.toLocaleLowerCase('sv-SE'));
@@ -2107,6 +2199,7 @@
         p_frequency: mode === 'count' ? Number(form.get('frequency')) : null,
         p_schedule: mode === 'days' ? schedule : null
       }));
+      clearAdminDraft(event.target);
       if (form.get('repeatWeekly') === 'on') await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: choreIds, p_repeat: true }));
       await refresh();
       window.showToast?.(mode === 'days' ? `${choreIds.length} dagar har fördelats på ansvariga.` : `${choreIds.length} tillfällen har lagts till för denna vecka.`);
@@ -2119,7 +2212,7 @@
   }, true);
   client.auth.onAuthStateChange((event, session) => {
     if (window.demoSandbox.active) return;
-    if (!session) { data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
+    if (!session) { adminDrafts.clear(); restoreDraftFocus=null; data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
     else if (event === 'SIGNED_IN' && !data.familyId) setTimeout(() => { if (!data.familyId) bootstrapFamily().catch(errorMessage); }, 0);
   });
   document.querySelector('.app-shell').hidden = true;

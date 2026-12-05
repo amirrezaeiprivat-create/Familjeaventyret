@@ -12,11 +12,11 @@ const fixture = (mode) => {
   }));
   const current = { id: 'current', week_start: '2026-11-30', status: mode === 'closed' ? 'closed' : 'open', auto_close_due_at: '2026-12-06T22:59:00Z' };
   const entry = (id, users, kind = 'weekly', plan_id = 'current') => ({
-    id, kind, plan_id, title: ({unassigned:'Dammsuga hallen', rejected:'Tömma diskmaskinen · söndag', late:'tömma  diskmaskinen · lördag', curse:'Sopa entrén', shared:'Duka bordet', urgent:'Torka bordet', flexible:'Sortera tvätten', expired:'Vika filtar'})[id] || 'Syssla ' + id, is_active: true, xp_reward: 25, token_reward: 10, difficulty: 'Lätt',
+    id, kind, plan_id, title: ({unassigned:'Dammsuga hallen', rejected:'Tömma diskmaskinen · söndag', late:'tömma  diskmaskinen · lördag', curse:'Sopa entrén', shared:'Duka bordet', urgent:'Torka bordet', flexible:'Sortera tvätten', expired:'Vika filtar', oldMine:'Skura trappan', oldOther:'Plocka in skorna', oldDone:'Bädda gästsängen'})[id] || 'Syssla ' + id, is_active: true, xp_reward: 25, token_reward: 10, difficulty: 'Lätt',
     created_at: '2026-12-04T10:00:00Z', chore_assignments: users.map(user_id => ({ user_id, scheduled_for: kind === 'weekly' ? '2026-12-06' : null })), quest_submissions: []
   });
   const put = (c, user_id, status, submitted_at = '2026-12-04T11:00:00Z') => {
-    c.quest_submissions.push({ id: c.id + user_id, chore_id: c.id, user_id, status, submitted_at, decided_at: status === 'approved' ? '2026-12-05T13:00:00Z' : null, xp_reward: 25, token_reward: 10, chores: { title: c.title, kind: c.kind } });
+    c.quest_submissions.push({ id: c.id + user_id, chore_id: c.id, user_id, status, submitted_at, decided_at: status === 'approved' ? '2026-12-05T13:00:00Z' : null, xp_reward: 25, token_reward: 10, chores: { title: c.title, kind: c.kind, difficulty:c.difficulty } });
   };
   const chores = [entry('next', [], 'weekly', 'next'), entry('old-bank', [], 'weekly', 'other')];
   if (mode !== 'empty') {
@@ -50,6 +50,15 @@ const fixture = (mode) => {
   expired.deadline_at='2026-12-05T12:00:00+01:00';
   expired.chore_assignments[0].scheduled_for=null;
   chores.push(flexible,expired,urgent);
+  const oldMine=entry('oldMine',['a'],'weekly','old');
+  put(oldMine,'a','pending_approval','2026-11-29T21:40:00Z');
+  const oldOther=entry('oldOther',['p'],'weekly','old');
+  put(oldOther,'p','pending_approval','2026-11-29T20:30:00Z');
+  const oldDone=entry('oldDone',['a'],'weekly','old');
+  put(oldDone,'a','approved','2026-11-28T15:00:00Z');
+  oldDone.quest_submissions[0].decided_at='2026-11-28T15:30:00Z';
+  chores.push(oldMine,oldOther,oldDone);
+
   return {
     families: {name: 'Testfamilj'}, family_members: members, chores,
     weekly_plans: [current, { id: 'next', week_start: '2026-12-07', status: 'open' }],
@@ -78,7 +87,14 @@ const fixture = (mode) => {
       await page.route('**/*', (route) => {
         const url = route.request().url();
         if (url === origin + '/mock-rpc') {
-          rpc.push(route.request().postDataJSON().name);
+          const {name,args}=route.request().postDataJSON();
+          rpc.push(name);
+          if(name==='add_current_weekly_chores'){
+            assert.equal(args.p_title,'Utkast för veckan');
+            assert.equal(args.p_schedule[0].user_id,'p');
+            return route.fulfill({json:{data:['created'],error:null}});
+          }
+          if(name==='admin_create_chore_bank_listing') return route.fulfill({json:{data:null,error:{message:'Test: tillfälligt fel'}}});
           return route.fulfill({ json: { data: [], error: null } });
         }
         if (url.startsWith(origin + '/')) return route.continue();
@@ -97,7 +113,7 @@ const fixture = (mode) => {
                 return q;
               },
               rpc:(name,args)=>fetch('/mock-rpc',{method:'POST',body:JSON.stringify({name,args})}).then(r=>r.json()),
-              channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){}
+              channel(){return {on(_,filter,callback){if(filter.table==='chores')window.testRefreshFamily=callback;return this},subscribe(){return this}}},removeChannel(){}
             };
           }};` });
       });
@@ -173,9 +189,74 @@ const fixture = (mode) => {
       assert.match(await open.locator('.quest-due-label').first().innerText(),/Senast idag kl. 19:00/);
       assert.match(await open.locator('.quest-due-label').nth(1).innerText(),/sön 6 dec.*10:00/);
       assert.match(await page.locator('.quest-expired-list').textContent(),/Vika filtar/);
+      await page.locator(width <= 760 ? '.admin-mobile-item' : '.admin-nav-item').click();
+      await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
+      const planner=page.locator('#admin-create-quest');
+      await page.locator('.admin-add-quest > summary').filter({hasText:'Lägg till syssla'}).filter({visible:true}).first().click();
+      const title=planner.locator('[name="title"]');
+      await title.fill('Utkast för veckan');
+      await planner.locator('.admin-form-options > summary').click();
+      await planner.locator('[name="scheduleMode"][value="days"]').check();
+      const sunday=planner.locator('[data-weekday-row]').last();
+      await sunday.locator('[name="weekdays"]').check();
+      await sunday.locator('select').selectOption('p');
+      await planner.locator('[name="difficulty"]').selectOption('Svår');
+      await title.focus();
+      await title.evaluate(el=>el.setSelectionRange(3,3));
+      await page.evaluate(()=>window.testRefreshFamily());
+      assert.equal(await title.inputValue(),'Utkast för veckan');
+      assert.equal(await sunday.locator('select').inputValue(),'p');
+      assert.equal(await sunday.locator('[name="weekdays"]').isChecked(),true);
+      assert.equal(await planner.locator('[name="xp"]').inputValue(),'70');
+      assert.equal(await title.evaluate(el=>el===document.activeElement&&el.selectionStart===3),true);
+      assert.match(await planner.locator('[data-schedule-summary]').textContent(),/1 dag · Testspelare 1/);
+      await planner.getByRole('button',{name:'Spara syssla'}).click();
+      await page.getByText('1 dagar har fördelats', {exact:false}).waitFor();
+      assert.equal(await title.inputValue(),'');
+      await page.getByRole('button',{name:'Sysselbanken',exact:true}).click();
+      const bank=page.locator('#admin-create-bank-chore');
+      const bankTitle=bank.locator('[name="title"]');
+      await bankTitle.fill('Spara ett bankutkast');
+      await bank.locator('[name="manualRepublish"]').uncheck();
+      await bank.locator('[name="cooldownDays"]').fill('0');
+      await bank.getByRole('button',{name:/Lägg i Sysselbanken/}).click();
+      await page.getByText('Test: tillfälligt fel',{exact:true}).waitFor();
+      await navigate('hem');
+      await page.locator(width <= 760 ? '.admin-mobile-item' : '.admin-nav-item').click();
+      await page.getByRole('button',{name:'Sysselbanken',exact:true}).click();
+      assert.equal(await bankTitle.inputValue(),'Spara ett bankutkast');
+      assert.equal(await bank.locator('[name="cooldownDays"]').inputValue(),'0');
+      assert.equal(await bank.locator('[name="cooldownDays"]').isVisible(),true);
+      await navigate('hem');
+      await page.getByRole('link',{name:/Visa väntande inskick/}).click();
+      const results=page.locator('.quest-results');
+      const past=results.getByRole('region',{name:'Tidigare inskick'});
+      assert.equal(await page.locator('[data-quest-group="pending"]').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#quest-results-title').evaluate(el=>el===document.activeElement),true);
+      assert.match(await past.innerText(),/Skura trappan.*Inskickad.*22:40/s);
+      assert.equal(await past.locator('[data-quest],button').count(),0);
+      assert.equal(await past.getByText('Plocka in skorna').count(),0);
+      assert.equal(await past.getByText('Bädda gästsängen').count(),0);
+      assert.doesNotMatch(await results.innerText(),/Inga uppdrag väntar/);
+      if(width===390 && process.env.SCREENSHOT_PREFIX){
+        await past.screenshot({path:process.env.SCREENSHOT_PREFIX+'-tidigare-inskick.png'});
+      }
+      await page.locator('.quest-difficulty-filters [data-filter="Svår"]').click();
+      assert.equal(await past.count(),0);
+      assert.match(await results.innerText(),/Inga uppdrag matchar/);
+      await page.locator('.quest-difficulty-filters [data-filter="Alla"]').click();
+      await page.locator('[data-quest-group="planned"]').click();
+      assert.equal(await results.getByText('Skura trappan').count(),0);
+      await page.locator('[data-quest-group="pending"]').click();
+      await page.evaluate(()=>{
+        window.gameState.questSubmissions.find(row=>row.questId==='oldMine').status='approved';
+        window.renderGame();
+      });
+      assert.equal(await past.count(),0);
+      assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'0');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
       assert.deepEqual(errors,[]);
-      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests'].includes(name)),rpc.join(', '));
+      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','admin_create_chore_bank_listing','add_current_weekly_chores'].includes(name)),rpc.join(', '));
       await page.close();
     }
     console.log('Passed: usability flows at 320, 390 and 1280px.');
