@@ -1,6 +1,8 @@
 /* Small interface symbols. The approved mobile nav, header and quest
    controls keep their existing artwork; avatars and creature art are separate. */
 const uiIconShapes = Object.freeze({
+  'xp-bolt': '<path d="M13.7 2.7 5.2 13h5.3l-1 8.3 9.3-11h-5.7l.6-7.6Z" fill="currentColor" stroke-width="1.4"/>',
+  'reward-coin': '<circle cx="12" cy="12" r="9" fill="#e9b65b" fill-opacity=".35"/><circle cx="12" cy="12" r="6.3" stroke-width="1.2"/><path d="m12 8.9 2.5 3.1-2.5 3.1-2.5-3.1Z" fill="currentColor" stroke="none"/>',
   sparkle: '<path d="M12 2.8c.65 5.55 3.65 8.55 9.2 9.2-5.55.65-8.55 3.65-9.2 9.2C11.35 15.65 8.35 12.65 2.8 12c5.55-.65 8.55-3.65 9.2-9.2Z"/>',
   basket: '<path d="m3.7 10 2.1 8.4A2 2 0 0 0 7.7 20h8.6a2 2 0 0 0 1.9-1.6l2.1-8.4M2.8 10h18.4M7.1 10l3-6m6.8 6-3-6M9 13.5v3m6-3v3"/>',
   sprout: '<path d="M12 20v-6m0 1c-5.4 0-7.5-2.7-7.5-6 4.7 0 7.5 2.3 7.5 6Zm0-2c0-4.9 3.4-7.5 7.5-7.5 0 4.7-2.4 7.5-7.5 7.5ZM8.5 20h7"/>',

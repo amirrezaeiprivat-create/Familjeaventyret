@@ -1061,3 +1061,20 @@ body:has(.admin-weekly-info[open]) { overflow:hidden; }
 .prize-card.is-quiet :is(.ranking-period-note,.ranking-score-note){display:none}
 .prize-card.is-quiet .prize-art{margin-top:12px}
 @media(max-width:760px){#view-root .home-intro + .grid-main{margin-top:15px}.ranking-card:has(.ranking-empty-panel){padding:17px}.prize-card.is-quiet{padding:17px 19px}}
+
+/* In-app branding and reward symbols only. */
+/* The header badge follows the same season as the in-app theme. */
+:root{--brand-top:#4f8d60;--brand-bottom:#306142;--brand-edge:#254d35}
+:root[data-season="winter"]{--brand-top:#5b778b;--brand-bottom:#40596c;--brand-edge:#354b5d}
+:root[data-season="spring"]{--brand-top:#9a782b;--brand-bottom:#71551d;--brand-edge:#614619}
+:root[data-season="summer"]{--brand-top:#3b8292;--brand-bottom:#256175;--brand-edge:#1d5163}
+:root[data-season="autumn"]{--brand-top:#a06b49;--brand-bottom:#7d4e34;--brand-edge:#693e29}
+:root[data-season="christmas"]{--brand-top:#a6545c;--brand-bottom:#7e3541;--brand-edge:#682a35}
+.brand-mark--trail {
+  background:linear-gradient(150deg,var(--brand-top),var(--brand-bottom));
+  box-shadow:inset 0 -2px 0 var(--brand-edge),0 2px 6px color-mix(in srgb,var(--brand-bottom) 24%,transparent);
+  text-shadow:none;
+}
+.brand-mark--trail img {width:75%;height:75%;display:block;flex:none}
+.home-balance svg[data-icon] {width:17px;height:17px;vertical-align:0}
+.home-balance-coins svg[data-icon] {color:#88591e}
