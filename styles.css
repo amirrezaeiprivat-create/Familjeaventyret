@@ -1194,3 +1194,9 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 .home-activity > summary::after{content:"+";font-size:20px;line-height:1;color:var(--deep)}
 .home-activity[open] > summary::after{content:"−"}
 .home-activity > summary:focus-visible{outline:2px solid var(--deep);outline-offset:3px;border-radius:8px}
+
+
+.quest-revision{display:grid;gap:3px;margin-top:8px;padding:8px 10px;border-inline-start:3px solid #bc763d;border-radius:8px;background:#fff3e6;color:#633f2c;overflow-wrap:anywhere}
+.quest-row .quest-info .quest-revision > strong,.home-schedule-summary .quest-revision > strong{font-size:12px;color:#633f2c;line-height:1.35}
+.quest-row .quest-info .quest-revision > span,.home-schedule-summary .quest-revision > span{color:#633f2c;font-size:12px;line-height:1.4;white-space:pre-line}
+.quest-row .quest-info .quest-revision > small,.home-schedule-summary .quest-revision > small{font-size:11px;color:#745841;line-height:1.4}

@@ -32,13 +32,12 @@ const fixture = (mode) => {
     const late = entry('late', ['p','a']);
     for (const assignment of late.chore_assignments) assignment.scheduled_for = '2026-12-05';
     put(late, 'p', 'approved', current.auto_close_due_at);
+    put(late, 'a', 'rejected', '2026-12-05T12:15:00Z');
+    late.quest_submissions[1].rejection_reason='Glöm inte bestickkorgen.';
     late.quest_submissions[0].decided_at = null;
-    const curse = entry('curse', ['p'], 'curse', null);
-    const cursePending = entry('cursePending', ['a'], 'curse', null);
-    put(cursePending, 'a', 'pending_approval');
     const resolved = entry('resolved', ['p'], 'curse', null);
     resolved.resolved_at = '2026-12-03T22:00:00Z';
-    chores.push(unassigned, rejected, late, curse, cursePending, resolved);
+    chores.push(unassigned, rejected, late, resolved);
   }
   const urgent = entry('urgent',['a']);
   urgent.deadline_at='2026-12-05T19:00:00+01:00';
@@ -49,6 +48,8 @@ const fixture = (mode) => {
   const expired=entry('expired',['a']);
   expired.deadline_at='2026-12-05T12:00:00+01:00';
   expired.chore_assignments[0].scheduled_for=null;
+  put(expired, 'a', 'rejected', '2026-12-05T10:00:00Z');
+  expired.quest_submissions[0].rejection_reason='Vik filtarna en gång till.';
   chores.push(flexible,expired,urgent);
   const oldMine=entry('oldMine',['a'],'weekly','old');
   put(oldMine,'a','pending_approval','2026-11-29T21:40:00Z');
@@ -102,6 +103,7 @@ const fixture = (mode) => {
             assert.equal(args.p_schedule[0].user_id,'p');
             return route.fulfill({json:{data:['created'],error:null}});
           }
+          if(name==='submit_chore') assert.equal(args.p_chore_id,'late');
           if(name==='admin_create_chore_bank_listing') return route.fulfill({json:{data:null,error:{message:'Test: tillfälligt fel'}}});
           return route.fulfill({ json: { data: [], error: null } });
         }
@@ -120,7 +122,13 @@ const fixture = (mode) => {
                 q.eq=(k,v)=>{if(table==='family_members'&&k==='user_id') result=result.filter(row=>row.user_id===v);return q};
                 return q;
               },
-              rpc:(name,args)=>fetch('/mock-rpc',{method:'POST',body:JSON.stringify({name,args})}).then(r=>r.json()),
+              rpc:(name,args)=>fetch('/mock-rpc',{method:'POST',body:JSON.stringify({name,args})}).then(r=>r.json()).then(result=>{
+                if(name==='submit_chore'&&!result.error){
+                  const old=rows.quest_submissions.find(row=>row.chore_id===args.p_chore_id&&row.user_id==='a');
+                  rows.quest_submissions.push({...old,id:'retried',status:'pending_approval',submitted_at:'2026-12-05T16:30:00Z',decided_at:null,rejection_reason:null});
+                }
+                return result;
+              }),
               channel(){return {on(_,filter,callback){if(filter.table==='chores')window.testRefreshFamily=callback;return this},subscribe(){return this}}},removeChannel(){}
             };
           }};` });
@@ -220,6 +228,25 @@ const fixture = (mode) => {
       assert.match(await open.locator('.quest-due-label').first().innerText(),/Senast idag kl. 19:00/);
       assert.match(await open.locator('.quest-due-label').nth(1).innerText(),/sön 6 dec.*10:00/);
       assert.match(await page.locator('.quest-expired-list').textContent(),/Vika filtar/);
+      const returned=open.locator('[data-quest-status="rejected"]');
+      assert.equal(await returned.count(),1);
+      assert.match(await returned.locator('.quest-revision').innerText(),/Skickad tillbaka.*Glöm inte bestickkorgen/s);
+      assert.equal(await returned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
+      const closed=page.locator('.quest-expired-list');
+      await closed.locator('summary').click();
+      assert.match(await closed.locator('.quest-revision').innerText(),/Vik filtarna en gång till.*tiden för att skicka in igen har gått ut/is);
+      assert.equal(await closed.getByRole('button',{name:'Skicka in igen'}).count(),0);
+      if(process.env.REVISION_SCREENSHOTS&&width===1280){
+        await open.screenshot({path:process.env.REVISION_SCREENSHOTS+'/Familjeaventyret-Uppdrag-dator.png'});
+      }
+      await navigate('hem');
+      const homeReturned=page.locator('.home-schedule-group [data-quest-status="rejected"]');
+      assert.match(await homeReturned.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
+      assert.equal(await homeReturned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
+      if(process.env.REVISION_SCREENSHOTS&&width===390){
+        await homeReturned.scrollIntoViewIfNeeded();
+        await page.screenshot({path:process.env.REVISION_SCREENSHOTS+'/Familjeaventyret-Hem-mobil.png'});
+      }
       await page.locator(width <= 760 ? '.admin-mobile-item' : '.admin-nav-item').click();
       await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
       const planner=page.locator('#admin-create-quest');
@@ -286,6 +313,12 @@ const fixture = (mode) => {
       assert.equal(await past.count(),0);
       assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'0');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
+      await page.locator('[data-quest-group="open"]').click();
+      await page.getByRole('button',{name:'Skicka in igen',exact:true}).click();
+      await page.getByText('Uppgiften väntar nu på en vuxens klartecken.',{exact:true}).waitFor();
+      assert.equal(rpc.filter(name=>name==='submit_chore').length,1);
+      await page.locator('[data-quest-group="pending"]').click();
+      assert.match(await results.innerText(),/tömma diskmaskinen · lördag/i);
       await navigate('ranking');
       await page.getByRole('button',{name:'Dag',exact:true}).click();
       assert.match(await page.locator('.ranking-card .level-chip').innerText(),/5 december/);
@@ -294,7 +327,7 @@ const fixture = (mode) => {
       await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
       assert.match(await page.locator('.ranking-card .level-chip').innerText(),/6 december/);
       assert.deepEqual(errors,[]);
-      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','admin_create_chore_bank_listing','add_current_weekly_chores'].includes(name)),rpc.join(', '));
+      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores'].includes(name)),rpc.join(', '));
       await page.close();
     }
     console.log('Passed: usability flows at 320, 390 and 1280px.');
