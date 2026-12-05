@@ -1077,9 +1077,6 @@
     if (!data.familyId || !data.member) return;
     const name = data.member.display_name;
     const familyName = data.familyName || 'Familjen Rezaei';
-    const chestNote = document.querySelector('#view-root .shop-card>p:last-child');
-    const syncedChestNote = 'Mynt, kistor och varelser sparas i familjens gemensamma samling.';
-    if (chestNote && chestNote.textContent !== syncedChestNote) chestNote.textContent = syncedChestNote;
     const shopCard = document.querySelector('#view-root .shop-card');
     if (shopCard) {
       const credits = data.chestCredits.filter((credit) => !credit.redeemed_at);

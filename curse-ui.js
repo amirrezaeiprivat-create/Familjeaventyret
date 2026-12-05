@@ -6,6 +6,44 @@
     if (!curses.length) return '';
     return `<section class="curse-banner"><div class="curse-heading"><span class="curse-mark">${uiIcon('curse')}</span><div><small>FÖRBANNELSE AKTIV</small><b>${curses.length} förbannelse${curses.length===1?'':'r'} återstår</b></div><span class="curse-lock">${uiIcon('lock')} Uppdrag låsta</span></div><div class="curse-items">${curses.map(c=>{const d=creatureDefinition(c.name);return `<article class="curse-item"><div class="curse-creature-icon">${mascot(d?.icon||'goblin',62,d?.palette)}</div><div class="curse-task"><b>${esc(c.name)} har lagt till en uppgift</b><span>${esc(c.task)}</span><small>Deadline: ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(c.deadlineAt))} · 0 XP · 0 mynt</small>${c.status==='pending'?'<small class="curse-pending">Uppgiften är inskickad · inväntar klartecken</small>':''}</div>${c.status==='pending'?`<span class="curse-submit curse-waiting">Väntar på klartecken</span>`:c.canSubmit===false?'<span class="curse-submit curse-waiting">Tilldelad annan spelare</span>':`<button class="curse-submit" data-curse-submit="${c.id}">Markera som klar</button>`}</article>`}).join('')}</div><p class="curse-note">Vanliga uppdrag låses upp när alla förbannelser har besegrats och godkänts. Förbannelseuppgifter ger inga belöningar.</p></section>`;
   };
+  const searchKey = value => String(value||'').normalize('NFD').replace(/\p{M}+/gu,'').toLocaleLowerCase('sv-SE');
+  window.filterCreatureLibrary = (browser, nextCategory) => {
+    const input=browser.querySelector('[data-library-search]');
+    const chosen=nextCategory||browser.querySelector('[data-library-category][aria-pressed="true"]')?.dataset.libraryCategory||'all';
+    const words=searchKey(input.value).trim().split(/\s+/).filter(Boolean);
+    let shown=0;
+    for(const button of browser.querySelectorAll('[data-library-category]')){
+      const selected=button.dataset.libraryCategory===chosen;
+      button.classList.toggle('active',selected);
+      button.setAttribute('aria-pressed',String(selected));
+    }
+    for(const group of browser.querySelectorAll('[data-library-group]')){
+      const categoryMatches=chosen==='all'||group.dataset.libraryGroup===chosen;
+      let inGroup=0;
+      for(const entry of group.querySelectorAll('[data-library-creature]')){
+        const visible=categoryMatches && words.every(word=>entry.dataset.librarySearchKey.includes(word));
+        entry.hidden=!visible;
+        if(visible) inGroup++;
+      }
+      group.hidden=!inGroup;
+      shown+=inGroup;
+    }
+    browser.querySelector('[data-library-search-clear]').hidden=!input.value;
+    browser.querySelector('[data-library-results-count]').textContent=words.length?`${shown} ${shown===1?'träff':'träffar'}`:'';
+    browser.querySelector('[data-library-empty]').hidden=shown>0;
+  };
+  document.addEventListener('input',event=>{
+    if(event.target.matches('[data-library-search]')) window.filterCreatureLibrary(event.target.closest('.library-browser'));
+  });
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('[data-library-search-clear]');
+    if(!button) return;
+    const browser=button.closest('.library-browser');
+    const input=browser.querySelector('[data-library-search]');
+    input.value='';
+    input.focus({preventScroll:true});
+    window.filterCreatureLibrary(browser);
+  });
   window.creatureLibraryMarkup = () => {
     const groups = [
       ['Common', 'Vanliga', creatureDefinitions.filter(c => c.rarity === 'Common')],
@@ -20,7 +58,7 @@
       ? state.curses.some(x => x.name === c.name) || state.curseHistory.some(x => x.name === c.name)
       : state.creatures.some(x => x.name === c.name && !x.isCursed);
     const tabs = [['all','Alla',all.length],...groups.map(([key,title,list])=>[key,title,list.length])];
-    return `<details class="creature-library"><summary><span>Varelsebibliotek</span><small>${all.length} varelser · ${all.filter(unlocked).length} upplåsta</small></summary><div class="library-browser"><div class="library-tabs" role="tablist" aria-label="Välj varelsekategori">${tabs.map(([key,title,count],i)=>`<button type="button" class="library-tab ${i===0?'active':''}" data-library-category="${key}" role="tab" aria-selected="${i===0}">${title}<small>${count}</small></button>`).join('')}</div><div class="library-groups">${groups.map(([key,title,list])=>`<section class="library-category" data-library-group="${key}"><div class="library-category-heading"><h3>${title}</h3><span>${list.filter(unlocked).length} / ${list.length} upplåsta</span></div><div class="library-card-grid">${list.map(c=>{const found=unlocked(c);return `<button type="button" class="library-card ${found?'is-unlocked':'is-locked'} ${c.isCursed?'is-cursed':''}" data-library-creature="${esc(c.id)}" data-rarity="${esc(c.rarity)}" aria-label="${found?'Visa':'Visa låst varelse'}: ${esc(c.name)}"><span class="library-card-art">${mascot(c.icon,112,c.palette)}${found?'':`<i aria-hidden="true">${uiIcon('lock')}</i>`}</span><span class="library-card-name">${esc(c.name)}</span><span class="library-card-rarity">${c.isCursed?'FÖRBANNELSE':esc(c.label)}</span><span class="library-card-state">${found?'UPPLÅST':'EJ UPPLÅST'}</span></button>`}).join('')}</div></section>`).join('')}</div></div></details>`;
+    return `<details class="creature-library"><summary><span>Varelsebibliotek</span><small>${all.length} varelser · ${all.filter(unlocked).length} upplåsta</small></summary><div class="library-browser"><label class="library-search-label" for="library-search">Sök i varelsebiblioteket</label><div class="library-search-bar"><input id="library-search" type="search" data-library-search placeholder="Namn eller förmåga" autocomplete="off" maxlength="80"><button type="button" class="filter-tab" data-library-search-clear hidden>Rensa</button></div><div class="library-tabs" role="group" aria-label="Välj varelsekategori">${tabs.map(([key,title,count],i)=>`<button type="button" class="library-tab ${i===0?'active':''}" data-library-category="${key}" aria-pressed="${i===0}">${title}<small>${count}</small></button>`).join('')}</div><p class="library-results-count" data-library-results-count role="status"></p><p class="library-search-empty" data-library-empty hidden>Inga varelser matchar. Ändra sökningen eller välj en annan kategori.</p><div class="library-groups">${groups.map(([key,title,list])=>`<section class="library-category" data-library-group="${key}"><div class="library-category-heading"><h3>${title}</h3><span>${list.filter(unlocked).length} / ${list.length} upplåsta</span></div><div class="library-card-grid">${list.map(c=>{const found=unlocked(c);return `<button type="button" class="library-card ${found?'is-unlocked':'is-locked'} ${c.isCursed?'is-cursed':''}" data-library-creature="${esc(c.id)}" data-library-search-key="${esc(searchKey([c.name,c.ability,c.abilityDescription,c.task].join(' ')))}" data-rarity="${esc(c.rarity)}" aria-label="${found?'Visa':'Visa låst varelse'}: ${esc(c.name)}"><span class="library-card-art">${mascot(c.icon,112,c.palette)}${found?'':`<i aria-hidden="true">${uiIcon('lock')}</i>`}</span><span class="library-card-name">${esc(c.name)}</span><span class="library-card-rarity">${c.isCursed?'FÖRBANNELSE':esc(c.label)}</span><span class="library-card-state">${found?'UPPLÅST':'EJ UPPLÅST'}</span></button>`}).join('')}</div></section>`).join('')}</div></div></details>`;
   };
 })();
 

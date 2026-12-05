@@ -1155,3 +1155,25 @@ dialog.weekly-chest-notice {
 .readiness-task-groups summary > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .readiness-task-groups summary small { flex:none; color:var(--muted); font-size:.75rem; font-weight:650; }
 .readiness-task-list { margin:0 0 4px 8px; }
+
+body:has(.app-modal-surface[open]) { overflow:hidden; }
+.app-modal-surface { width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:var(--ink); }
+.app-modal-surface:not([open]) { display:none; }
+.app-modal-surface::backdrop { background:transparent; }
+.app-modal-surface .modal { max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain; }
+.app-modal-surface .modal-close { width:44px;height:44px; }
+@media(max-width:760px){.app-modal-surface .modal { max-height:calc(100dvh - 24px); }}
+.rank-info b .ranking-self { display:inline-block; padding:1px 5px; margin-left:3px; border-radius:6px; background:var(--pale); color:var(--deep); font-size:.72rem; }
+.library-search-label { display:block;margin:0 0 5px;color:var(--ink);font-weight:750; }
+.library-search-bar { display:flex;gap:8px;align-items:center;margin-bottom:6px; }
+.library-search-bar input { flex:1;min-width:0;height:44px;padding:0 11px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px; }
+.library-search-bar button { min-height:44px; }
+.library-card[hidden],.library-search-bar button[hidden] { display:none; }
+.library-results-count { margin:0 0 10px;color:var(--ui-readable);font-size:.875rem; }
+.library-results-count:empty { margin:0; }
+.library-search-empty { padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg); }
+.shop-card .chest-shop-balance { display:inline-flex;align-items:center;gap:5px;text-align:right; }
+.shop-card .buy-button:disabled { background:var(--bg);color:var(--ui-readable);border:1px solid var(--line);box-shadow:none;cursor:not-allowed;opacity:1; }
+.shop-card .chest .chest-shortfall { color:var(--ui-readable);font-size:.75rem;line-height:1.3; }
+.shop-card .chest-shop-note { margin:12px 0 0;color:var(--ui-readable);font-size:.75rem; }
+.quest-info .quest-due-label { display:block;margin-top:3px;color:var(--deep);font-size:.77rem;font-weight:750; }
