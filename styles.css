@@ -568,12 +568,12 @@ body{font-size:var(--body-copy);line-height:1.5}
 .quests-page-head.quests-intro {
   display:block;
   margin-bottom:16px;
-  padding:clamp(17px,3vw,27px);
+  padding:clamp(14px,2.4vw,23px);
   border:1px solid var(--line);
   border-radius:var(--radius);
   background:linear-gradient(125deg,var(--card),color-mix(in srgb,var(--pale) 67%,var(--card)));
 }
-.quests-intro p { margin:0; max-width:42ch; font-size:14px; line-height:1.5; color:var(--ink); }
+.quests-intro h1 { margin:0; }
 .quest-toolbar { margin:16px 0 12px; }
 .quest-status-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .quest-status-filter {
@@ -808,7 +808,6 @@ body{font-size:var(--body-copy);line-height:1.5}
 /* Hem: spelarens plan, utan extra navigationsnivåer. */
 .home-schedule .journey-heading { align-items:flex-start; margin-bottom:14px; gap:10px; }
 .home-schedule .journey-heading h2 { margin:2px 0 0; }
-.home-schedule-date { flex:none; margin-top:3px; color:var(--muted,#536253); font-size:.75rem; font-weight:700; text-align:right; }
 .home-schedule-group + .home-schedule-group,
 .home-schedule-history { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
 .home-schedule-group h3 { margin:0 0 7px; color:var(--deep); font-size:.85rem; }

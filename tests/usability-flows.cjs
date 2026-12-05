@@ -205,7 +205,9 @@ const fixture = (mode) => {
       assert.equal(await gold.isEnabled(),false);
       assert.match(await gold.locator('..').innerText(),/40 mynt saknas/);
       assert.match(await gold.getAttribute('aria-describedby'),/chest-risk-3-shortfall/);
-      assert.match(await page.locator('.chest-shop-note').innerText(),/kopplade till ditt konto/);
+      assert.equal(await page.locator('.chest-shop-note').count(),0);
+      assert.equal(await page.getByText('Byt dina äventyrsmynt mot en magisk kista.').count(),0);
+      assert.match(await gold.locator('..').innerText(),/risk för förbannelse/);
       if(width===390 && process.env.SCREENSHOT_PREFIX){
         await page.locator('.shop-card').scrollIntoViewIfNeeded();
         await page.locator('.shop-card').screenshot({path:process.env.SCREENSHOT_PREFIX+'-kistor.png'});
@@ -216,6 +218,8 @@ const fixture = (mode) => {
       assert.equal(await day.getAttribute('aria-pressed'),'true');
       assert.equal(await day.evaluate(el=>el===document.activeElement),true);
       assert.match(await page.locator('.ranking-period-note').innerText(),/Delad ledning/);
+      assert.equal(await page.getByText('Heja på varandra hela vägen till målet!').count(),0);
+      assert.equal(await page.locator('.ranking-row .rank-info small:not(.ranking-self)').count(),1);
       assert.deepEqual(await page.locator('.ranking-row .rank-number').allInnerTexts(), ['1','1','–']);
       assert.equal(await page.locator('.ranking-row').filter({hasText:'Alex'}).getByText('Du',{exact:true}).count(),0);
       assert.equal(await page.locator('.ranking-row').filter({hasText:'Testadmin'}).getByText('Du',{exact:true}).count(),1);
@@ -224,8 +228,11 @@ const fixture = (mode) => {
       assert.match(await page.locator('.ranking-card h2').innerText(),/Säsongens/);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
+      assert.equal(await page.locator('.quests-intro p').count(),0);
+      assert.equal(await open.getByText('Inte påbörjad',{exact:true}).count(),0);
       assert.deepEqual(await open.locator('.quest-info b').allInnerTexts(), ['Torka bordet','Sortera tvätten','tömma diskmaskinen · lördag']);
       assert.match(await open.locator('.quest-due-label').first().innerText(),/Senast idag kl. 19:00/);
+      assert.equal(await open.locator('[data-quest-status]').first().locator('.schedule-hint').count(),0);
       assert.match(await open.locator('.quest-due-label').nth(1).innerText(),/sön 6 dec.*10:00/);
       assert.match(await page.locator('.quest-expired-list').textContent(),/Vika filtar/);
       const returned=open.locator('[data-quest-status="rejected"]');
@@ -239,7 +246,16 @@ const fixture = (mode) => {
       if(process.env.REVISION_SCREENSHOTS&&width===1280){
         await open.screenshot({path:process.env.REVISION_SCREENSHOTS+'/Familjeaventyret-Uppdrag-dator.png'});
       }
+      if(process.env.UI_CLEAN_SCREENSHOTS&&width===390){
+        await page.evaluate(()=>window.scrollTo(0,0));
+        await page.screenshot({path:process.env.UI_CLEAN_SCREENSHOTS+'/Familjeaventyret-Uppdrag-renare.png'});
+      }
       await navigate('hem');
+      assert.equal(await page.locator('.home-schedule-date').count(),0);
+      assert.match(await page.locator('#current-date').innerText(),/5 december/i);
+      if(process.env.UI_CLEAN_SCREENSHOTS&&width===390){
+        await page.screenshot({path:process.env.UI_CLEAN_SCREENSHOTS+'/Familjeaventyret-Hem-renare.png'});
+      }
       const homeReturned=page.locator('.home-schedule-group [data-quest-status="rejected"]');
       assert.match(await homeReturned.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
       assert.equal(await homeReturned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
