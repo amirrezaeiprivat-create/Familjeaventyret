@@ -16,14 +16,14 @@
       <div class="family-switch"><div class="family-crest">⌂</div><div><b>Familjen Rezaei</b><small>Vår äventyrsvärld</small></div><span class="chevron">⌄</span></div>
       <div class="nav-label">ÄVENTYR</div>
       <nav class="main-nav" aria-label="Huvudmeny">
-        <button class="nav-item active" data-view="hem"><span>⌂</span>Översikt</button>
-        <button class="nav-item" data-view="uppdrag"><span>◈</span>Uppdrag <i class="nav-count" hidden></i></button>
-        <button class="nav-item" data-view="varelser"><span>✧</span>Varelser</button>
-        <button class="nav-item" data-view="ranking"><span>♜</span>Familjeranking</button>
+        <button class="nav-item active" data-view="hem"><span class="desktop-nav-glyph" data-ui-nav="hem" aria-hidden="true"></span>Översikt</button>
+        <button class="nav-item" data-view="uppdrag"><span class="desktop-nav-glyph" data-ui-nav="uppdrag" aria-hidden="true"></span>Uppdrag <i class="nav-count" hidden></i></button>
+        <button class="nav-item" data-view="varelser"><span class="desktop-nav-glyph" data-ui-nav="varelser" aria-hidden="true"></span>Varelser</button>
+        <button class="nav-item" data-view="ranking"><span class="desktop-nav-glyph" data-ui-nav="ranking" aria-hidden="true"></span>Familjeranking</button>
       </nav>
       <div class="nav-label admin-nav-label">ADMINISTRATION</div>
-      <button class="nav-item admin-nav-item" data-view="admin"><span>⚙</span>Adminpanel <i class="admin-role-chip">ADMIN</i></button>
-      <div class="sidebar-season"><div class="season-mini-icon" id="season-mini-icon">🍂</div><div class="season-mini-copy"><small>NU PÅGÅR</small><b id="season-mini-title">Höstsagan</b><span id="season-days-left">14 dagar kvar</span></div><div class="season-mini-arrow">↗</div></div>
+      <button class="nav-item admin-nav-item" data-view="admin"><span class="desktop-nav-glyph" data-ui-nav="admin" aria-hidden="true"></span>Adminpanel <i class="admin-role-chip">ADMIN</i></button>
+      <div class="sidebar-season"><div class="season-mini-icon" id="season-mini-icon">🍂</div><div class="season-mini-copy"><small>NU PÅGÅR</small><b id="season-mini-title">Höstsagan</b><span id="season-days-left">14 dagar kvar</span></div><div class="season-mini-arrow" aria-hidden="true">↗</div></div>
       <div class="sidebar-bottom"><div class="nav-label">FAMILJ</div><button type="button" class="sidebar-player" data-view="profil" aria-label="Öppna min profil"><div class="avatar avatar-small">🧑🏻‍🚀</div><div><b>Alex</b><small>Admin · äventyrsnivå 8</small></div></button></div>
     </aside>
     <main class="main-area">
@@ -52,6 +52,7 @@
   <script src="supabase-config.js"></script>
   <script src="supabase-client.js"></script>
   <script src="calendar.js"></script>
+  <script src="icons.js"></script>
   <script src="season.js"></script>
   <script src="creatures.js"></script>
   <script src="art.js"></script>

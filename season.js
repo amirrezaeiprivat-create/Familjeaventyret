@@ -3,11 +3,11 @@
   const month = date.getMonth();
   const day = date.getDate();
   const themes = {
-    spring: { key: 'spring', name: 'Vårsagan', icon: '🌷', label: 'VÅRENS SAGA', hue: '#f4cf5e' },
-    summer: { key: 'summer', name: 'Sommarsagan', icon: '☀️', label: 'SOMMARENS SAGA', hue: '#69bde9' },
-    autumn: { key: 'autumn', name: 'Höstsagan', icon: '🍂', label: 'HÖSTENS SAGA', hue: '#9a6741' },
-    winter: { key: 'winter', name: 'Vintersagan', icon: '❄️', label: 'VINTERNS SAGA', hue: '#6687a0' },
-    christmas: { key: 'christmas', name: 'Juläventyret', icon: '🎄', label: 'JULÄVENTYRET', hue: '#a83639' }
+    spring: { key: 'spring', name: 'Vårsagan', icon: 'flower', label: 'VÅRENS SAGA', hue: '#f4cf5e' },
+    summer: { key: 'summer', name: 'Sommarsagan', icon: 'sun', label: 'SOMMARENS SAGA', hue: '#69bde9' },
+    autumn: { key: 'autumn', name: 'Höstsagan', icon: 'leaf', label: 'HÖSTENS SAGA', hue: '#9a6741' },
+    winter: { key: 'winter', name: 'Vintersagan', icon: 'snow', label: 'VINTERNS SAGA', hue: '#6687a0' },
+    christmas: { key: 'christmas', name: 'Juläventyret', icon: 'tree', label: 'JULÄVENTYRET', hue: '#a83639' }
   };
   let active = month >= 2 && month <= 4 ? themes.spring : month >= 5 && month <= 7 ? themes.summer : month >= 8 && month <= 10 ? themes.autumn : themes.winter;
   const isChristmas = month === 11 && day >= 18 && day <= 26;
@@ -32,10 +32,12 @@
     const hero = document.getElementById('hero-season-label');
     const dateLabel = document.getElementById('current-date');
     if (miniTitle) miniTitle.textContent = active.name;
-    if (miniIcon) miniIcon.textContent = active.icon;
+    if (miniIcon) miniIcon.innerHTML = uiIcon(active.icon);
+    const miniArrow = document.querySelector('.season-mini-arrow');
+    if (miniArrow) miniArrow.innerHTML = uiIcon('arrow');
     if (days) days.textContent = `${remainingDays()} dagar kvar`;
     if (heroDays) heroDays.textContent = remainingDays();
-    if (hero) hero.textContent = `${active.icon} ${active.label}`;
+    if (hero) hero.innerHTML = `${uiIcon(active.icon)} ${active.label}`;
     if (dateLabel) dateLabel.textContent = new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).format(date).toLocaleUpperCase('sv-SE');
   };
 })();
