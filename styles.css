@@ -1030,3 +1030,34 @@ body:has(.admin-weekly-info[open]) { overflow:hidden; }
 .bank-title>span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;color:#326245;background:#edf5ee;flex:none}
 .bank-title .ui-icon{--ui-icon-size:16px}
 .modal-close .ui-icon{--ui-icon-size:18px;pointer-events:none}
+
+/* Preview: light surfaces with each season’s own color identity. */
+:root[data-season]{--card:#fff;--ui-readable:color-mix(in srgb,var(--ink) 70%,var(--card));--ui-tint:color-mix(in srgb,var(--deep) 9%,white);--ui-accent-line:color-mix(in srgb,var(--deep) 23%,white);--ui-panel-line:color-mix(in srgb,var(--deep) 14%,white)}
+:root[data-season="winter"]{--bg:#f2f6f9;--ink:#293b47;--muted:#516572;--line:#dbe5ed;--pale:#e8eff4}
+/* The winter accent (#4d6473) and hero gradient come from the live theme. */
+:root[data-season="winter"] body{background:var(--bg)}
+:root[data-season] :is(.sidebar,.topbar,.mobile-nav--adventure){background:#fff}
+#view-root :is(.card,.admin-workspace,.quest-toolbar,.quest-results,.creature-library){border-color:var(--line)}
+#view-root :is(.card,.creature-library){box-shadow:0 4px 14px rgba(31,62,43,.055)}
+#view-root :is(.page-title,.home-intro h1){letter-spacing:-.043em;font-weight:900}
+#view-root :is(.quest-info>span,.home-schedule-meta,.rank-info small,.rank-score small,.ranking-intro,.prize-card p,.admin-muted,.achievement small,.chore-bank-copy small,.home-schedule-summary small){color:var(--ui-readable)}
+#view-root :is(.home-schedule-label,.quest-results-head>span,.section-head>a,.section-head>button){color:var(--deep)}
+#view-root .home-schedule{padding:18px;border:1px solid var(--ui-panel-line);background:#fff}
+#view-root .home-schedule .quest-row-compact{background:var(--ui-tint);border-color:var(--ui-panel-line)}
+#view-root .hero-card{border:1px solid var(--ui-panel-line);box-shadow:none}
+#view-root .quest-status-filter[aria-pressed=true]{background:var(--ui-tint);color:var(--deep);border-color:var(--ui-accent-line)}
+#view-root .quest-status-filter[aria-pressed=true] b{background:var(--ui-accent-line);color:var(--deep)}
+#view-root .admin-main-nav [aria-pressed=true], #view-root .library-tab[aria-selected=true]{background:var(--deep);color:#fff}
+#view-root .achievement{padding:13px 10px;display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;gap:4px;text-align:center}
+#view-root .achievement small{display:block;min-width:0;line-height:1.28}
+#view-root .achievement .award-state{margin-top:5px;font-weight:800;font-size:.66rem;color:var(--ui-readable)}
+#view-root .achievement .award-state[data-unlocked=true]{color:var(--deep);background:var(--ui-tint);padding:3px 6px;border-radius:20px}
+.ranking-empty-panel{padding:18px 16px;background:var(--ui-tint);border:1px solid var(--ui-panel-line);border-radius:15px;display:flex;align-items:flex-start;gap:12px}
+.ranking-empty-panel>.icon-tile{background:white;color:var(--deep);flex:none}
+.ranking-empty-panel h3{margin:0 0 3px;color:var(--ink);font-size:1rem}
+.ranking-empty-panel p{margin:0;color:var(--ui-readable);font-size:.88rem}
+.ranking-card:has(.ranking-empty-panel)>.section-head{margin-bottom:13px}
+.prize-card.is-quiet{box-shadow:none}
+.prize-card.is-quiet :is(.ranking-period-note,.ranking-score-note){display:none}
+.prize-card.is-quiet .prize-art{margin-top:12px}
+@media(max-width:760px){#view-root .home-intro + .grid-main{margin-top:15px}.ranking-card:has(.ranking-empty-panel){padding:17px}.prize-card.is-quiet{padding:17px 19px}}
