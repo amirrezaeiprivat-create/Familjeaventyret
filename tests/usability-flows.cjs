@@ -57,7 +57,15 @@ const fixture = (mode) => {
   const oldDone=entry('oldDone',['a'],'weekly','old');
   put(oldDone,'a','approved','2026-11-28T15:00:00Z');
   oldDone.quest_submissions[0].decided_at='2026-11-28T15:30:00Z';
-  chores.push(oldMine,oldOther,oldDone);
+  // A decision on an old submission should surface ahead of today's earlier approvals.
+  const activityExample = entry('activityExample', ['alex'], 'weekly', 'old');
+  activityExample.title='Plocka undan vinterjackorna';
+  put(activityExample, 'alex', 'rejected', '2026-11-25T13:00:00Z');
+  activityExample.quest_submissions[0].decided_at='2026-12-05T16:20:00Z';
+  put(activityExample, 'alex', 'rejected', '2026-11-24T13:00:00Z');
+  activityExample.quest_submissions[1].id+='previous';
+  activityExample.quest_submissions[1].decided_at='2026-12-05T16:15:00Z';
+  chores.push(oldMine,oldOther,oldDone,activityExample);
 
   return {
     families: {name: 'Testfamilj'}, family_members: members, chores,
@@ -120,6 +128,29 @@ const fixture = (mode) => {
       await page.goto(origin);
       await page.locator('body.supabase-active').waitFor();
       const navigate = view => page.locator(`${width <= 760 ? '.mobile-nav' : '.main-nav'} [data-view="${view}"]`).click();
+      assert.equal(await page.locator('.player-foot b').innerText(),'#1 av 3');
+      const feed=page.locator('.activity-card');
+      const feedToggle=feed.locator('summary');
+      assert.equal(await feed.locator('details').evaluate(el=>el.open),false);
+      await feedToggle.click();
+      const latestDecision=feed.locator('.activity-line').filter({hasText:'Plocka undan vinterjackorna'});
+      assert.equal(await latestDecision.count(),1);
+      assert.match(await latestDecision.innerText(),/Skickat tillbaka.*17:20/s);
+      assert.equal(await latestDecision.locator('time').getAttribute('datetime'),'2026-12-05T16:20:00.000Z');
+      const feedOrder=await feed.locator('.activity-line').allInnerTexts();
+      assert.ok(feedOrder.findIndex(row=>row.includes('vinterjackorna'))<feedOrder.findIndex(row=>row.includes('Duka bordet')));
+      assert.match(await page.locator('.welcome-row h1').innerText(),/^God kväll/);
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await feed.locator('details').evaluate(el=>el.open),true);
+      if(width===390 && process.env.SCREENSHOT_PREFIX){
+        await feed.screenshot({path:process.env.SCREENSHOT_PREFIX+'-aktivitet.png'});
+      }
+      assert.match(await page.locator('.player-foot').innerText(),/Säsongsrank/);
+      await navigate('ranking');
+      await page.getByRole('button',{name:'Dag',exact:true}).click();
+      await navigate('hem');
+      await page.getByRole('button',{name:/Visa ranking/}).click();
+      assert.equal(await page.getByRole('button',{name:'Säsong',exact:true}).getAttribute('aria-pressed'),'true');
       await navigate('varelser');
       await page.locator('.creature-library > summary').click();
       const shelly=page.locator('[data-library-creature="shelly"]');
@@ -255,6 +286,13 @@ const fixture = (mode) => {
       assert.equal(await past.count(),0);
       assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'0');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
+      await navigate('ranking');
+      await page.getByRole('button',{name:'Dag',exact:true}).click();
+      assert.match(await page.locator('.ranking-card .level-chip').innerText(),/5 december/);
+      // Cross Swedish midnight while New York is still on December 5.
+      await page.clock.setFixedTime(new Date('2026-12-05T23:00:00Z'));
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      assert.match(await page.locator('.ranking-card .level-chip').innerText(),/6 december/);
       assert.deepEqual(errors,[]);
       assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','admin_create_chore_bank_listing','add_current_weekly_chores'].includes(name)),rpc.join(', '));
       await page.close();

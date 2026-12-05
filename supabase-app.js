@@ -1162,6 +1162,7 @@
     enhanceWeeklyComposer(nextWeekCard?.querySelector('#admin-next-week-quest'),data.nextPlan);
     adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
   }
+  let homeFeedDisclosure = null;
   function decorateLiveUi() {
     if (!data.familyId || !data.member) return;
     const name = data.member.display_name;
@@ -1210,13 +1211,15 @@
     if (playerCard) {
       const playerName = playerCard.querySelector('.player-meta b');
       if (playerName && playerName.textContent !== name) playerName.textContent = name;
-      const rank = [...data.members].sort((a, b) => b.xp - a.xp).findIndex((member) => member.user_id === data.member.user_id) + 1;
+      const seasonRanking = rankingContext('season');
+      const rank = seasonRanking.members.find(member => member.userId === seasonRanking.selfId)?.rank;
       const rankText = playerCard.querySelector('.player-foot b');
-      if (rankText && rankText.textContent !== `#${rank} av ${data.members.length}`) rankText.textContent = `#${rank} av ${data.members.length}`;
+      const position = rank == null ? 'Ingen plats än' : `#${rank} av ${seasonRanking.members.length}`;
+      if (rankText && rankText.textContent !== position) rankText.textContent = position;
       const rankLabel = playerCard.querySelector('.player-foot span');
-      if (rankLabel && rankLabel.dataset.rankName !== name) {
-        rankLabel.dataset.rankName = name;
-        rankLabel.innerHTML = `${uiIcon('people')} Familjerank · ${escHtml(name)}`;
+      if (rankLabel && !rankLabel.hasAttribute('data-season-rank')) {
+        rankLabel.setAttribute('data-season-rank', '');
+        rankLabel.innerHTML = `${uiIcon('people')} Säsongsrank`;
       }
 
     }
@@ -1235,17 +1238,40 @@
     }
     const activityCard = document.querySelector('#view-root .activity-card');
     if (activityCard) {
-      const recent = [...data.submissions].sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at)).slice(0, 4);
-      const activityMarkup = `<div class="section-head"><h2>Senaste nytt</h2><span>${recent.length ? 'Familjen' : ''}</span></div>${recent.map((submission) => {
+      const feedOwner = JSON.stringify([data.familyId, data.member.user_id]);
+      const seen = new Set();
+      const recent = data.submissions.flatMap(submission => {
+        const at = Date.parse(submission.status === 'pending_approval' ? submission.submitted_at : submission.decided_at || submission.submitted_at);
+        return Number.isFinite(at) ? [{ submission, at }] : [];
+      }).sort((a, b) => b.at - a.at).filter(({ submission }) => {
+        const key = JSON.stringify([submission.chore_id || submission.id, submission.user_id]);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 4);
+      const activityMarkup = `<details class="home-activity"><summary><span>Senaste nytt</span><small>${recent.length} senaste</small></summary>${recent.map(({ submission, at }) => {
         const member = data.members.find((item) => item.user_id === submission.user_id);
         const person = member?.display_name || 'Familjemedlem';
         const title = submission.chores?.title || 'Uppdrag';
         const status = submission.status === 'approved' ? 'klarade uppdraget' : submission.status === 'rejected' ? 'behöver försöka igen med' : 'skickade in';
-        const detail = submission.status === 'approved' ? `Godkänd · +${Number(submission.xp_reward) || 0} XP` : submission.status === 'rejected' ? 'Nekad · kan skickas in igen' : 'Väntar på godkännande';
+        const xp = Number(submission.xp_reward) || 0;
+        const detail = submission.status === 'approved' ? (xp > 0 ? `Godkänt · +${xp} XP` : 'Godkänt') : submission.status === 'rejected' ? 'Skickat tillbaka' : 'Väntar på godkännande';
         const face = uiIcon(submission.status === 'approved' ? 'check' : submission.status === 'rejected' ? 'refresh' : 'clock');
-        return `<div class="activity-line"><div class="activity-face" aria-hidden="true">${face}</div><div class="activity-text"><b>${escHtml(person)}</b> ${status} ${escHtml(title)}<small>${detail}</small></div></div>`;
-      }).join('') || '<p class="empty-note">Här visas familjens senaste godkännanden och inlämnade uppgifter.</p>'}`;
-      if (activityCard.dataset.remoteMarkup !== activityMarkup) { activityCard.dataset.remoteMarkup = activityMarkup; activityCard.innerHTML = activityMarkup; }
+        return `<div class="activity-line"><div class="activity-face" aria-hidden="true">${face}</div><div class="activity-text"><b>${escHtml(person)}</b> ${status} ${escHtml(title)}<small>${detail} · <time datetime="${new Date(at).toISOString()}">${escHtml(dateForNotice(at))}</time></small></div></div>`;
+      }).join('') || '<p class="empty-note">Ingen familjeaktivitet ännu.</p>'}</details>`;
+      if (activityCard.dataset.remoteMarkup !== activityMarkup || activityCard.dataset.feedOwner !== feedOwner) {
+        const previous = activityCard.querySelector('summary');
+        const restoreFocus = document.activeElement === previous;
+        activityCard.dataset.remoteMarkup = activityMarkup;
+        activityCard.dataset.feedOwner = feedOwner;
+        activityCard.innerHTML = activityMarkup;
+        const disclosure = activityCard.querySelector('details');
+        disclosure.open = homeFeedDisclosure?.owner === feedOwner && homeFeedDisclosure.open;
+        disclosure.addEventListener('toggle', () => {
+          if (disclosure.isConnected) homeFeedDisclosure = {owner:feedOwner, open:disclosure.open};
+        });
+        if (restoreFocus) disclosure.querySelector('summary').focus({preventScroll:true});
+      }
     }
     const homeProgress = document.querySelector('.left-col .family-card');
     if (homeProgress) {
