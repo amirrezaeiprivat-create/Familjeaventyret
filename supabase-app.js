@@ -307,6 +307,7 @@
     if (realtimeChannel) client.removeChannel(realtimeChannel);
     realtimeChannel = client.channel(`family-${data.familyId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'family_members', filter: `family_id=eq.${data.familyId}` }, () => bootstrapFamily().catch(errorMessage))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${data.member.user_id}` }, () => refreshFamilyNotices())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'quest_submissions', filter: `family_id=eq.${data.familyId}` }, () => refresh())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chores', filter: `family_id=eq.${data.familyId}` }, () => refresh())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chore_bank_items', filter: `family_id=eq.${data.familyId}` }, () => refresh())
@@ -447,12 +448,70 @@
     data.loadedDay = today;
   }
   const taskEffects = new Set(['remove_easy_once','remove_easy_repeat','remove_easy_or_request_medium','remove_easy_medium','request_remove_medium','request_remove_medium_streak','extend_easy_deadline','extend_medium_deadline','swap_easy','request_transfer_easy','request_transfer_easy_medium','deadline_grace']);
+  const abilityDateLabel = new Intl.DateTimeFormat('sv-SE', {
+    weekday: 'long', day: 'numeric', month: 'short',
+    hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm'
+  });
+  const pendingCreatureRequest = id => data.abilityRequests.some(request =>
+    request.creature_instance_id === id && request.requester_id === data.member?.user_id && request.status === 'pending');
+  function refreshAbilityPreview() {
+    const panel = root.querySelector('[data-ability-preview]');
+    if (!panel) return;
+    const dialog = panel.closest('[data-ability-dialog]');
+    const formFields = [...dialog.querySelectorAll('select[required]')];
+    const creature = data.creatures.find(item => item.id === dialog.dataset.abilityDialog);
+    const definition = creature && creatureDefinition(creature.creature_name);
+    if (!definition) return;
+    const key = definition.abilityKey;
+    const chore = data.allChores.find(item => item.id === dialog.querySelector('[data-ability-task]')?.value);
+    const replacement = data.allChores.find(item => item.id === dialog.querySelector('[data-ability-replacement]')?.value);
+    const companion = data.creatures.find(item => item.id === dialog.querySelector('[data-ability-creature]')?.value);
+    const member = data.members.find(item => item.user_id === dialog.querySelector('[data-ability-member]')?.value);
+    const valid = formFields.every(field => field.value && field.selectedOptions[0] && !field.selectedOptions[0].disabled);
+    const waits = ['request_remove_medium','request_remove_medium_streak','deadline_grace','request_transfer_easy','request_transfer_easy_medium'].includes(key)
+      || (key === 'remove_easy_or_request_medium' && chore?.difficulty === 'Mellan');
+    let copy;
+    if (pendingCreatureRequest(creature.id)) copy = 'En tidigare förfrågan väntar på beslut från en administratör.';
+    else if (!valid) copy = formFields.some(field=>field.options.length<2)
+      ? 'Det finns inget tillgängligt mål för kraften just nu.'
+      : 'Gör valen ovan för att se vad kraften gör.';
+    else if (waits && chore) copy = member
+      ? 'Ber admin granska en överföring av ”' + chore.title + '” till ' + member.display_name + '. Uppgiften byter inte ansvarig förrän admin godkänner.'
+      : key === 'deadline_grace'
+        ? 'Ber admin ge dig en ny chans att lämna in ”' + chore.title + '”. Uppgiften öppnas inte förrän admin godkänner.'
+        : 'Ber admin ta bort ”' + chore.title + '” från din lista. Uppgiften ändras inte förrän admin godkänner.';
+    else if (['extend_easy_deadline','extend_medium_deadline'].includes(key) && chore) {
+      const current=Date.parse(chore.chore_assignments?.find(a=>a.user_id===data.member?.user_id)?.deadline_at || chore.deadline_at);
+      const estimated=Math.max(Number.isFinite(current)?current:0,Date.now())+24*60*60*1000;
+      const cutoff=Date.parse(chore.weekly_plans?.auto_close_due_at || data.plan?.auto_close_due_at);
+      copy='Ny deadline, ungefär: '+abilityDateLabel.format(estimated)+'.'
+        +(Number.isFinite(cutoff)&&cutoff<estimated?' Veckan stänger ändå '+abilityDateLabel.format(cutoff)+'.':'');
+    } else if (key === 'swap_easy' && chore && replacement)
+      copy = '”' + chore.title + '” ersätts med ”' + replacement.title + '”. Ingen belöning delas ut för uppgiften som tas bort.';
+    else if (key.startsWith('remove_easy') && chore)
+      copy = '”' + chore.title + '” tas bort från din lista utan att ge XP eller mynt.';
+    else if (key === 'grant_creature_xp' && companion)
+      copy = companion.creature_name + ' får 20 varelse-XP direkt.';
+    else if (key === 'creature_xp_target_next' && companion)
+      copy = companion.creature_name + ' får bonus-XP efter nästa godkända uppdrag.';
+    else copy = definition.abilityDescription;
+    panel.querySelector('p').textContent=copy;
+    const button=dialog.querySelector('[data-use-creature]');
+    const busy=dialog.getAttribute('aria-busy')==='true';
+    const blocked=dialog.dataset.abilityBlocked==='true'||pendingCreatureRequest(creature.id);
+    button.disabled=busy||blocked||!valid;
+    if (!blocked) button.textContent=waits?'Skicka förfrågan':'Använd kraft';
+  }
+  root.addEventListener('change', event => {
+    if (event.target.matches('[data-ability-dialog] select')) refreshAbilityPreview();
+  });
   function openCreatureAbility(id) {
     const creature = data.creatures.find((item) => item.id === id);
     if (!creature) return;
     const definition = creatureDefinition(creature.creature_name);
     if (!definition) return;
     const effectKey = definition.abilityKey;
+    const pendingRequest = pendingCreatureRequest(id);
     const activeEffect = data.creatureEffects.find((effect) => effect.creature_id === creature.id && effect.uses_remaining > 0 && (!effect.expires_at || new Date(effect.expires_at).getTime() > Date.now()));
     const levelXp = creature.creature_xp % 100;
     const cooldownEnd = creature.cooldown_until ? new Date(creature.cooldown_until).getTime() : 0;
@@ -466,23 +525,28 @@
     const needsCreature = ['grant_creature_xp','creature_xp_target_next'].includes(effectKey);
     const needsMember = ['request_transfer_easy','request_transfer_easy_medium'].includes(effectKey);
     const needsSwap = effectKey === 'swap_easy';
-    const status = creature.consumed_at ? 'Förbrukad' : creature.level < (definition.minLevel || 1) ? `Låses upp på nivå ${definition.minLevel}` : activeEffect ? 'Aktivt' : cooldownText ? `Vilar · ${cooldownText}` : 'Redo';
-    const activationLabel = creature.consumed_at ? 'Förbrukad' : creature.level < (definition.minLevel || 1) ? `Nivå ${definition.minLevel}` : activeEffect ? 'Aktivt' : cooldownText ? `Vilar · ${cooldownText}` : 'Använd kraft';
-    const blocked = Boolean(creature.is_cursed || creature.consumed_at || creature.level < (definition.minLevel || 1) || activeEffect || cooldownText);
+    const status = pendingRequest ? 'Väntar på admin' : creature.consumed_at ? 'Förbrukad' : creature.level < (definition.minLevel || 1) ? `Låses upp på nivå ${definition.minLevel}` : activeEffect ? 'Aktivt' : cooldownText ? `Vilar · ${cooldownText}` : 'Redo';
+    const activationLabel = pendingRequest ? 'Väntar på admin' : creature.consumed_at ? 'Förbrukad' : creature.level < (definition.minLevel || 1) ? `Nivå ${definition.minLevel}` : activeEffect ? 'Aktivt' : cooldownText ? `Vilar · ${cooldownText}` : 'Använd kraft';
+    const blocked = Boolean(pendingRequest || creature.is_cursed || creature.consumed_at || creature.level < (definition.minLevel || 1) || activeEffect || cooldownText);
     const taskOptions = targetTasks.map((chore) => `<option value="${escHtml(chore.id)}">${escHtml(chore.title)} · ${escHtml(chore.difficulty)}</option>`).join('');
     const targetOptions = targets.map((item) => `<option value="${escHtml(item.id)}">${escHtml(item.creature_name)} · nivå ${item.level}</option>`).join('');
     const memberOptions = data.members.filter((member) => member.user_id !== data.member.user_id).map((member) => `<option value="${escHtml(member.user_id)}">${escHtml(member.display_name)}</option>`).join('');
     const replacementOptions = data.allChores.filter((chore) => chore.kind === 'weekly' && chore.is_active && chore.difficulty === 'Lätt' && chore.plan_id === data.plan?.id && !(chore.chore_assignments || []).length).map((chore) => `<option value="${escHtml(chore.id)}">${escHtml(chore.title)}</option>`).join('');
-    const selectors = `${needsTask ? `<label class="ability-field">Välj uppgift<select data-ability-task required>${taskOptions}</select>${!taskOptions ? '<small>Du har inga tillgängliga uppgifter som passar den här kraften.</small>' : ''}</label>` : ''}${needsCreature ? `<label class="ability-field">Välj varelse<select data-ability-creature required>${targetOptions}</select>${!targetOptions ? '<small>Du behöver en annan aktiv varelse.</small>' : ''}</label>` : ''}${needsMember ? `<label class="ability-field">Välj familjemedlem<select data-ability-member required>${memberOptions}</select>${!memberOptions ? '<small>Det finns ingen annan aktiv familjemedlem.</small>' : ''}</label>` : ''}${needsSwap ? `<label class="ability-field">Välj ersättningsuppgift<select data-ability-replacement required>${replacementOptions}</select>${!replacementOptions ? '<small>Det finns ingen ledig lätt uppgift i veckoplanen.</small>' : ''}</label>` : ''}`;
+    const selectors = `${needsTask ? `<label class="ability-field">Välj uppgift<select data-ability-task required><option value="" selected disabled>Välj här</option>${taskOptions}</select>${!taskOptions ? '<small>Du har inga tillgängliga uppgifter som passar den här kraften.</small>' : ''}</label>` : ''}${needsCreature ? `<label class="ability-field">Välj varelse<select data-ability-creature required><option value="" selected disabled>Välj här</option>${targetOptions}</select>${!targetOptions ? '<small>Du behöver en annan aktiv varelse.</small>' : ''}</label>` : ''}${needsMember ? `<label class="ability-field">Välj familjemedlem<select data-ability-member required><option value="" selected disabled>Välj här</option>${memberOptions}</select>${!memberOptions ? '<small>Det finns ingen annan aktiv familjemedlem.</small>' : ''}</label>` : ''}${needsSwap ? `<label class="ability-field">Välj ersättningsuppgift<select data-ability-replacement required><option value="" selected disabled>Välj här</option>${replacementOptions}</select>${!replacementOptions ? '<small>Det finns ingen ledig lätt uppgift i veckoplanen.</small>' : ''}</label>` : ''}`;
     const unavailableTarget = (needsTask && !targetOptions) || (needsCreature && !targetOptions) || (needsMember && !memberOptions) || (needsSwap && !replacementOptions);
     const art = mascot(definition.icon, 114, definition.palette);
-    window.openModal?.(`<button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><section class="creature-ability-detail"><div class="creature-detail-art">${art}</div><div class="eyebrow">${escHtml(definition.label)} · NIVÅ ${creature.level}</div><h2>${escHtml(definition.name)}</h2><p>${escHtml(definition.abilityDescription)}</p><div class="ability-xp"><div><b>Varelse-XP</b><span>${creature.creature_xp} XP · ${levelXp}/100 till nästa nivå</span></div><div class="progress"><span style="width:${levelXp}%"></span></div></div><div class="ability-status ${blocked?'is-muted':'is-ready'}">${blocked && !creature.consumed_at && !cooldownText ? uiIcon('lock') : activeEffect ? uiIcon('sparkle') : uiIcon(cooldownText ? 'clock' : creature.consumed_at ? 'close' : 'check')} ${escHtml(status)}</div>${activeEffect ? `<p class="ability-active-effect">Effekten väntar på rätt uppgift${activeEffect.expires_at ? ` · går ut ${new Intl.DateTimeFormat('sv-SE',{dateStyle:'short',timeStyle:'short'}).format(new Date(activeEffect.expires_at))}` : ''}.</p>` : ''}${selectors}<p class="ability-confirm-copy">När du aktiverar visas serverns beslut här. Uppgifter som tas bort ger inga belöningar; förbannelseuppgifter kan inte väljas.</p><button class="primary-button" type="button" data-use-creature="${escHtml(creature.id)}" ${blocked || unavailableTarget ? 'disabled' : ''}>${escHtml(activationLabel)}</button></section>`);
+    window.openModal?.(`<button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><section class="creature-ability-detail" data-ability-dialog="${escHtml(creature.id)}" data-ability-blocked="${blocked || unavailableTarget}"><div class="creature-detail-art">${art}</div><div class="eyebrow">${escHtml(definition.label)} · NIVÅ ${creature.level}</div><h2>${escHtml(definition.name)}</h2><p>${escHtml(definition.abilityDescription)}</p><div class="ability-xp"><div><b>Varelse-XP</b><span>${creature.creature_xp} XP · ${levelXp}/100 till nästa nivå</span></div><div class="progress"><span style="width:${levelXp}%"></span></div></div><div class="ability-status ${blocked?'is-muted':'is-ready'}">${blocked && !creature.consumed_at && !cooldownText ? uiIcon('lock') : activeEffect ? uiIcon('sparkle') : uiIcon(cooldownText ? 'clock' : creature.consumed_at ? 'close' : 'check')} ${escHtml(status)}</div>${activeEffect ? `<p class="ability-active-effect">Effekten väntar på rätt uppgift${activeEffect.expires_at ? ` · går ut ${new Intl.DateTimeFormat('sv-SE',{dateStyle:'short',timeStyle:'short'}).format(new Date(activeEffect.expires_at))}` : ''}.</p>` : ''}${selectors}<div class="ability-preview" data-ability-preview role="status"><b>Det här händer</b><p></p></div><button class="primary-button" type="button" data-use-creature="${escHtml(creature.id)}" ${blocked || unavailableTarget ? 'disabled' : ''}>${escHtml(activationLabel)}</button></section>`);
+    refreshAbilityPreview();
   }
   async function useCreatureAbility(button) {
     const id = button.dataset.useCreature;
+    const dialog=button.closest('[data-ability-dialog]');
+    if (!dialog || button.disabled || dialog.getAttribute('aria-busy')==='true' ||
+        [...dialog.querySelectorAll('select[required]')].some(field=>!field.value)) return;
     const keyName = `creature-ability:${data.familyId}:${id}`;
     let requestKey = sessionStorage.getItem(keyName);
     if (!requestKey) { requestKey = crypto.randomUUID(); sessionStorage.setItem(keyName, requestKey); }
+    dialog.setAttribute('aria-busy','true');
     button.disabled = true;
     try {
       const result = await call(client.rpc('use_creature_ability', {
@@ -507,8 +571,24 @@
       if (/choose |already submitted|not available|not active|deadline|already consumed|cooldown|unlocks at|curse tasks|family member/i.test(error.message || '')) sessionStorage.removeItem(keyName);
       window.showToast?.(abilityErrorText(error));
       button.disabled = false;
+    } finally {
+      dialog.removeAttribute('aria-busy');
+      if (dialog.isConnected) refreshAbilityPreview();
     }
   }
+  function abilityRequestTitle(type) {
+    return type === 'deadline_grace' ? 'Extra inlämningsmöjlighet' : type === 'transfer' ? 'Överföring av uppgift' : 'Borttagning av uppgift';
+  }
+  window.familyAbilityNoticeActions = () => {
+    if (data.member?.role !== 'admin' || window.demoSandbox.active) return [];
+    return data.abilityRequests.filter((r) => r.status === 'pending' && r.requester_id !== data.member.user_id).map((r) => ({
+      id: r.id, kind: 'ability',
+      title: abilityRequestTitle(r.request_type),
+      by: [data.members.find((m) => m.user_id === r.requester_id)?.display_name || 'Familjemedlem',
+        data.allChores.find((c) => c.id === r.chore_id)?.title].filter(Boolean).join(' · '),
+      at: new Date(r.created_at).getTime(),
+    }));
+  };
   function renderAbilityRequests() {
     const section = document.getElementById('creature-ability-requests');
     const form = document.getElementById('admin-create-quest');
@@ -517,13 +597,13 @@
     const members = new Map(data.members.map((member) => [member.user_id, member.display_name]));
     const rows = pending.map((request) => {
       const chore = data.allChores.find((item) => item.id === request.chore_id);
-      const title = request.request_type === 'deadline_grace' ? 'Extra inlämningsmöjlighet' : request.request_type === 'transfer' ? 'Överföring av uppgift' : 'Borttagning av uppgift';
+      const title = abilityRequestTitle(request.request_type);
       const detail = `${members.get(request.requester_id) || 'Medlem'} · ${chore?.title || 'uppgift'}${request.target_user_id ? ` → ${members.get(request.target_user_id) || 'familjemedlem'}` : ''}`;
       return `<div class="approval-row ability-request-row"><div class="admin-list-copy"><b>${title}</b><small>${escHtml(detail)} · ${escHtml(request.effect_key)}</small></div><input class="rejection-reason" data-ability-reason placeholder="Anledning vid nekande"><button type="button" class="curse-submit curse-approve" data-ability-decision="approved" data-ability-request="${escHtml(request.id)}">Godkänn</button><button type="button" class="filter-tab admin-remove" data-ability-decision="rejected" data-ability-request="${escHtml(request.id)}">Neka</button></div>`;
     }).join('');
     const card = section || document.createElement('section');
     card.id = 'creature-ability-requests'; card.className = 'card admin-section creature-ability-requests';
-    const markup = `<div class="section-head"><div><h2>Varelseförfrågningar</h2><p class="admin-muted">Adminbeslut krävs för uppgiftsändringar. Beslutet skickas till spelaren.</p></div><span class="level-chip">${pending.length} VÄNTAR</span></div>${rows || '<p class="admin-muted">Inga varelseförfrågningar väntar.</p>'}`;
+    const markup = `<div class="section-head"><div><h2 id="admin-ability-requests-title" tabindex="-1">Varelseförfrågningar</h2><p class="admin-muted">Adminbeslut krävs för uppgiftsändringar. Beslutet skickas till spelaren.</p></div><span class="level-chip">${pending.length} VÄNTAR</span></div>${rows || '<p class="admin-muted">Inga varelseförfrågningar väntar.</p>'}`;
     if (card.innerHTML !== markup) card.innerHTML = markup;
     if (!section) form.closest('.admin-section')?.before(card);
   }
@@ -652,6 +732,52 @@
     if(mode==='days'&&(!schedule.length||schedule.some(item=>!item.user_id))) throw new Error('Välj minst en dag och en ansvarig per dag.');
     return {mode,assignees,schedule,frequency:Number(values.get('frequency'))};
   }
+  function renderWeekRewardReadiness(weekly) {
+    const cutoff = Date.parse(data.plan?.auto_close_due_at);
+    const closed = data.plan?.status === 'closed' || cutoff <= Date.now();
+    const beforeCutoff = (date) => !Number.isFinite(cutoff) || !date || Date.parse(date) < cutoff;
+    const weekChores = data.weeklyChores.filter((chore) => beforeCutoff(chore.created_at));
+    const curses = data.allChores.filter((chore) => chore.kind === 'curse' && chore.is_active && !chore.resolved_at && beforeCutoff(chore.created_at));
+    const counts = { unassigned: 0, missing: 0, pending: 0 };
+    if (!closed) {
+      // Preview the cutoff's required rows: one per assignment, or one missing row
+      // for an unassigned chore. A rejected or late submission does not count.
+      for (const chore of [...weekChores, ...curses]) {
+        const assignments = chore.chore_assignments || [];
+        if (!assignments.length) counts.unassigned++;
+        for (const assignment of assignments) {
+          const latest = (chore.quest_submissions || []).filter((row) =>
+            row.user_id === assignment.user_id && beforeCutoff(row.submitted_at) &&
+            ['pending_approval', 'approved'].includes(row.status)
+          ).sort((a,b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at) || String(a.id).localeCompare(String(b.id)))[0];
+          if (!latest) counts.missing++;
+          else if (latest.status === 'pending_approval') counts.pending++;
+        }
+      }
+    }
+    const empty = !weekChores.length;
+    const ready = !closed && !empty && !counts.unassigned && !counts.missing && !counts.pending && !curses.length;
+    const status = closed ? 'STÄNGD' : empty ? 'INGA VECKOSYSSLOR' : ready ? 'REDO' : 'PÅGÅR';
+    const intro = closed
+      ? 'Veckan är stängd. Sysslor som skickades in i tid kan fortfarande godkännas.'
+      : empty ? 'Det behövs minst en veckosyssla för att få diamantkistan.'
+      : ready ? 'Allt är godkänt just nu. Om inget ändras delas diamantkistorna ut när veckan stängs.'
+      : 'Alla ansvariga måste skicka in sina veckosysslor och familjens aktiva förbannelser i tid. Godkännanden kan göras efter stängningen.';
+    const row = (key, value, label, action, target) => `<li data-week-readiness-count="${key}"><strong>${value}</strong><span>${label}</span>${value ? `<button class="filter-tab" type="button" data-week-readiness-jump="${target}">${action}</button>` : ''}</li>`;
+    const markup = `<div class="section-head"><div><h2>Veckans diamantkista</h2><p class="admin-muted">${intro}</p></div><span class="level-chip">${status}</span></div>
+      ${closed ? '<button class="filter-tab" type="button" data-week-readiness-jump="inbox">Öppna Att godkänna</button>' : `<p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59, svensk tid.</p>
+      ${!empty || curses.length ? `<ul class="week-readiness-list" aria-label="Vad som återstår">
+        ${row('unassigned', counts.unassigned, 'Utan ansvarig', 'Visa uppgifter', weekChores.some(chore => !chore.chore_assignments?.length) ? 'chores' : 'curses')}
+        ${row('missing', counts.missing, 'Saknar inskick', 'Visa uppgifter', empty ? 'curses' : 'chores')}
+        ${row('pending', counts.pending, 'Väntar på godkännande', 'Öppna inkorgen', 'inbox')}
+        ${row('curses', curses.length, 'Aktiva förbannelser', 'Visa förbannelser', 'curses')}
+      </ul><p class="admin-muted week-readiness-note">Inskick räknas per ansvarig. Aktiva förbannelser kan också ingå i raderna ovan.</p>` : ''}`}`;
+    if (weekly.dataset.readinessMarkup !== markup) {
+      weekly.innerHTML = markup;
+      weekly.dataset.readinessMarkup = markup;
+    }
+  }
+
   function decorateAdminForm() {
     const form = document.getElementById('admin-create-quest');
     if (!form) return;
@@ -716,14 +842,14 @@
       invite.innerHTML = '<h2>Bjud in familjen</h2><p>Skapa en engångskod till en spelare eller den andra vuxna administratören.</p><div class="invite-controls"><select id="invite-role" aria-label="Inbjuden roll"><option value="player">Spelare</option><option value="admin">Vuxen administratör</option></select><button class="primary-button" type="button" data-create-invite>Skapa inbjudningskod</button></div><output id="invite-code-output"></output>';
       form.closest('.admin-section')?.before(invite);
     }
-    if (!document.getElementById('weekly-plan-card')) {
-      const weekly = document.createElement('section');
+    let weekly = document.getElementById('weekly-plan-card');
+    if (!weekly) {
+      weekly = document.createElement('section');
       weekly.id = 'weekly-plan-card';
       weekly.className = 'card admin-section weekly-plan-card';
-      const closed = data.plan?.status === 'closed' || Date.parse(data.plan?.auto_close_due_at) <= Date.now();
-      weekly.innerHTML = `<div class="section-head"><div><h2>Veckans sysslor</h2><p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59. Sysslor som skickats in i tid kan godkännas efteråt.</p></div><span class="level-chip">${closed ? 'STÄNGD' : 'ÖPPEN'}</span></div>`;
       form.closest('.admin-section')?.before(weekly);
     }
+    renderWeekRewardReadiness(weekly);
     let nextWeekCard = document.getElementById('admin-next-week-card');
     const memberNames = new Map(data.members.map((member) => [member.user_id, member.display_name]));
     const nextWeekGroups = [...data.nextWeekChores.reduce((groups, chore) => {
@@ -1061,9 +1187,31 @@
       await bootstrapFamily();
     } catch (error) { errorMessage(error); }
   }
+  const notificationsLocalRead = new Set();
+  const noticeStorageKey = (familyId, userId, id) => `family-notice-read:${familyId}:${userId}:${id}`;
   async function loadNotifications(familyId, userId) {
-    return (await call(client.from('notifications').select('*').eq('family_id', familyId).eq('user_id', userId).order('created_at', { ascending: false }).limit(20))).map((n) => ({ message: n.message, createdAt: new Date(n.created_at).getTime() }));
+    const rows = await call(client.from('notifications').select('*').eq('family_id', familyId).eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(20));
+    return rows.map((n) => {
+      const key = noticeStorageKey(familyId,userId,n.id);
+      return {id:n.id,message:n.message,createdAt:new Date(n.created_at).getTime(),readAt:n.read_at ||
+        (n.id && (notificationsLocalRead.has(key) || storageRead(localStorage,key))) || null};
+    });
   }
+  async function refreshFamilyNotices({open=false}={}) {
+    const familyId = data.familyId, userId = data.member?.user_id;
+    if (!familyId || !userId || window.demoSandbox.active) return;
+    try {
+      const notices = await loadNotifications(familyId,userId);
+      if (data.familyId !== familyId || data.member?.user_id !== userId || window.demoSandbox.active) return;
+      window.gameState.notifications = notices;
+      window.updateNotificationBell?.();
+      window.showNotifications?.({existingOnly:!open});
+    } catch (error) {
+      if (open) window.showToast?.('Aviseringarna kunde inte hämtas. Försök igen.');
+      else console.warn('Notifications could not be refreshed:', error?.code);
+    }
+  }
+  window.addEventListener('focus', () => refreshFamilyNotices());
   document.addEventListener('submit', (event) => { onAuthSubmit(event); onFamilySubmit(event); }, true);
   const pendingAdminDecisions=new Set();
   const pendingQuestSubmissions=new Set();
@@ -1181,32 +1329,62 @@
     const bell = event.target.closest('.notification-button');
     if (bell && data.member && data.familyId) {
       event.stopImmediatePropagation();
-      const familyId = data.familyId;
-      const userId = data.member.user_id;
       bell.disabled = true;
-      try {
-        const notices = await loadNotifications(familyId, userId);
-        if (data.familyId === familyId && data.member?.user_id === userId && !window.demoSandbox.active) {
-          window.gameState.notifications = notices;
-          window.showNotifications();
-        }
-      } catch {
-        window.showToast?.('Aviseringarna kunde inte hämtas. Försök igen.');
-      } finally {
-        bell.disabled = false;
-      }
+      try { await refreshFamilyNotices({open:true}); }
+      finally { bell.disabled = false; }
       return;
     }
-    const clearNotifications = event.target.closest('[data-clear-notifications]');
-    if (clearNotifications && data.member && data.familyId && !window.demoSandbox.active) {
-      event.preventDefault(); event.stopImmediatePropagation(); clearNotifications.disabled = true;
+    const markNotifications = event.target.closest('[data-mark-notifications-read]');
+    if (markNotifications && data.member && data.familyId && !window.demoSandbox.active) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (markNotifications.disabled) return;
+      markNotifications.disabled = true;
+      const familyId=data.familyId,userId=data.member.user_id;
+      const ids=window.gameState.notifications.filter((n)=>!n.readAt&&n.id).map((n)=>n.id);
+      if (!ids.length) { markNotifications.disabled=false; return; }
       try {
-        await call(client.from('notifications').delete().eq('family_id', data.familyId).eq('user_id', data.member.user_id));
-        window.gameState.notifications = [];
-        window.showNotifications();
-      } catch (error) {
-        clearNotifications.disabled = false;
-        window.showToast?.('Aviseringarna kunde inte rensas. Kontrollera att den senaste SQL-migreringen är installerad.');
+        try { await call(client.rpc('mark_family_notifications_read',{p_family_id:familyId,p_notification_ids:ids})); }
+        catch (error) {
+          if (!['PGRST202','42883'].includes(error?.code)) throw error;
+          ids.forEach((id)=>{
+            const key=noticeStorageKey(familyId,userId,id);
+            notificationsLocalRead.add(key);storageWrite(localStorage,key,'1');
+          });
+        }
+        if(data.familyId!==familyId || data.member?.user_id!==userId || window.demoSandbox.active) return;
+        ids.forEach(id=>notificationsLocalRead.add(noticeStorageKey(familyId,userId,id)));
+        const readIds=new Set(ids),now=Date.now();
+        window.gameState.notifications=window.gameState.notifications.map(n=>readIds.has(n.id)?{...n,readAt:now}:n);
+        window.updateNotificationBell?.();
+        window.showNotifications?.({existingOnly:true});
+      } catch {
+        window.showToast?.('Nyheterna kunde inte markeras som lästa. Försök igen.');
+      } finally { markNotifications.disabled=false; }
+      return;
+    }
+    const readinessJump = event.target.closest('[data-week-readiness-jump]');
+    if (readinessJump && data.member?.role === 'admin') {
+      const target = readinessJump.dataset.weekReadinessJump;
+      let heading;
+      if (target === 'inbox') {
+        document.querySelector('.admin-workspace [data-admin-group="inbox"]')?.click();
+        heading = document.getElementById('admin-inbox-title');
+      } else if (target === 'curses') {
+        const curseTarget = document.querySelector('.admin-creature-section h2');
+        if (curseTarget?.closest('.admin-creature-section').querySelector('[data-curse-remove]')) {
+          document.querySelector('.admin-workspace [data-admin-section="creatures"]')?.click();
+          heading = curseTarget;
+        } else {
+          document.querySelector('.admin-workspace [data-admin-group="inbox"]')?.click();
+          heading = document.getElementById('admin-inbox-title');
+        }
+      } else {
+        heading = document.querySelector('#admin-weekly-chores h2');
+      }
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'start'});
       }
       return;
     }

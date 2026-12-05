@@ -1115,3 +1115,32 @@ dialog.weekly-chest-notice {
 .weekly-chest-actions { display: grid; gap: 8px; }
 .weekly-chest-actions button { min-height: 44px; margin: 0; width: 100%; }
 .weekly-chest-actions .secondary-button { color: #2b557d; background: #eef6ff; border: 1px solid #d7e7f7; border-radius: 14px; font: inherit; font-weight: 750; cursor: pointer; }
+
+.ability-preview{border:1px solid var(--ui-panel-line,var(--line));border-radius:14px;background:var(--ui-tint,var(--pale));padding:12px 14px;text-align:left;margin:12px 0}
+.ability-preview b{font-size:.88rem;color:var(--ink)}
+.ability-preview p{margin:4px 0 0;font-size:.86rem;color:var(--ui-readable,var(--ink));line-height:1.45}
+
+/* Sysselbanken: booking essentials and focus after opening an assignment. */
+.bank-v2-booking { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; margin:4px 0 0; color:var(--muted); font-size:.8125rem; }
+.bank-v2-booking strong { color:var(--ink); white-space:nowrap; }
+.bank-v2 .bank-v2-quest-link { display:inline-flex; align-items:center; justify-self:start; min-height:44px; text-decoration:none; white-space:nowrap; }
+.bank-v2-quest-preview { margin-top:12px; }
+.bank-v2-quest-target:focus { outline:2px solid currentColor; outline-offset:3px; border-radius:12px; }
+
+/* Weekly reward checklist, live admin view only. */
+.weekly-plan-card .week-readiness-list{display:grid;gap:6px;list-style:none;padding:0;margin:12px 0}
+.week-readiness-list li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 8px;min-height:44px;background:#fff;border:1px solid var(--line);border-radius:11px;font-size:13px;font-weight:650;color:var(--ink)}
+.week-readiness-list strong{font-variant-numeric:tabular-nums;text-align:center}
+.weekly-plan-card .filter-tab{white-space:normal;min-height:44px;padding-inline:8px}
+.weekly-plan-card .week-readiness-note{margin-bottom:0}
+
+.notifications-dialog.notice-inbox { max-height: min(660px, calc(100dvh - 32px)); }
+.notice-inbox-section { display: grid; gap: 7px; margin-top: 16px; }
+.notice-inbox-section h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.notice-inbox-section h3 small { display: inline-block; padding: 2px 6px; margin-left: 4px; background: var(--pale); color: var(--deep); border-radius: 999px; }
+.notice-inbox-section p { margin: 0; }
+.notice-action { width: 100%; text-align: left; font: inherit; cursor: pointer; border-inline: 0; border-top: 0; background: transparent; color: var(--ink); }
+.notice-action-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notice-action-link { margin-left: auto; font-size: 12px; color: var(--deep); white-space: nowrap; }
+.notice-inbox .notice-row[data-unread] { padding-inline: 8px; border-radius: 8px; background: var(--pale); }
+.notice-inbox .notice-mark-read { justify-self: start; margin: 0; }
