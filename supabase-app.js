@@ -303,13 +303,6 @@
     }
     data.chores = allChores.filter((chore) => (chore.chore_assignments || []).some((a) => a.user_id === data.member.user_id) && (chore.kind === 'curse' || (data.plan && chore.plan_id === data.plan.id) ||
       (chore.bank_round_id && !submissions.some(submission => submission.chore_id === chore.id && submission.user_id === data.member.user_id && submission.status === 'approved'))));
-    data.actionableCount = data.chores.filter(chore => {
-      if(chore.kind!=='weekly') return false;
-      const assignment=(chore.chore_assignments||[]).find(item=>item.user_id===data.member.user_id);
-      return (!assignment?.scheduled_for||assignment.scheduled_for<=today) && !submissions.some(submission=>
-        submission.chore_id===chore.id&&submission.user_id===data.member.user_id&&
-        (submission.status==='approved'||submission.status==='pending_approval'));
-    }).length;
     data.weeklyChores = allChores.filter((chore) => chore.kind === 'weekly' && chore.is_active && data.plan && chore.plan_id === data.plan.id);
     data.nextWeekChores = allChores.filter((chore) => chore.kind === 'weekly' && chore.is_active && data.nextPlan && chore.plan_id === data.nextPlan.id);
     data.memberProgress = members.map((member) => {
@@ -838,25 +831,15 @@
       if (bar) bar.style.width = `${percent}%`;
     }
     const badge = document.querySelector('.nav-count');
-    if (badge) { badge.textContent = data.actionableCount ? String(data.actionableCount) : ''; badge.hidden = !data.actionableCount; }
-    const weeklyChallenge = document.querySelector('#view-root .all-quests + .family-card');
-    if (weeklyChallenge) {
-      const completed = data.weekProgress?.completed || 0;
-      const assigned = data.weekProgress?.assigned || 0;
-      const percent = assigned ? Math.round(completed / assigned * 100) : 0;
-      const pending = data.memberProgress.reduce((sum, member) => sum + member.pending, 0);
-      const daysLeft = (window.familyCalendar.mondayOf(window.familyCalendar.dayNumber()) + 6) - window.familyCalendar.dayNumber();
-      const chip = weeklyChallenge.querySelector('.level-chip');
-      if (chip && chip.textContent !== `${daysLeft} dagar kvar`) chip.textContent = `${daysLeft} dagar kvar`;
-      const description = weeklyChallenge.querySelector('p');
-      const descriptionText = assigned ? `${assigned} sysslor är tilldelade den här veckan. Alla behöver godkännas för att familjen ska få diamantkistorna.${pending ? ` ${pending} väntar på godkännande.` : ''}` : 'Veckans sysslor visas här när en administratör har skapat och tilldelat dem.';
-      if (description && description.textContent !== descriptionText) description.textContent = descriptionText;
-      const bar = weeklyChallenge.querySelector('.progress span');
-      if (bar) bar.style.width = `${percent}%`;
-      const label = weeklyChallenge.querySelector('.xp-label span');
-      if (label && label.textContent !== `${completed} av ${assigned} sysslor godkända`) label.textContent = `${completed} av ${assigned} sysslor godkända`;
-      const value = weeklyChallenge.querySelector('.xp-label b');
-      if (value && value.textContent !== `${percent}%`) value.textContent = `${percent}%`;
+    if (badge) {
+      const now=Date.now(),today=window.familyCalendar.dayKey();
+      const actionable=window.curseBlocksQuests(window.gameState)?0:window.gameState.customQuests.filter(quest=>{
+        if (quest.scheduledFor>today || questDeadlineState(quest,now).expired) return false;
+        const status=latestQuestSubmission(quest.id)?.status;
+        return status!=='approved'&&status!=='pending_approval';
+      }).length;
+      badge.textContent=actionable?String(actionable):'';
+      badge.hidden=!actionable;
     }
     const permissionCard = document.querySelector('.admin-profile-link');
     if (permissionCard) {
@@ -968,6 +951,7 @@
   }
   document.addEventListener('submit', (event) => { onAuthSubmit(event); onFamilySubmit(event); }, true);
   const pendingAdminDecisions=new Set();
+  const pendingQuestSubmissions=new Set();
   document.addEventListener('click', async (event) => {
     const demoStart = event.target.closest('[data-demo-start]');
     if (demoStart) { event.preventDefault(); event.stopImmediatePropagation(); startDemoMode(); return; }
@@ -1323,14 +1307,28 @@
     if (questButton && data.familyId) {
       event.stopImmediatePropagation();
       const choreId = questButton.dataset.quest;
-      const submission = data.submissions.find((s) => s.chore_id === choreId && s.user_id === data.member.user_id);
+      const quest = window.gameState.customQuests.find(item=>String(item.id)===choreId);
+      const submission = latestQuestSubmission(choreId);
+      const lateMessage = 'Tiden för inlämning har gått ut.';
+      if (!quest || pendingQuestSubmissions.has(choreId) || ['pending_approval','approved'].includes(submission?.status)) return;
+      if (questDeadlineState(quest).expired) {
+        window.renderGame?.(); window.showToast?.(lateMessage); return;
+      }
+      pendingQuestSubmissions.add(choreId);
+      questButton.disabled=true;
       try {
-        if (!submission || submission.status === 'rejected') {
-          await call(client.rpc('submit_chore', { p_chore_id: choreId }));
+        await call(client.rpc('submit_chore', { p_chore_id: choreId }));
+        await refresh();
+        window.showToast?.('Uppgiften väntar nu på en vuxens klartecken.');
+      } catch (error) {
+        if (/deadline has passed/i.test(error.message || '')) {
           await refresh();
-          window.showToast?.('Uppgiften väntar nu på en vuxens klartecken.');
-        }
-      } catch (error) { window.showToast?.(error.message); }
+          window.showToast?.(lateMessage);
+        } else window.showToast?.(error.message || 'Uppgiften kunde inte skickas in. Försök igen.');
+      } finally {
+        pendingQuestSubmissions.delete(choreId);
+        questButton.disabled=false;
+      }
       return;
     }
     if (event.target.closest('[data-chest]') && data.familyId) {
