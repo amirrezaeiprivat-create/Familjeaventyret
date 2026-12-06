@@ -148,7 +148,15 @@ const fixture = (mode) => {
       const feedOrder=await feed.locator('.activity-line').allInnerTexts();
       assert.ok(feedOrder.findIndex(row=>row.includes('vinterjackorna'))<feedOrder.findIndex(row=>row.includes('Duka bordet')));
       assert.match(await page.locator('.welcome-row h1').innerText(),/^God kväll/);
-      await page.evaluate(()=>window.renderGame());
+      await feedToggle.evaluate(toggle=>{
+        toggle.closest('details').open=false;
+        window.renderGame();
+      });
+      assert.equal(await feed.locator('details').evaluate(el=>el.open),false);
+      await feedToggle.evaluate(toggle=>{
+        toggle.click();
+        window.renderGame();
+      });
       assert.equal(await feed.locator('details').evaluate(el=>el.open),true);
       if(width===390 && process.env.SCREENSHOT_PREFIX){
         await feed.screenshot({path:process.env.SCREENSHOT_PREFIX+'-aktivitet.png'});
@@ -208,6 +216,15 @@ const fixture = (mode) => {
       assert.equal(await page.locator('.chest-shop-note').count(),0);
       assert.equal(await page.getByText('Byt dina äventyrsmynt mot en magisk kista.').count(),0);
       assert.match(await gold.locator('..').innerText(),/risk för förbannelse/);
+      // A fixed navigation bar must not leave the next view partway down the page.
+      await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+      assert.ok(await page.evaluate(()=>window.scrollY)>0);
+      const rankingTab=page.locator(`${width<=760?'.mobile-nav':'.main-nav'} [data-view="ranking"]`);
+      await rankingTab.focus();
+      await rankingTab.press('Enter');
+      assert.equal(await page.evaluate(()=>window.scrollY),0);
+      assert.equal(await page.getByRole('heading',{name:'Familjeranking',exact:true}).evaluate(el=>el===document.activeElement),true);
+      await navigate('varelser');
       if(width===390 && process.env.SCREENSHOT_PREFIX){
         await page.locator('.shop-card').scrollIntoViewIfNeeded();
         await page.locator('.shop-card').screenshot({path:process.env.SCREENSHOT_PREFIX+'-kistor.png'});
@@ -217,6 +234,11 @@ const fixture = (mode) => {
       await day.click();
       assert.equal(await day.getAttribute('aria-pressed'),'true');
       assert.equal(await day.evaluate(el=>el===document.activeElement),true);
+      const week=page.getByRole('button',{name:'Vecka',exact:true});
+      await week.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await week.evaluate(el=>el===document.activeElement),true);
+      assert.equal(await day.getAttribute('aria-pressed'),'true');
       assert.match(await page.locator('.ranking-period-note').innerText(),/Delad ledning/);
       assert.equal(await page.getByText('Heja på varandra hela vägen till målet!').count(),0);
       assert.equal(await page.locator('.ranking-row .rank-info small:not(.ranking-self)').count(),1);
@@ -228,6 +250,14 @@ const fixture = (mode) => {
       assert.match(await page.locator('.ranking-card h2').innerText(),/Säsongens/);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
+      const statusFilter=page.locator('.quest-status-filters [aria-pressed="false"]').first();
+      await statusFilter.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await statusFilter.evaluate(el=>el===document.activeElement),true);
+      const difficulty=page.locator('.quest-difficulty-filters [aria-pressed="false"]').first();
+      await difficulty.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await difficulty.evaluate(el=>el===document.activeElement),true);
       assert.equal(await page.locator('.quests-intro p').count(),0);
       assert.equal(await open.getByText('Inte påbörjad',{exact:true}).count(),0);
       assert.deepEqual(await open.locator('.quest-info b').allInnerTexts(), ['Torka bordet','Sortera tvätten','tömma diskmaskinen · lördag']);
@@ -240,7 +270,12 @@ const fixture = (mode) => {
       assert.match(await returned.locator('.quest-revision').innerText(),/Skickad tillbaka.*Glöm inte bestickkorgen/s);
       assert.equal(await returned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
       const closed=page.locator('.quest-expired-list');
-      await closed.locator('summary').click();
+      const expiredToggle=closed.locator('summary');
+      assert.equal(await closed.evaluate(el=>el.open),false);
+      await expiredToggle.press('Enter');
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await closed.evaluate(el=>el.open),true);
+      assert.equal(await expiredToggle.evaluate(el=>el===document.activeElement),true);
       assert.match(await closed.locator('.quest-revision').innerText(),/Vik filtarna en gång till.*tiden för att skicka in igen har gått ut/is);
       assert.equal(await closed.getByRole('button',{name:'Skicka in igen'}).count(),0);
       if(process.env.REVISION_SCREENSHOTS&&width===1280){
@@ -256,6 +291,11 @@ const fixture = (mode) => {
       if(process.env.UI_CLEAN_SCREENSHOTS&&width===390){
         await page.screenshot({path:process.env.UI_CLEAN_SCREENSHOTS+'/Familjeaventyret-Hem-renare.png'});
       }
+      const homeHistory=page.locator('.home-schedule-history');
+      assert.equal(await homeHistory.evaluate(el=>el.open),false);
+      await homeHistory.locator('summary').click();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await homeHistory.evaluate(el=>el.open),true);
       const homeReturned=page.locator('.home-schedule-group [data-quest-status="rejected"]');
       assert.match(await homeReturned.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
       assert.equal(await homeReturned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
@@ -263,7 +303,31 @@ const fixture = (mode) => {
         await homeReturned.scrollIntoViewIfNeeded();
         await page.screenshot({path:process.env.REVISION_SCREENSHOTS+'/Familjeaventyret-Hem-mobil.png'});
       }
-      await page.locator(width <= 760 ? '.admin-mobile-item' : '.admin-nav-item').click();
+      const bell=page.getByRole('button',{name:/^Aviseringar/});
+      assert.match(await bell.getAttribute('aria-label'),/2 behöver svar/);
+      await bell.press('Enter');
+      const notices=page.getByRole('dialog',{name:'Aviseringar'});
+      const closeNotices=notices.getByRole('button',{name:'Stäng aviseringar'});
+      assert.equal(await closeNotices.evaluate(el=>el===document.activeElement),true);
+      await page.keyboard.press('Escape');
+      await notices.waitFor({state:'hidden'});
+      await page.waitForFunction(()=>document.activeElement?.classList.contains('notification-button'),null,{timeout:3000});
+      await page.waitForFunction(()=>!document.querySelector('.notifications-dialog'),null,{timeout:3000});
+      await bell.press('Enter');
+      // Close and reopen before Chromium delivers the first dialog's close event.
+      await page.evaluate(async ()=>{
+        document.querySelector('.notifications-dialog').close();
+        document.querySelector('.notification-button').click();
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
+      assert.equal(await notices.isVisible(),true);
+      const oldNotice=notices.getByRole('button',{name:/Plocka in skorna/});
+      await oldNotice.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await oldNotice.evaluate(el=>el===document.activeElement),true);
+      await oldNotice.press('Enter');
+      await notices.waitFor({state:'hidden'});
+      await page.waitForFunction(()=>document.activeElement?.closest('[data-approval-key="quest:oldOtherp"]'),null,{timeout:3000});
       await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
       const planner=page.locator('#admin-create-quest');
       await page.locator('.admin-add-quest > summary').filter({hasText:'Lägg till syssla'}).filter({visible:true}).first().click();

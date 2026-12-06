@@ -1163,6 +1163,11 @@
     adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
   }
   let homeFeedDisclosure = null;
+  window.captureLiveHomeFeedDisclosure = () => {
+    const card = document.querySelector('#view-root .activity-card[data-feed-owner]');
+    const details = card?.querySelector('details.home-activity');
+    if (details) homeFeedDisclosure = {owner: card.dataset.feedOwner, open: details.open};
+  };
   function decorateLiveUi() {
     if (!data.familyId || !data.member) return;
     const name = data.member.display_name;
@@ -1260,6 +1265,7 @@
         return `<div class="activity-line"><div class="activity-face" aria-hidden="true">${face}</div><div class="activity-text"><b>${escHtml(person)}</b> ${status} ${escHtml(title)}<small>${detail} · <time datetime="${new Date(at).toISOString()}">${escHtml(dateForNotice(at))}</time></small></div></div>`;
       }).join('') || '<p class="empty-note">Ingen familjeaktivitet ännu.</p>'}</details>`;
       if (activityCard.dataset.remoteMarkup !== activityMarkup || activityCard.dataset.feedOwner !== feedOwner) {
+        window.captureLiveHomeFeedDisclosure();
         const previous = activityCard.querySelector('summary');
         const restoreFocus = document.activeElement === previous;
         activityCard.dataset.remoteMarkup = activityMarkup;
@@ -1267,9 +1273,6 @@
         activityCard.innerHTML = activityMarkup;
         const disclosure = activityCard.querySelector('details');
         disclosure.open = homeFeedDisclosure?.owner === feedOwner && homeFeedDisclosure.open;
-        disclosure.addEventListener('toggle', () => {
-          if (disclosure.isConnected) homeFeedDisclosure = {owner:feedOwner, open:disclosure.open};
-        });
         if (restoreFocus) disclosure.querySelector('summary').focus({preventScroll:true});
       }
     }

@@ -161,7 +161,7 @@ function homeSchedule(){
   <section class="home-schedule-group" aria-labelledby="home-today"><h3 id="home-today">Idag</h3>${groups.today.length?list(groups.today,'today'):'<p class="home-schedule-empty">Du har inga sysslor att göra idag.</p>'}</section>
   <section class="home-schedule-group" aria-labelledby="home-next"><h3 id="home-next">Nästa</h3>${groups.next.length?list(groups.next.slice(0,2),'next'):'<p class="home-schedule-empty">Inget mer planerat den här veckan.</p>'}${groups.next.length>2?`<a class="home-schedule-empty home-planned-more" href="#uppdrag" data-view="uppdrag" data-home-planned>+${groups.next.slice(2).length} till planerade.</a>`:''}</section>
   ${groups.pending.length?`<section class="home-schedule-group" aria-labelledby="home-pending"><h3 id="home-pending">Väntar på klartecken</h3>${list(groups.pending,'pending')}<a class="home-schedule-empty home-pending-more" href="#uppdrag" data-view="uppdrag" data-home-pending>Visa väntande inskick <span aria-hidden="true">→</span></a></section>`:''}
-  ${groups.closed.length?`<details class="home-schedule-history"><summary>Tiden gick ut (${groups.closed.length})</summary>${list(groups.closed,'closed')}</details>`:''}
+  ${groups.closed.length?`<details class="home-schedule-history" data-player-disclosure="home-expired"><summary>Tiden gick ut (${groups.closed.length})</summary>${list(groups.closed,'closed')}</details>`:''}
   <a class="journey-all-link" href="#uppdrag" data-view="uppdrag" data-home-all>Visa alla uppdrag <span aria-hidden="true">→</span></a>
  </section>`;
 }
@@ -250,7 +250,7 @@ function choreBankCard(){
  ${group('Lediga nu',available,'Inga lediga extrasysslor just nu.')}
  ${group('Kommande',upcoming)}
  ${group('Mina reservationer',reserved)}
- ${resting.length?`<details class="bank-v2-resting"><summary>Sysslor som vilar (${resting.length})</summary>${group('Under vila',resting)}</details>`:''}</section>`;
+ ${resting.length?`<details class="bank-v2-resting" data-player-disclosure="bank-resting"><summary>Sysslor som vilar (${resting.length})</summary>${group('Under vila',resting)}</details>`:''}</section>`;
 }
 const questStatusOptions = [
   { id: 'open', label: 'Att göra', empty: 'Inga uppdrag att göra just nu.' },
@@ -352,7 +352,7 @@ function questsView() {
       <ul>${previousVisible.map(item=>`<li><div><b>${esc(item.questTitle)}</b><small>${esc(submittedQuestLabel(item.submittedAt))}</small></div>${homeQuestBadge('waiting')}</li>`).join('')}</ul>
     </section>`:''}
   </section>
-  ${groups.expired.length?`<details class="card quest-expired-list home-schedule-history"><summary>Förfallna sysslor (${groups.expired.length})</summary><div>${groups.expired.map(quest=>focusRow(quest,`<div class="home-schedule-summary"><div><b>${esc(quest.title)}</b><small>Tiden för inlämning har gått ut</small>${latestQuestSubmission(quest.id)?.status==='rejected'?questRevisionNotice(latestQuestSubmission(quest.id),{expired:true}):''}</div></div>`)).join('')}</div></details>`:''}
+  ${groups.expired.length?`<details class="card quest-expired-list home-schedule-history" data-player-disclosure="quest-expired"><summary>Förfallna sysslor (${groups.expired.length})</summary><div>${groups.expired.map(quest=>focusRow(quest,`<div class="home-schedule-summary"><div><b>${esc(quest.title)}</b><small>Tiden för inlämning har gått ut</small>${latestQuestSubmission(quest.id)?.status==='rejected'?questRevisionNotice(latestQuestSubmission(quest.id),{expired:true}):''}</div></div>`)).join('')}</div></details>`:''}
   ${window.remoteFamily?.familyId || window.demoSandbox?.active ? choreBankCard() : ''}
   ${weeklyFamilyChallenge()}`}
 
@@ -470,6 +470,8 @@ function showNotifications({ existingOnly=false }={}){
   root.append(item);
   dialog=item;
   dialog.addEventListener('close',()=>{
+   // The native close event is queued; a quick reopen can precede it.
+   if(dialog.open)return;
    dialog.remove();
    if(!dialog.dataset.navigating&&!root.firstElementChild&&!document.querySelector('dialog[open]')) document.querySelector('.notification-button')?.focus({preventScroll:true});
   });
@@ -631,7 +633,35 @@ function restoreCreatureLibrary(root,snapshot){
  details.querySelector('.library-tabs').scrollLeft=snapshot.tabsScroll;
  if(snapshot.searchFocused && !document.querySelector('dialog[open]')) input.focus({preventScroll:true});
 }
-function render(){window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView;b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
+function capturePlayerDisclosures(root){
+ window.captureLiveHomeFeedDisclosure?.();
+ const active=document.activeElement;
+ return new Map([...root.querySelectorAll('details[data-player-disclosure]')].map(details=>[
+  details.dataset.playerDisclosure,
+  {open:details.open,focus:details.querySelector(':scope > summary')===active}
+ ]));
+}
+function restorePlayerDisclosures(root,snapshot){
+ for(const details of root.querySelectorAll('details[data-player-disclosure]')){
+  const saved=snapshot.get(details.dataset.playerDisclosure);
+  if(!saved)continue;
+  details.open=saved.open;
+  if(saved.focus)details.querySelector(':scope > summary')?.focus({preventScroll:true});
+ }
+}
+const playerFilterKeys=['data-ranking-period','data-quest-group','data-filter'];
+function capturePlayerFilterFocus(root){
+ const active=document.activeElement;
+ if(!root.contains(active)||!active.matches('.ranking-period-tabs button,.quest-status-filters button,.quest-difficulty-filters button'))return null;
+ const key=playerFilterKeys.find(attribute=>active.hasAttribute(attribute));
+ return key?[key,active.getAttribute(key)]:null;
+}
+function restorePlayerFilterFocus(root,snapshot){
+ if(!snapshot||document.querySelector('dialog[open]'))return;
+ const [key,value]=snapshot;
+ [...root.querySelectorAll(`button[${key}]`)].find(button=>button.getAttribute(key)===value)?.focus({preventScroll:true});
+}
+function render(){window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView;b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
 const modalRoot = document.getElementById('modal-root');
 let appModalReturn = null;
 const modalReturnKeys = [
@@ -698,7 +728,42 @@ document.addEventListener('click',e=>{
   return;
  }
  if(e.target.closest('[data-view],[data-quest-group],[data-filter]'))bankQuestFocus='';
- const view=e.target.closest('[data-view]');if(view){e.preventDefault();const enteringAdmin=currentView!=='admin'&&view.dataset.view==='admin';currentView=view.dataset.view;if(view.hasAttribute('data-home-season-ranking'))currentRankingPeriod='season';if(enteringAdmin) selectedAdminSection='inbox';if(view.hasAttribute('data-home-bank')||view.hasAttribute('data-home-all')||view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){questStatusFilter=view.hasAttribute('data-home-planned')?'planned':view.hasAttribute('data-home-pending')?'pending':'open';questFilter='Alla';}render();if(enteringAdmin){window.scrollTo(0,0);document.querySelector('.admin-compact-heading h1')?.focus({preventScroll:true});}if(view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){const heading=document.querySelector('#quest-results-title');heading?.setAttribute('tabindex','-1');heading?.focus();}if(view.hasAttribute('data-home-bank')){const bank=document.querySelector('.chore-bank-card');bank?.setAttribute('tabindex','-1');bank?.focus({preventScroll:true});bank?.scrollIntoView({block:'start'});}return}const libraryTab=e.target.closest('[data-library-category]');if(libraryTab){window.filterCreatureLibrary(libraryTab.closest('.library-browser'),libraryTab.dataset.libraryCategory);return}const libraryCreature=e.target.closest('[data-library-creature]');if(libraryCreature){showCreatureDetails(libraryCreature.dataset.libraryCreature);return}const period=e.target.closest('[data-ranking-period]');if(period){currentRankingPeriod=period.dataset.rankingPeriod;render();document.querySelector('.ranking-period-tabs [aria-pressed="true"]')?.focus({preventScroll:true});return}const group=e.target.closest('[data-quest-group]');if(group){questStatusFilter=group.dataset.questGroup;render();document.querySelector('.quest-status-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const f=e.target.closest('[data-filter]');if(f){questFilter=f.dataset.filter;render();document.querySelector('.quest-difficulty-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const q=e.target.closest('[data-quest]');if(q){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const id=q.dataset.quest,latest=latestQuestSubmission(id);if(latest?.status==='pending_approval'){toast('Uppgiften väntar på klartecken.');return}if(state.started.some(startedId=>String(startedId)===id)||latest?.status==='rejected'){submitQuest(id)}else{state.started.push(id);save();render();toast('Uppdraget är påbörjat. När du är klar trycker du på Markera som klar.')}return}const chest=e.target.closest('[data-chest]');if(chest){chestOpen(chest.dataset.chest,Number(chest.dataset.price));return}const ability=e.target.closest('[data-ability]');if(ability){if(window.remoteFamily?.familyId)return;const c=state.creatures.find(x=>x.id===ability.dataset.ability);if(!c||c.ready===false||c.isCursed)return;const definition=creatureDefinition(c.name);const cooldown=definition?.cooldownHours??24;c.ready=false;if(cooldown===0){state.creatures=state.creatures.filter(x=>x.id!==c.id);toast(`${c.name} har använt sin engångskraft!`)}else{c.cooldownUntil=Date.now()+cooldown*3600000;toast(`${c.name}: ${definition?.abilityDescription||c.ability} · vilar i ${cooldown} timmar.`)}save();render();return}const curseSubmit=e.target.closest('[data-curse-submit]');if(curseSubmit){submitCurseForApproval(curseSubmit.dataset.curseSubmit);return}const questDecision=e.target.closest('[data-quest-decision]');if(questDecision){const row=questDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideQuestSubmission(questDecision.dataset.submission,approver,questDecision.dataset.questDecision,questDecision.dataset.questDecision==='rejected'?reason:'');return}const curseDecision=e.target.closest('[data-curse-decision]');if(curseDecision){const row=curseDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideCurse(curseDecision.dataset.curseId,approver,curseDecision.dataset.curseDecision,curseDecision.dataset.curseDecision==='rejected'?reason:'');return}const pause=e.target.closest('[data-curse-pause]');if(pause&&state.role==='admin'){const curse=state.curses.find(c=>c.id===pause.dataset.cursePause&&(c.status==='active'||c.status==='paused'));if(curse){curse.status=curse.status==='paused'?'active':'paused';save();render();toast(curse.status==='paused'?'Förbannelsen är pausad.':'Förbannelsen är återupptagen.')}return}const remove=e.target.closest('[data-curse-remove]');if(remove&&state.role==='admin'){const curse=state.curses.find(c=>c.id===remove.dataset.curseRemove&&(c.status==='active'||c.status==='paused'));if(curse){curse.status='removed';curse.removedAt=Date.now();state.creatures=state.creatures.filter(c=>c.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,action:'removed',at:curse.removedAt});save();render();toast('Förbannelsen har tagits bort av administratör.')}return}if(e.target.closest('.notification-button')){showNotifications();return}const modalClose=e.target.closest('.modal [data-close]');if(modalClose||e.target.classList.contains('modal-backdrop')){closeAppModal();return}if(e.target.closest('#reset-game')){state=defaultState();save();currentView='hem';render();toast('Äventyret har börjat om!') }});
+ const view=e.target.closest('[data-view]');
+ if(view){
+  e.preventDefault();
+  const nextView=view.dataset.view, changed=currentView!==nextView;
+  const primaryNav=view.matches('.main-nav button,.mobile-nav button,.admin-nav-item');
+  const enteringAdmin=changed&&nextView==='admin';
+  currentView=nextView;
+  if(view.hasAttribute('data-home-season-ranking'))currentRankingPeriod='season';
+  if(enteringAdmin)selectedAdminSection='inbox';
+  if(view.hasAttribute('data-home-bank')||view.hasAttribute('data-home-all')||view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){
+   questStatusFilter=view.hasAttribute('data-home-planned')?'planned':view.hasAttribute('data-home-pending')?'pending':'open';
+   questFilter='Alla';
+  }
+  render();
+  if(enteringAdmin||changed&&primaryNav){
+   window.scrollTo({top:0,left:0,behavior:'instant'});
+   if(enteringAdmin||e.detail===0){
+    const heading=document.querySelector('#view-root h1');
+    heading?.setAttribute('tabindex','-1');
+    heading?.focus({preventScroll:true});
+   }
+  }
+  if(view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){
+   const heading=document.querySelector('#quest-results-title');
+   heading?.setAttribute('tabindex','-1');
+   heading?.focus();
+  }
+  if(view.hasAttribute('data-home-bank')){
+   const bank=document.querySelector('.chore-bank-card');
+   bank?.setAttribute('tabindex','-1');
+   bank?.focus({preventScroll:true});
+   bank?.scrollIntoView({block:'start'});
+  }
+  return;
+ }
+ const libraryTab=e.target.closest('[data-library-category]');if(libraryTab){window.filterCreatureLibrary(libraryTab.closest('.library-browser'),libraryTab.dataset.libraryCategory);return}const libraryCreature=e.target.closest('[data-library-creature]');if(libraryCreature){showCreatureDetails(libraryCreature.dataset.libraryCreature);return}const period=e.target.closest('[data-ranking-period]');if(period){currentRankingPeriod=period.dataset.rankingPeriod;render();document.querySelector('.ranking-period-tabs [aria-pressed="true"]')?.focus({preventScroll:true});return}const group=e.target.closest('[data-quest-group]');if(group){questStatusFilter=group.dataset.questGroup;render();document.querySelector('.quest-status-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const f=e.target.closest('[data-filter]');if(f){questFilter=f.dataset.filter;render();document.querySelector('.quest-difficulty-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const q=e.target.closest('[data-quest]');if(q){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const id=q.dataset.quest,latest=latestQuestSubmission(id);if(latest?.status==='pending_approval'){toast('Uppgiften väntar på klartecken.');return}if(state.started.some(startedId=>String(startedId)===id)||latest?.status==='rejected'){submitQuest(id)}else{state.started.push(id);save();render();toast('Uppdraget är påbörjat. När du är klar trycker du på Markera som klar.')}return}const chest=e.target.closest('[data-chest]');if(chest){chestOpen(chest.dataset.chest,Number(chest.dataset.price));return}const ability=e.target.closest('[data-ability]');if(ability){if(window.remoteFamily?.familyId)return;const c=state.creatures.find(x=>x.id===ability.dataset.ability);if(!c||c.ready===false||c.isCursed)return;const definition=creatureDefinition(c.name);const cooldown=definition?.cooldownHours??24;c.ready=false;if(cooldown===0){state.creatures=state.creatures.filter(x=>x.id!==c.id);toast(`${c.name} har använt sin engångskraft!`)}else{c.cooldownUntil=Date.now()+cooldown*3600000;toast(`${c.name}: ${definition?.abilityDescription||c.ability} · vilar i ${cooldown} timmar.`)}save();render();return}const curseSubmit=e.target.closest('[data-curse-submit]');if(curseSubmit){submitCurseForApproval(curseSubmit.dataset.curseSubmit);return}const questDecision=e.target.closest('[data-quest-decision]');if(questDecision){const row=questDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideQuestSubmission(questDecision.dataset.submission,approver,questDecision.dataset.questDecision,questDecision.dataset.questDecision==='rejected'?reason:'');return}const curseDecision=e.target.closest('[data-curse-decision]');if(curseDecision){const row=curseDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideCurse(curseDecision.dataset.curseId,approver,curseDecision.dataset.curseDecision,curseDecision.dataset.curseDecision==='rejected'?reason:'');return}const pause=e.target.closest('[data-curse-pause]');if(pause&&state.role==='admin'){const curse=state.curses.find(c=>c.id===pause.dataset.cursePause&&(c.status==='active'||c.status==='paused'));if(curse){curse.status=curse.status==='paused'?'active':'paused';save();render();toast(curse.status==='paused'?'Förbannelsen är pausad.':'Förbannelsen är återupptagen.')}return}const remove=e.target.closest('[data-curse-remove]');if(remove&&state.role==='admin'){const curse=state.curses.find(c=>c.id===remove.dataset.curseRemove&&(c.status==='active'||c.status==='paused'));if(curse){curse.status='removed';curse.removedAt=Date.now();state.creatures=state.creatures.filter(c=>c.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,action:'removed',at:curse.removedAt});save();render();toast('Förbannelsen har tagits bort av administratör.')}return}if(e.target.closest('.notification-button')){showNotifications();return}const modalClose=e.target.closest('.modal [data-close]');if(modalClose||e.target.classList.contains('modal-backdrop')){closeAppModal();return}if(e.target.closest('#reset-game')){state=defaultState();save();currentView='hem';render();toast('Äventyret har börjat om!') }});
 document.addEventListener('submit',e=>{const coinForm=e.target.closest('#admin-self-token-form');if(coinForm){e.preventDefault();if(state.role!=='admin')return;const amount=Math.floor(Number(new FormData(coinForm).get('amount')));if(!Number.isInteger(amount)||amount<1||amount>1000){toast('Ange mellan 1 och 1 000 mynt.');return}state.tokens+=amount;save();render();toast(`${amount} mynt lades till på ditt konto.`);return}const form=e.target.closest('#admin-create-quest');if(!form)return;e.preventDefault();if(state.role!=='admin')return;const data=new FormData(form);const title=String(data.get('title')||'').trim();if(!title)return;const difficulty=String(data.get('difficulty')||'Lätt');const reward=window.choreDifficultyRewards[difficulty]||window.choreDifficultyRewards.Lätt;state.customQuests.push({id:Date.now(),title,detail:String(data.get('detail')||'Familjeuppdrag').trim(),icon:'dish',color:'green',difficulty,xp:reward.xp,tokens:reward.tokens});save();render();toast('Nytt familjeuppdrag skapat!')});
 
 render();
