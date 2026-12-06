@@ -1317,3 +1317,48 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 }
 .admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore > * { grid-column:1/-1; }
 .admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore > label:has([name="xp"],[name="tokens"]) { grid-column:span 1; }
+
+/* Home keeps today's actions in front and moves everything optional behind compact rows. */
+.home-dashboard .right-col {grid-template-columns:minmax(0,1fr);gap:10px}
+.home-dashboard .home-schedule .journey-heading {align-items:center;margin-bottom:8px}
+.home-dashboard .home-schedule .journey-heading h2 {margin:0}
+.home-view-all {display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--deep);font-size:.84rem;font-weight:850;text-decoration:none}
+.home-view-all > span,.home-status-links a > span:last-child {font-size:1.28rem;line-height:1}
+.home-status-links {display:grid;grid-template-columns:minmax(0,1fr);margin-top:12px;border-top:1px solid var(--line)}
+.home-status-links a {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:44px;color:var(--deep);font-size:.83rem;font-weight:800;text-decoration:none}
+.home-status-links a + a {border-top:1px solid var(--line)}
+.home-status-links a > b {min-width:1.6em;border-radius:20px;padding:2px 6px;background:var(--pale);text-align:center;font-size:.75rem}
+.home-dashboard .home-schedule-history {margin-top:0;padding-top:0;border-top:1px solid var(--line)}
+.home-dashboard .home-schedule-group + .home-schedule-history {margin-top:12px}
+.home-schedule-history > summary,.home-today-more > summary {display:flex;align-items:center;min-height:44px;list-style:none;cursor:pointer;font-size:.83rem;font-weight:800}
+.home-dashboard :is(.home-extras,.activity-card) {padding:2px 15px;min-width:0;box-shadow:none;background:#fff}
+.home-activity > summary > small {font-variant-numeric:tabular-nums}
+.home-extras > summary {display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:10px;list-style:none;cursor:pointer;font-weight:800;font-size:16px}
+.home-dashboard summary::-webkit-details-marker {display:none}
+.home-dashboard :is(.home-extras,.home-schedule-history,.home-today-more,.home-activity) > summary::after {
+  content:"";
+  display:block;
+  flex:0 0 23px;
+  height:23px;
+  margin-left:auto;
+  background:var(--deep);
+  opacity:.82;
+  mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m8 10 4 4 4-4' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m8 10 4 4 4-4' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transform:rotate(0deg);
+}
+.home-dashboard .home-activity > summary > small {margin-left:auto}
+.home-dashboard .home-activity > summary:has(> small)::after {margin-left:0}
+.home-dashboard :is(.home-extras,.home-schedule-history,.home-today-more,.home-activity)[open] > summary::after {content:"";transform:rotate(180deg)}
+@media(forced-colors:active){
+  .home-dashboard :is(.home-extras,.home-schedule-history,.home-today-more,.home-activity) > summary::after {background:ButtonText;forced-color-adjust:none}
+}
+.home-dashboard :is(summary,a):focus-visible {outline:2px solid var(--deep);outline-offset:3px;border-radius:6px}
+.home-extras-content {display:grid;gap:10px;padding:4px 0 12px}
+.home-extras-content > .card {box-shadow:none}
+.home-season-strip {display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;color:var(--deep);font-size:.78rem}
+.home-season-strip > span:first-child {display:inline-flex;align-items:center;gap:6px;font-weight:850}
+.home-season-strip svg {width:18px;height:18px}
+.home-rank-link {justify-self:start;min-height:44px;font-size:.85rem}
+.home-dashboard .activity-card:has(details[open]) {padding-bottom:12px}
+@media(max-width:760px){.home-dashboard .right-col {gap:8px}}

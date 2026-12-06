@@ -1345,17 +1345,6 @@
         if (restoreFocus) disclosure.querySelector('summary').focus({preventScroll:true});
       }
     }
-    const homeProgress = document.querySelector('.left-col .family-card');
-    if (homeProgress) {
-      const completed = data.weekProgress?.completed || 0;
-      const assigned = data.weekProgress?.assigned || 0;
-      const percent = assigned ? Math.round(completed / assigned * 100) : 0;
-      const summary = homeProgress.querySelector('.family-progress-summary');
-      const summaryMarkup = assigned ? `<b>${completed} av ${assigned}</b> sysslor godkända den här veckan` : 'Inga sysslor tilldelade ännu.';
-      if (summary && summary.innerHTML !== summaryMarkup) summary.innerHTML = summaryMarkup;
-      const bar = homeProgress.querySelector('.progress span');
-      if (bar) bar.style.width = `${percent}%`;
-    }
     const badge = document.querySelector('.nav-count');
     if (badge) {
       const now=Date.now(),today=window.familyCalendar.dayKey();

@@ -377,11 +377,37 @@ const fixture = (mode,width) => {
         await page.evaluate(()=>{window.remoteFamily.member.role='admin';window.gameState.role='admin';window.renderGame();});
         await navigate('hem');
       }
+      const homeExtras=page.locator('.home-extras');
+      const homeExtrasToggle=homeExtras.locator(':scope > summary');
+      const arrow=locator=>locator.evaluate(el=>{
+        const indicator=getComputedStyle(el,'::after');
+        return [indicator.content,indicator.transform,indicator.maskImage.includes('<svg')||indicator.maskImage.includes('%3Csvg')];
+      });
+      const down=['""','matrix(1, 0, 0, 1, 0, 0)',true];
+      const up=['""','matrix(-1, 0, 0, -1, 0, 0)',true];
+      assert.deepEqual(await arrow(homeExtrasToggle),down);
+      assert.equal(await homeExtras.evaluate(el=>el.open),false);
+      assert.equal(await page.locator('.player-card').isVisible(),false);
+      assert.equal(await page.locator('.companion-card').isVisible(),false);
+      assert.equal(await page.locator('.hero-card').count(),0);
+      assert.equal(await page.getByRole('heading',{name:'Idag',exact:true}).isVisible(),true);
+      if(process.env.CALM_HOME_SHOTS&&width!==320){
+        await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+        await page.screenshot({path:process.env.CALM_HOME_SHOTS+'/Hem-'+width+'.png'});
+      }
+      await homeExtrasToggle.press('Enter');
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await homeExtras.evaluate(el=>el.open),true);
+      assert.deepEqual(await arrow(homeExtrasToggle),up);
+      assert.equal(await homeExtrasToggle.evaluate(el=>el===document.activeElement),true);
       assert.equal(await page.locator('.player-foot b').innerText(),'#1 av 3');
       const feed=page.locator('.activity-card');
       const feedToggle=feed.locator('summary');
       assert.equal(await feed.locator('details').evaluate(el=>el.open),false);
+      assert.deepEqual(await arrow(feedToggle),down);
       await feedToggle.click();
+      assert.deepEqual(await arrow(feedToggle),up);
       const latestDecision=feed.locator('.activity-line').filter({hasText:'Plocka undan vinterjackorna'});
       assert.equal(await latestDecision.count(),1);
       assert.match(await latestDecision.innerText(),/Skickat tillbaka.*17:20/s);
@@ -406,6 +432,8 @@ const fixture = (mode,width) => {
       await navigate('ranking');
       await page.getByRole('button',{name:'Dag',exact:true}).click();
       await navigate('hem');
+      assert.equal(await homeExtras.evaluate(el=>el.open),false);
+      await homeExtrasToggle.click();
       await page.getByRole('button',{name:/Visa ranking/}).click();
       assert.equal(await page.getByRole('button',{name:'Säsong',exact:true}).getAttribute('aria-pressed'),'true');
       await navigate('varelser');
@@ -532,11 +560,30 @@ const fixture = (mode,width) => {
       if(process.env.UI_CLEAN_SCREENSHOTS&&width===390){
         await page.screenshot({path:process.env.UI_CLEAN_SCREENSHOTS+'/Familjeaventyret-Hem-renare.png'});
       }
+      // Add more same-day rows to verify they stay reachable without filling the whole screen.
+      await page.evaluate(()=>{
+        const example=window.gameState.customQuests.find(q=>q.id==='urgent');
+        const extras=Array.from({length:5},(_,i)=>({...example,id:'home-overflow-'+i,title:'Extra syssla '+(i+1),deadlineAt:null}));
+        window.gameState.customQuests.push(...extras);
+        window.renderGame();
+      });
+      const moreToday=page.locator('.home-today-more');
+      assert.equal(await page.locator('.home-schedule-group > .quest-path > li').count(),3);
+      assert.equal(await moreToday.evaluate(el=>el.open),false);
+      assert.equal(await page.getByText('Extra syssla 5',{exact:true}).isVisible(),false);
+      await moreToday.locator('summary').press('Enter');
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await page.getByText('Extra syssla 5',{exact:true}).isVisible(),true);
+      await page.evaluate(()=>{
+        window.gameState.customQuests=window.gameState.customQuests.filter(q=>!String(q.id).startsWith('home-overflow-'));
+        window.renderGame();
+      });
       const homeHistory=page.locator('.home-schedule-history');
       assert.equal(await homeHistory.evaluate(el=>el.open),false);
       await homeHistory.locator('summary').click();
       await page.evaluate(()=>window.renderGame());
       assert.equal(await homeHistory.evaluate(el=>el.open),true);
+      assert.equal(await page.locator('.home-schedule-group .quest-info > span').filter({hasText:/^Lätt$/}).count(),0);
       const homeReturned=page.locator('.home-schedule-group [data-quest-status="rejected"]');
       assert.match(await homeReturned.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
       assert.equal(await homeReturned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
@@ -617,7 +664,10 @@ const fixture = (mode,width) => {
       assert.equal(await bank.locator('[name="cooldownDays"]').inputValue(),'0');
       assert.equal(await bank.locator('[name="cooldownDays"]').isVisible(),true);
       await navigate('hem');
-      await page.getByRole('link',{name:/Visa väntande inskick/}).click();
+      const pendingFromHome=page.getByRole('link',{name:/Visa väntande inskick/});
+      assert.match(await pendingFromHome.innerText(),/Väntar på klartecken\s*1/);
+      assert.equal(await page.locator('.home-schedule').getByText('Skura trappan',{exact:true}).count(),0);
+      await pendingFromHome.click();
       const results=page.locator('.quest-results');
       const past=results.getByRole('region',{name:'Tidigare inskick'});
       assert.equal(await page.locator('[data-quest-group="pending"]').getAttribute('aria-pressed'),'true');
