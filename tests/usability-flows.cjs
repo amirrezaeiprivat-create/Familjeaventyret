@@ -177,7 +177,12 @@ const fixture = (mode,width) => {
           const style=getComputedStyle(el);
           return {name:style.animationName,ms:1000*(parseFloat(style.animationDelay)+parseFloat(style.animationDuration))};
         }));
-        assert.ok(motion.every(item=>item.name==='admin-shortcut-open'&&item.ms>=150&&item.ms<200));
+        assert.ok(motion.every(item=>item.name==='admin-shortcut-open'&&item.ms>=360&&item.ms<450&&item.ms>0));
+        assert.ok(new Set(motion.map(item=>item.ms)).size>=3,'The icons unfold in sequence');
+        const animatedTransforms=await shortcuts.locator('button').evaluateAll(nodes=>nodes.map(el=>
+          el.getAnimations().find(a=>a.animationName==='admin-shortcut-open')?.effect.getKeyframes().filter(k=>k.transform).map(k=>k.transform)
+        ));
+        assert.ok(animatedTransforms.every(list=>list?.length>=3&&list[0]!==list.at(-1)));
         await shortcuts.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
         const box=await page.locator('.mobile-nav').boundingBox();
         assert.equal(await shortcuts.locator('button:visible').count(),4);
@@ -227,7 +232,11 @@ const fixture = (mode,width) => {
         await page.emulateMedia({reducedMotion:'reduce'});
         await trigger.tap();
         assert.equal(await shortcuts.isVisible(),true);
-        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).animationName==='none')));
+        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>{
+          const style=getComputedStyle(el);
+          const animation=el.getAnimations().find(a=>a.animationName==='admin-shortcut-fade');
+          return style.animationName==='admin-shortcut-fade'&&animation?.effect.getKeyframes().every(k=>!k.transform);
+        })));
         await trigger.tap();
         await page.emulateMedia({reducedMotion:'no-preference'});
         await openShortcut('create');
