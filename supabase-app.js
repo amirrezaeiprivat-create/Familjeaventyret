@@ -274,11 +274,25 @@
     if (target) target.textContent = error?.message || 'Något gick fel. Försök igen.';
   }
   function loginForm(mode = 'signin') {
+    setFamilyNameLabels();
     const signup = mode === 'signup';
     showGate(`<h1>${signup ? 'Skapa ditt konto' : 'Välkommen tillbaka'}</h1><p>${signup ? 'Börja äventyret tillsammans med familjen.' : 'Logga in för att öppna familjens äventyr.'}</p><form id="auth-form" class="auth-form"><label>${signup ? 'Ditt namn' : 'Namn (visas i familjen)'}<input name="displayName" autocomplete="name" minlength="1" maxlength="60" ${signup ? 'required' : ''}></label><label>E-post<input name="email" type="email" autocomplete="email" required></label><label>Lösenord<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="8" required></label><button class="primary-button" type="submit">${signup ? 'Skapa konto' : 'Logga in'}</button></form><button class="auth-switch" data-auth-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Har du redan ett konto? Logga in' : 'Nytt här? Skapa ett konto'}</button>`);
   }
-  async function familyGate() {
-    showGate(`<h1>Gå med i familjen</h1><p>Skapa familjens äventyr eller använd en inbjudningskod.</p><form id="family-form" class="auth-form"><label>Ditt visningsnamn<input name="displayName" autocomplete="name" maxlength="60" value="${escHtml(data.member?.display_name || '')}" required></label><label>Familjenamn<input name="familyName" maxlength="80" value="Familjen Rezaei" required></label><button class="primary-button" name="action" value="create" type="submit">Skapa ny familj</button><label>Inbjudningskod<input name="invite" autocomplete="off" maxlength="40" placeholder="t.ex. banan-klöver"></label><button class="auth-secondary" name="action" value="join" type="submit">Gå med med kod</button></form><button class="auth-switch" data-signout>Logga ut</button>`);
+  function setFamilyNameLabels(name = 'Familjen') {
+    for (const label of document.querySelectorAll('[data-family-name]')) {
+      if (label.textContent !== name) label.textContent = name;
+    }
+  }
+  function familyGate(displayName = '') {
+    setFamilyNameLabels();
+    showGate(`<h1>Skapa eller gå med i en familj</h1><p>Välj ett namn för en ny familj eller använd en inbjudningskod.</p>
+      <form id="family-form" class="auth-form">
+        <label>Ditt visningsnamn<input name="displayName" autocomplete="name" maxlength="60" value="${escHtml(displayName)}" required></label>
+        <label>Familjenamn<input name="familyName" minlength="2" maxlength="80" placeholder="Välj ett familjenamn" required></label>
+        <button class="primary-button" name="action" value="create" type="submit">Skapa ny familj</button>
+        <label>Inbjudningskod<input name="invite" autocomplete="off" maxlength="40" placeholder="t.ex. banan-klöver"></label>
+        <button class="auth-secondary" name="action" value="join" type="submit" formnovalidate>Gå med med kod</button>
+      </form><button class="auth-switch" data-signout>Logga ut</button>`);
   }
   const bankCooldownDays = (item) => item.cooldown_days == null ? 7 : Number(item.cooldown_days);
   async function bootFamily() {
@@ -286,7 +300,7 @@
     const user = (await call(client.auth.getUser())).user;
     if (!user) return loginForm();
     const memberships = await call(client.from('family_members').select('family_id,user_id,display_name,role,xp,tokens,streak,is_active').eq('user_id', user.id).eq('is_active', true));
-    if (!memberships.length) return familyGate();
+    if (!memberships.length) return familyGate(user.user_metadata?.display_name || '');
     data.member = memberships[0];
     data.familyId = data.member.family_id;
     await loadFamilyData();
@@ -1240,7 +1254,7 @@
   function decorateLiveUi() {
     if (!data.familyId || !data.member) return;
     const name = data.member.display_name;
-    const familyName = data.familyName || 'Familjen Rezaei';
+    const familyName = String(data.familyName || '').trim() || 'Familjen';
     const shopCard = document.querySelector('#view-root .shop-card');
     if (shopCard) {
       const credits = data.chestCredits.filter((credit) => !credit.redeemed_at);
@@ -1257,8 +1271,7 @@
         if (challengeShelf.innerHTML !== markup) challengeShelf.innerHTML = markup;
       } else challengeShelf?.remove();
     }
-    const familyLabel = document.querySelector('.family-switch b');
-    if (familyLabel && familyLabel.textContent !== familyName) familyLabel.textContent = familyName;
+    setFamilyNameLabels(familyName);
     document.querySelectorAll('.admin-nav-label,.admin-nav-item,.admin-mobile-item').forEach((el) => { el.hidden = data.member.role !== 'admin'; });
     const greet = document.querySelector('.welcome-row h1');
     if (greet && !greet.textContent.includes(name)) greet.innerHTML = `God morgon, ${escHtml(name)}! <span>☀️</span>`;
@@ -1453,14 +1466,29 @@
   async function onFamilySubmit(event) {
     if (event.target.id !== 'family-form') return;
     event.preventDefault();
-    const form = new FormData(event.target);
-    const action = event.submitter?.value;
+    const element = event.target;
+    const form = new FormData(element);
+    const action = event.submitter?.value === 'join' ? 'join' : 'create';
     const displayName = String(form.get('displayName') || '').trim();
+    const familyName = String(form.get('familyName') || '').trim();
+    const inviteCode = String(form.get('invite') || '').trim();
+    function invalid(field, message) {
+      errorMessage(new Error(message));
+      element.elements.namedItem(field)?.focus();
+    }
+    if (!displayName || displayName.length > 60) return invalid('displayName', 'Skriv ett visningsnamn på 1–60 tecken.');
+    if (action === 'create' && (familyName.length < 2 || familyName.length > 80)) return invalid('familyName', 'Välj ett familjenamn på 2–80 tecken.');
+    if (action === 'join' && (!inviteCode || inviteCode.length > 40)) return invalid('invite', 'Skriv din inbjudningskod.');
+    const buttons = [...element.querySelectorAll('button[type="submit"]')];
+    if (buttons.some(button => button.disabled)) return;
+    buttons.forEach(button => { button.disabled = true; });
+    element.closest('.auth-card')?.querySelector('.auth-error')?.replaceChildren();
     try {
-      if (action === 'join') await call(client.rpc('join_family', { p_invite_code: String(form.get('invite') || '').trim(), p_display_name: displayName }));
-      else await call(client.rpc('create_family', { p_name: String(form.get('familyName') || 'Familjen Rezaei').trim(), p_display_name: displayName }));
+      if (action === 'join') await call(client.rpc('join_family', { p_invite_code: inviteCode, p_display_name: displayName }));
+      else await call(client.rpc('create_family', { p_name: familyName, p_display_name: displayName }));
       await bootstrapFamily();
     } catch (error) { errorMessage(error); }
+    finally { buttons.forEach(button => { button.disabled = false; }); }
   }
   const notificationsLocalRead = new Set();
   const noticeStorageKey = (familyId, userId, id) => `family-notice-read:${familyId}:${userId}:${id}`;

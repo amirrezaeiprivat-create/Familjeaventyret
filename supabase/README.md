@@ -11,7 +11,7 @@ Om `schema.sql` redan har körts ska migrationsfilerna i `migrations/` köras i 
 ## Nuvarande appkoppling
 
 - E-postkonto, inloggning och e-postbekräftelse.
-- Skapa Familjen Rezaei eller gå med med en engångsinbjudan.
+- Skapa en familj med ett eget namn eller gå med med en engångsinbjudan.
 - Admininbjudningar och spelarinbjudningar.
 - Medlemmar kan lämna familjen; admins kan ändra roller, ta bort medlemmar eller radera familjen. Serverfunktionerna skyddar den sista adminrollen och familjens åtkomst.
 - Aktuell veckoplan skapas för administratörer när den saknas.

@@ -1362,3 +1362,8 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 .home-rank-link {justify-self:start;min-height:44px;font-size:.85rem}
 .home-dashboard .activity-card:has(details[open]) {padding-bottom:12px}
 @media(max-width:760px){.home-dashboard .right-col {gap:8px}}
+
+/* Names are chosen by each family and can include long words. */
+.family-switch > div:nth-child(2) {min-width:0}
+.family-switch [data-family-name],.breadcrumbs [data-family-name] {overflow-wrap:anywhere}
+.breadcrumbs [data-family-name] {margin:0;color:inherit}
