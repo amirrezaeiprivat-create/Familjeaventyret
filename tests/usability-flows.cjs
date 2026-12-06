@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const origin = 'http://127.0.0.1:8794';
 
-const fixture = (mode) => {
+const fixture = (mode,width) => {
   const members = ['a', 'p', 'alex'].map((user_id) => ({
     user_id, family_id: 'family', role: user_id === 'a' ? 'admin' : 'player', display_name: user_id === 'a' ? 'Testadmin' : user_id === 'alex' ? 'Alex' : 'Testspelare', is_active: true, xp: 0, tokens: user_id === 'a' ? 70 : 0
   }));
@@ -66,11 +66,18 @@ const fixture = (mode) => {
   put(activityExample, 'alex', 'rejected', '2026-11-24T13:00:00Z');
   activityExample.quest_submissions[1].id+='previous';
   activityExample.quest_submissions[1].decided_at='2026-12-05T16:15:00Z';
-  chores.push(oldMine,oldOther,oldDone,activityExample);
+  const bankApproval=entry('bankApproval',['p'],'weekly','old');
+  bankApproval.title='Vattna blommorna'; bankApproval.bank_round_id='round-test';
+  put(bankApproval,'p','pending_approval','2026-11-16T13:00:00Z');
+  const curseApproval=entry('curseApproval',['p'],'curse',null);
+  curseApproval.title='Sopa trappan'; curseApproval.description='Sopa bort gruset vid dörren.';
+  put(curseApproval,'p','pending_approval','2026-11-15T13:00:00Z');
+  chores.push(oldMine,oldOther,oldDone,activityExample,bankApproval,...(width<=760?[curseApproval]:[]));
 
   return {
     families: {name: 'Testfamilj'}, family_members: members, chores,
     weekly_plans: [current, { id: 'next', week_start: '2026-12-07', status: 'open' }],
+    creature_ability_requests:[{id:'ability-waiting',requester_id:'p',chore_id:'urgent',status:'pending',request_type:'transfer',created_at:'2026-12-05T13:00:00Z'}],
     quest_submissions: chores.flatMap((c) => c.quest_submissions)
   };
 };
@@ -88,7 +95,7 @@ const fixture = (mode) => {
     browser = await chromium.launch({executablePath: process.env.CHROMIUM_EXECUTABLE || undefined, args: ['--no-sandbox']});
     for (const width of [320, 390, 1280]) {
       const mode='mixed', time='2026-12-05T16:30:00Z';
-      const page = await browser.newPage({ viewport: {width,height:844}, timezoneId: 'America/New_York' });
+      const page = await browser.newPage({ viewport: {width,height:844}, hasTouch:width<=760, timezoneId: 'America/New_York' });
       const errors = [];
       const rpc = [];
       page.on('pageerror', (error) => errors.push(String(error)));
@@ -103,6 +110,18 @@ const fixture = (mode) => {
             assert.equal(args.p_schedule[0].user_id,'p');
             return route.fulfill({json:{data:['created'],error:null}});
           }
+          if(name==='add_assigned_weekly_chores'){
+            assert.equal(args.p_plan_id,'next');
+            assert.equal(args.p_title,'Planerat via snabbmenyn');
+            assert.deepEqual(args.p_schedule,[{day:2,user_id:'p'}]);
+            return route.fulfill({json:{data:1,error:null}});
+          }
+          if(name==='decide_quest_submission'){
+            assert.ok(['bankApprovalp','curseApprovalp'].includes(args.p_submission_id));assert.equal(args.p_decision,'approved');
+          }
+          if(name==='decide_creature_ability_request'){
+            assert.deepEqual(args,{p_request_id:'ability-waiting',p_decision:'rejected',p_reason:'Vi behåller uppgiften.'});
+          }
           if(name==='submit_chore') assert.equal(args.p_chore_id,'late');
           if(name==='admin_create_chore_bank_listing') return route.fulfill({json:{data:null,error:{message:'Test: tillfälligt fel'}}});
           return route.fulfill({ json: { data: [], error: null } });
@@ -111,7 +130,7 @@ const fixture = (mode) => {
         if (!url.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js')) return route.abort();
         return route.fulfill({ contentType: 'text/javascript', body: `
           window.supabase = {createClient() {
-            const rows = ${JSON.stringify(fixture(mode))};
+            const rows = ${JSON.stringify(fixture(mode,width))};
             const session = {user:{id:'a'}};
             return {
               auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange(){}},
@@ -123,6 +142,11 @@ const fixture = (mode) => {
                 return q;
               },
               rpc:(name,args)=>fetch('/mock-rpc',{method:'POST',body:JSON.stringify({name,args})}).then(r=>r.json()).then(result=>{
+                if(name==='decide_quest_submission'&&!result.error){
+                  rows.quest_submissions.find(row=>row.id===args.p_submission_id).status='approved';
+                  if(args.p_submission_id==='curseApprovalp')rows.chores.find(row=>row.id==='curseApproval').resolved_at='2026-12-05T13:00:00Z';
+                }
+                if(name==='decide_creature_ability_request'&&!result.error)rows.creature_ability_requests.find(row=>row.id===args.p_request_id).status='rejected';
                 if(name==='submit_chore'&&!result.error){
                   const old=rows.quest_submissions.find(row=>row.chore_id===args.p_chore_id&&row.user_id==='a');
                   rows.quest_submissions.push({...old,id:'retried',status:'pending_approval',submitted_at:'2026-12-05T16:30:00Z',decided_at:null,rejection_reason:null});
@@ -136,6 +160,137 @@ const fixture = (mode) => {
       await page.goto(origin);
       await page.locator('body.supabase-active').waitFor();
       const navigate = view => page.locator(`${width <= 760 ? '.mobile-nav' : '.main-nav'} [data-view="${view}"]`).click();
+      if(width<=760){
+        const trigger=page.locator('.admin-quick-trigger');
+        const shortcuts=page.locator('#admin-quick-actions');
+        const shot=async(name)=>{if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS)await page.screenshot({path:process.env.ADMIN_QUICK_SCREENSHOTS+'/'+name+'.png'});};
+        const openShortcut=async(choice)=>{
+          await trigger.click();
+          await shortcuts.locator(`[data-admin-shortcut="${choice}"]`).click();
+          assert.equal(await shortcuts.isVisible(),false);
+        };
+        assert.deepEqual(await page.locator('.mobile-nav > button:visible small').allInnerTexts(),['Hem','Uppdrag','Lägg till syssla','Varelser','Ranking']);
+        await trigger.press('Enter');
+        assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+        assert.equal(await shortcuts.locator('[data-admin-shortcut="create"]').evaluate(el=>el===document.activeElement),true);
+        const box=await page.locator('.mobile-nav').boundingBox();
+        assert.equal(await shortcuts.locator('button:visible').count(),4);
+        const choices=await shortcuts.locator('button').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom};}));
+        assert.ok(choices.every(r=>r.left>=0 && r.right<=width && r.bottom<=box.y));
+        const points=await shortcuts.locator('button').evaluateAll(nodes=>Object.fromEntries(nodes.map(el=>{
+          const r=el.getBoundingClientRect();
+          return [el.dataset.adminShortcut,{x:(r.left+r.right)/2,y:(r.top+r.bottom)/2,w:r.width,h:r.height}];
+        })));
+        const anchor=await trigger.boundingBox();
+        const cx=anchor.x+anchor.width/2,cy=anchor.y+anchor.height/2;
+        assert.ok(Object.values(points).every(p=>p.w>=44&&p.h>=44&&p.y<cy));
+        const {create:top,approvals:bottom,next:left,panel:right}=points;
+        const centerX=(top.x+bottom.x)/2,centerY=(top.y+bottom.y)/2;
+        assert.ok(Math.abs(top.x-bottom.x)<1&&Math.abs(centerX-cx)<3);
+        assert.ok(left.x<centerX&&centerX<right.x&&top.y<centerY&&centerY<bottom.y);
+        assert.ok(Math.abs(left.y-centerY)<1&&Math.abs(right.y-centerY)<1);
+        assert.ok(Math.abs((left.x+right.x)/2-centerX)<1);
+        assert.ok(right.x-left.x>bottom.y-top.y,'The diamond is wider than it is tall');
+        assert.ok(right.x-left.x<=128&&bottom.y-top.y<=82,'The diamonds stays compact');
+        const pointList=Object.values(points);
+        for(let i=0;i<pointList.length;i++)for(let j=i+1;j<pointList.length;j++){
+          const a=pointList[i],b=pointList[j];
+          assert.ok(Math.abs(a.x-b.x)>=(a.w+b.w)/2||Math.abs(a.y-b.y)>=(a.h+b.h)/2,'Tap targets do not overlap');
+        }
+        assert.equal(await shortcuts.getByRole('button',{name:'Planera nästa veckas sysslor',exact:true}).count(),1);
+        assert.equal(await shortcuts.locator('button b').count(),0);
+
+        await page.keyboard.press('Escape');
+        assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+        assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+        const focusStyle=()=>trigger.evaluate(el=>({
+          frame:getComputedStyle(el).outlineStyle,
+          icon:getComputedStyle(el.querySelector('.mobile-nav-icon')).outlineStyle
+        }));
+        assert.deepEqual(await focusStyle(),{frame:'none',icon:'solid'});
+        await trigger.tap();
+        assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+        assert.deepEqual(await focusStyle(),{frame:'none',icon:'none'});
+        if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS){
+          await page.waitForTimeout(200);
+          await shot('Familjeaventyret-snabbval-tajt-diamant');
+        }
+        await trigger.tap();
+        assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+        assert.deepEqual(await focusStyle(),{frame:'none',icon:'none'});
+        await openShortcut('create');
+        const create=page.locator('#admin-create-quest');
+        await create.waitFor({state:'visible'});
+        assert.equal(await page.locator('.admin-quick-heading h1').innerText(),'Lägg till en syssla');
+        assert.equal(await page.locator('.admin-workspace').isVisible(),false);
+        assert.equal(await page.locator('#weekly-plan-card').isVisible(),false);
+        await shot('Familjeaventyret-admin-skapa');
+        await create.locator('[name="title"]').fill('Utkast från snabbmenyn');
+        await page.getByRole('button',{name:'Tillbaka',exact:true}).click();
+        assert.equal(await page.locator('.welcome-row h1').isVisible(),true);
+        await openShortcut('next');
+        const next=page.locator('#admin-next-week-quest');
+        await next.waitFor({state:'visible'});
+        assert.equal(await page.locator('.admin-quick-heading h1').innerText(),'Planera nästa vecka');
+        assert.equal(await create.isVisible(),false);
+        assert.equal(await page.locator('.admin-next-week-list').isVisible(),true);
+        await shot('Familjeaventyret-admin-planera');
+        await next.locator('[name="title"]').fill('Planerat via snabbmenyn');
+        await next.locator('[name="quickAssignee"]').selectOption('p');
+        await next.locator('[name="quickDay"]').selectOption('2');
+        await next.getByRole('button',{name:'Spara för nästa vecka',exact:true}).click();
+        await page.getByText('Sysslan är planerad till nästa vecka.',{exact:true}).waitFor();
+        assert.equal(await next.locator('[name="title"]').inputValue(),'');
+        assert.equal(rpc.filter(name=>name==='add_assigned_weekly_chores').length,1);
+        await openShortcut('create');
+        assert.equal(await create.locator('[name="title"]').inputValue(),'Utkast från snabbmenyn');
+        await create.locator('[name="title"]').fill('');
+        await openShortcut('panel');
+        assert.equal(await page.locator('.admin-inbox').isVisible(),false);
+        assert.equal(await page.locator('.creature-ability-requests').isVisible(),false);
+        assert.equal(await page.locator('.admin-workspace').isVisible(),true);
+        if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS) await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
+        await shot('Familjeaventyret-admin-panel');
+        await openShortcut('approvals');
+        const inbox=page.locator('.admin-inbox');
+        assert.equal(await page.locator('.admin-quick-heading h1').innerText(),'Godkännanden');
+        assert.equal(await page.locator('.admin-workspace').isVisible(),false);
+        const bankApproval=inbox.locator('[data-approval-key="quest:bankApprovalp"]');
+        assert.equal(await bankApproval.isVisible(),true);
+        assert.equal(await inbox.getByText('Sopa trappan',{exact:true}).isVisible(),true);
+        const abilities=page.locator('#creature-ability-requests');
+        assert.equal(await abilities.getByText('Överföring av uppgift',{exact:true}).isVisible(),true);
+        if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS){
+          await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
+          await shot('Familjeaventyret-godkannanden');
+          await abilities.scrollIntoViewIfNeeded();
+          await shot('Familjeaventyret-godkannanden-varelser');
+        }
+        const rejection=abilities.locator('.approval-ability-reject');
+        assert.equal(await rejection.locator('[data-ability-reason]').isVisible(),false);
+        await rejection.locator('summary').click();
+        await rejection.locator('[data-ability-reason]').fill('Vi behåller uppgiften.');
+        await rejection.getByRole('button',{name:'Bekräfta',exact:true}).click();
+        await abilities.getByText('Inga varelseförfrågningar väntar.',{exact:true}).waitFor();
+        await bankApproval.getByRole('button',{name:'Godkänn',exact:true}).click();
+        await bankApproval.waitFor({state:'detached'});
+        const curseApproval=inbox.locator('[data-approval-key="curse:curseApproval"]');
+        await curseApproval.getByRole('button',{name:'Godkänn',exact:true}).click();
+        await curseApproval.waitFor({state:'detached'});
+        assert.equal(rpc.filter(name=>name==='decide_quest_submission').length,2);
+        assert.equal(rpc.filter(name=>name==='decide_creature_ability_request').length,1);
+        await navigate('hem');
+        // A regular member keeps the four gameplay destinations and sees Profile, never admin actions.
+        await page.evaluate(()=>{window.remoteFamily.member.role='player';window.gameState.role='player';window.renderGame();});
+        assert.deepEqual(await page.locator('.mobile-nav > button:visible small').allInnerTexts(),['Hem','Uppdrag','Varelser','Ranking','Profil']);
+        assert.equal(await trigger.isVisible(),false);
+        await trigger.evaluate(el=>el.click());
+        assert.equal(await shortcuts.isVisible(),false);
+        await navigate('profil');
+        assert.equal(await page.getByRole('heading',{name:'Min profil',exact:true}).isVisible(),true);
+        await page.evaluate(()=>{window.remoteFamily.member.role='admin';window.gameState.role='admin';window.renderGame();});
+        await navigate('hem');
+      }
       assert.equal(await page.locator('.player-foot b').innerText(),'#1 av 3');
       const feed=page.locator('.activity-card');
       const feedToggle=feed.locator('summary');
@@ -304,7 +459,7 @@ const fixture = (mode) => {
         await page.screenshot({path:process.env.REVISION_SCREENSHOTS+'/Familjeaventyret-Hem-mobil.png'});
       }
       const bell=page.getByRole('button',{name:/^Aviseringar/});
-      assert.match(await bell.getAttribute('aria-label'),/2 behöver svar/);
+      assert.match(await bell.getAttribute('aria-label'),width<=760?/2 behöver svar/:/4 behöver svar/);
       await bell.press('Enter');
       const notices=page.getByRole('dialog',{name:'Aviseringar'});
       const closeNotices=notices.getByRole('button',{name:'Stäng aviseringar'});
@@ -328,9 +483,16 @@ const fixture = (mode) => {
       await oldNotice.press('Enter');
       await notices.waitFor({state:'hidden'});
       await page.waitForFunction(()=>document.activeElement?.closest('[data-approval-key="quest:oldOtherp"]'),null,{timeout:3000});
+      await page.getByRole('button',{name:'Tillbaka',exact:true}).click();
+      if(width<=760){
+        await page.locator('.admin-quick-trigger').click();
+        await page.locator('[data-admin-shortcut="panel"]').click();
+      }else await page.locator('.admin-nav-item[data-view="admin"]').click();
       await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
+      await page.getByRole('button',{name:'Denna vecka',exact:true}).click();
       const planner=page.locator('#admin-create-quest');
-      await page.locator('.admin-add-quest > summary').filter({hasText:'Lägg till syssla'}).filter({visible:true}).first().click();
+      const plannerDetails=page.locator('details.admin-add-quest:has(#admin-create-quest)');
+      if(!await plannerDetails.evaluate(el=>el.open)) await plannerDetails.locator(':scope > summary').click();
       const title=planner.locator('[name="title"]');
       await title.fill('Utkast för veckan');
       await planner.locator('.admin-form-options > summary').click();
@@ -360,7 +522,10 @@ const fixture = (mode) => {
       await bank.getByRole('button',{name:/Lägg i Sysselbanken/}).click();
       await page.getByText('Test: tillfälligt fel',{exact:true}).waitFor();
       await navigate('hem');
-      await page.locator(width <= 760 ? '.admin-mobile-item' : '.admin-nav-item').click();
+      if(width<=760){
+        await page.locator('.admin-quick-trigger').click();
+        await page.locator('[data-admin-shortcut="panel"]').click();
+      }else await page.locator('.admin-nav-item[data-view="admin"]').click();
       await page.getByRole('button',{name:'Sysselbanken',exact:true}).click();
       assert.equal(await bankTitle.inputValue(),'Spara ett bankutkast');
       assert.equal(await bank.locator('[name="cooldownDays"]').inputValue(),'0');
@@ -407,7 +572,7 @@ const fixture = (mode) => {
       await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
       assert.match(await page.locator('.ranking-card .level-chip').innerText(),/6 december/);
       assert.deepEqual(errors,[]);
-      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores'].includes(name)),rpc.join(', '));
+      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request'].includes(name)),rpc.join(', '));
       await page.close();
     }
     console.log('Passed: usability flows at 320, 390 and 1280px.');

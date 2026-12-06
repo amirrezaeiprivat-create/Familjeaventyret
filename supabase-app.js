@@ -594,17 +594,17 @@
     const section = document.getElementById('creature-ability-requests');
     const form = document.getElementById('admin-create-quest');
     if (!form || data.member.role !== 'admin') { section?.remove(); return; }
-    const pending = data.abilityRequests.filter((request) => request.status === 'pending');
+    const pending = data.abilityRequests.filter((request) => request.status === 'pending' && request.requester_id !== data.member.user_id);
     const members = new Map(data.members.map((member) => [member.user_id, member.display_name]));
     const rows = pending.map((request) => {
       const chore = data.allChores.find((item) => item.id === request.chore_id);
       const title = abilityRequestTitle(request.request_type);
       const detail = `${members.get(request.requester_id) || 'Medlem'} · ${chore?.title || 'uppgift'}${request.target_user_id ? ` → ${members.get(request.target_user_id) || 'familjemedlem'}` : ''}`;
-      return `<div class="approval-row ability-request-row"><div class="admin-list-copy"><b>${title}</b><small>${escHtml(detail)} · ${escHtml(request.effect_key)}</small></div><input class="rejection-reason" data-ability-reason placeholder="Anledning vid nekande"><button type="button" class="curse-submit curse-approve" data-ability-decision="approved" data-ability-request="${escHtml(request.id)}">Godkänn</button><button type="button" class="filter-tab admin-remove" data-ability-decision="rejected" data-ability-request="${escHtml(request.id)}">Neka</button></div>`;
+      return `<div class="approval-row ability-request-row"><div class="admin-list-copy"><b>${title}</b><small>${escHtml(detail)}</small></div><div class="admin-approval-actions"><button type="button" class="primary-button" data-ability-decision="approved" data-ability-request="${escHtml(request.id)}">Godkänn</button><details class="approval-ability-reject"><summary class="filter-tab">Neka</summary><label>Anledning <small>(valfritt)</small><input class="rejection-reason" data-ability-reason maxlength="500" placeholder="Kort förklaring"></label><button type="button" class="filter-tab admin-remove" data-ability-decision="rejected" data-ability-request="${escHtml(request.id)}">Bekräfta</button></details></div></div>`;
     }).join('');
     const card = section || document.createElement('section');
     card.id = 'creature-ability-requests'; card.className = 'card admin-section creature-ability-requests';
-    const markup = `<div class="section-head"><div><h2 id="admin-ability-requests-title" tabindex="-1">Varelseförfrågningar</h2><p class="admin-muted">Adminbeslut krävs för uppgiftsändringar. Beslutet skickas till spelaren.</p></div><span class="level-chip">${pending.length} VÄNTAR</span></div>${rows || '<p class="admin-muted">Inga varelseförfrågningar väntar.</p>'}`;
+    const markup = `<div class="section-head"><div><h2 id="admin-ability-requests-title" tabindex="-1">Varelseförfrågningar</h2></div><span class="level-chip">${pending.length} VÄNTAR</span></div>${rows || '<p class="admin-muted">Inga varelseförfrågningar väntar.</p>'}`;
     if (card.innerHTML !== markup) card.innerHTML = markup;
     if (!section) form.closest('.admin-section')?.before(card);
   }
@@ -954,11 +954,11 @@
       : 'Alla ansvariga måste skicka in sina veckosysslor och familjens aktiva förbannelser i tid. Godkännanden kan göras efter stängningen.';
     const row = (key, value, label, action, target) => `<li data-week-readiness-count="${key}"><strong>${value}</strong><span>${label}</span>${value ? `<button class="filter-tab" type="button" ${target ? `data-week-readiness-jump="${target}"` : `data-week-readiness-tasks="${key}" aria-haspopup="dialog" aria-label="${action}: ${label}"`}>${action}</button>` : ''}</li>`;
     const markup = `<div class="section-head"><div><h2>Veckans diamantkista</h2><p class="admin-muted">${intro}</p></div><span class="level-chip">${status}</span></div>
-      ${closed ? '<button class="filter-tab" type="button" data-week-readiness-jump="inbox">Öppna Att godkänna</button>' : `<p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59, svensk tid.</p>
+      ${closed ? '<button class="filter-tab" type="button" data-week-readiness-jump="inbox">Öppna Godkännanden</button>' : `<p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59, svensk tid.</p>
       ${!empty || curses.length ? `<ul class="week-readiness-list" aria-label="Vad som återstår">
         ${row('unassigned', counts.unassigned, readinessTaskLabels.unassigned, 'Visa uppgifter')}
         ${row('missing', counts.missing, readinessTaskLabels.missing, 'Visa uppgifter')}
-        ${row('pending', counts.pending, 'Väntar på godkännande', 'Öppna inkorgen', 'inbox')}
+        ${row('pending', counts.pending, 'Väntar på godkännande', 'Öppna Godkännanden', 'inbox')}
         ${row('curses', curses.length, 'Aktiva förbannelser', 'Visa förbannelser', 'curses')}
       </ul><p class="admin-muted week-readiness-note">Inskick räknas per ansvarig. Aktiva förbannelser kan också ingå i raderna ovan.</p>` : ''}`}`;
     if (weekly.dataset.readinessMarkup !== markup) {
@@ -1076,7 +1076,7 @@
         return `<div class="admin-list-row planned-chore-group"><div class="admin-list-copy"><b>${escHtml(group.title)}</b><small class="planned-chore-schedule">${escHtml(scheduleSummary)}</small><small>${occurrences.length} tillfällen · ${escHtml(sample.difficulty || 'Lätt')} · ${sample.xp_reward} XP · ${sample.token_reward} mynt${hasSubmission ? ' · Inskickad och låst för redigering' : ''}</small></div><div class="planned-chore-group-actions"><label class="repeat-weekly-control"><input type="checkbox" data-repeat-weekly-group="${escHtml(occurrences.map((item) => item.id).join(','))}" ${occurrences.every((item) => item.repeat_weekly) ? 'checked' : ''} ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled' : ''}> Upprepa varje vecka</label><button class="filter-tab" type="button" data-edit-weekly-group="${escHtml(occurrences[0].id)}" ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled title="En inskickad syssla kan inte redigeras."' : ''}>Redigera</button><button class="filter-tab admin-remove" type="button" data-delete-weekly-group="${escHtml(occurrences[0].id)}" ${hasApproved || data.nextPlan?.status !== 'open' ? 'disabled title="En godkänd syssla kan inte tas bort."' : ''}>Ta bort</button></div></div>`;
       }).join('');
 
-      nextWeekCard.innerHTML = `<div class="section-head"><div><h2>Planera nästa vecka</h2><p class="admin-muted">Välj om sysslan görs tillsammans eller skapa ett schema med en ansvarig person per dag. Veckan börjar ${escHtml(nextPlanLabel)}.</p></div><span class="level-chip">${data.nextPlan?.status === 'closed' ? 'STÄNGD' : 'NÄSTA VECKA'}</span></div><form id="admin-next-week-quest" class="admin-quest-form next-week-quest-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Töm diskmaskinen"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Påminnelse eller instruktion"></label><label>XP per tillfälle<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Mynt per tillfälle<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><fieldset class="next-week-assignees" data-count-assignees><legend>Gör sysslan tillsammans</legend><p class="schedule-help">Alla valda personer får samma uppgift och kan samarbeta.</p>${data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" checked> ${escHtml(member.display_name)}</label>`).join('')}</fieldset><label class="repeat-weekly-control next-week-repeat"><input type="checkbox" name="repeatWeekly"> Upprepa varje vecka</label><fieldset class="next-week-schedule"><legend>Hur ska sysslan fördelas?</legend><label><input type="radio" name="scheduleMode" value="count" checked> Gemensam syssla · antal gånger</label><label><input type="radio" name="scheduleMode" value="days"> En ansvarig per veckodag</label><label class="frequency-choice" data-frequency-choice>Antal tillfällen<select name="frequency">${Array.from({length:7},(_,index)=>`<option value="${index+1}">${index+1} ${index===0?'gång':'gånger'} i veckan</option>`).join('')}</select></label><div class="weekday-assignment-list" data-weekday-choice hidden><p class="schedule-help">Välj dag och ansvarig. Du kan fördela till exempel sex dagar jämnt mellan tre personer.</p>${days.map((day,index)=>`<div class="weekday-assignment" data-weekday-row><label class="weekday-assignment-day"><input type="checkbox" name="weekdays" value="${index+1}"><b>${day}</b></label><select name="weekdayAssignee" aria-label="Ansvarig för ${day}" disabled>${memberOptions}</select></div>`).join('')}<output class="weekday-assignment-summary" data-schedule-summary>Välj vilka dagar sysslan ska göras.</output></div></fieldset><button class="primary-button" type="submit" ${data.nextPlan?.status === 'closed' ? 'disabled' : ''}>+ Lägg till nästa vecka</button></form><div class="admin-list-row next-week-list-heading"><b>Planerade sysslor</b><span>${nextWeekGroups.length} sysslor · ${data.nextWeekChores.length} tillfällen</span></div><div class="admin-next-week-list">${plannedGroupsHtml || '<p class="admin-muted">Inga sysslor planerade ännu.</p>'}</div>`;
+      nextWeekCard.innerHTML = `<div class="section-head"><div><h2>Planera nästa vecka</h2><p class="admin-muted"><span class="next-plan-help">Välj om sysslan görs tillsammans eller skapa ett schema med en ansvarig person per dag. </span>${data.nextPlan?.week_start ? `Veckan börjar ${escHtml(nextPlanLabel)}.` : 'Veckoplanen är inte tillgänglig.'}</p></div><span class="level-chip">${data.nextPlan?.status === 'closed' ? 'STÄNGD' : 'NÄSTA VECKA'}</span></div><form id="admin-next-week-quest" class="admin-quest-form next-week-quest-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Töm diskmaskinen"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Påminnelse eller instruktion"></label><label>XP per tillfälle<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Mynt per tillfälle<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><fieldset class="next-week-assignees" data-count-assignees><legend>Gör sysslan tillsammans</legend><p class="schedule-help">Alla valda personer får samma uppgift och kan samarbeta.</p>${data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" checked> ${escHtml(member.display_name)}</label>`).join('')}</fieldset><label class="repeat-weekly-control next-week-repeat"><input type="checkbox" name="repeatWeekly"> Upprepa varje vecka</label><fieldset class="next-week-schedule"><legend>Hur ska sysslan fördelas?</legend><label><input type="radio" name="scheduleMode" value="count" checked> Gemensam syssla · antal gånger</label><label><input type="radio" name="scheduleMode" value="days"> En ansvarig per veckodag</label><label class="frequency-choice" data-frequency-choice>Antal tillfällen<select name="frequency">${Array.from({length:7},(_,index)=>`<option value="${index+1}">${index+1} ${index===0?'gång':'gånger'} i veckan</option>`).join('')}</select></label><div class="weekday-assignment-list" data-weekday-choice hidden><p class="schedule-help">Välj dag och ansvarig. Du kan fördela till exempel sex dagar jämnt mellan tre personer.</p>${days.map((day,index)=>`<div class="weekday-assignment" data-weekday-row><label class="weekday-assignment-day"><input type="checkbox" name="weekdays" value="${index+1}"><b>${day}</b></label><select name="weekdayAssignee" aria-label="Ansvarig för ${day}" disabled>${memberOptions}</select></div>`).join('')}<output class="weekday-assignment-summary" data-schedule-summary>Välj vilka dagar sysslan ska göras.</output></div></fieldset><button class="primary-button" type="submit" ${data.nextPlan?.status === 'closed' ? 'disabled' : ''}>+ Lägg till nästa vecka</button></form><div class="admin-list-row next-week-list-heading"><b>Planerade sysslor</b><span>${nextWeekGroups.length} ${nextWeekGroups.length===1 ? 'syssla' : 'sysslor'} · ${weeklyCount(data.nextWeekChores.length)}</span></div><div class="admin-next-week-list">${plannedGroupsHtml || '<p class="admin-muted">Inga sysslor planerade ännu.</p>'}</div>`;
       nextWeekCard.dataset.memberSignature = nextWeekSignature;
       document.getElementById('weekly-plan-card')?.after(nextWeekCard);
     }
@@ -1161,6 +1161,28 @@
     enhanceWeeklyComposer(form,data.plan);
     enhanceWeeklyComposer(nextWeekCard?.querySelector('#admin-next-week-quest'),data.nextPlan);
     adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
+    const shortcutMode = document.querySelector('#view-root .admin-quick-heading')?.dataset.adminQuickMode;
+    if (shortcutMode==='create'||shortcutMode==='next') {
+      const shortcutForm = shortcutMode==='create' ? form : nextWeekCard?.querySelector('#admin-next-week-quest');
+      const disclosure = shortcutForm?.closest('details.admin-add-quest');
+      if (disclosure && !disclosure.open) disclosure.open = true;
+      const shortcutPlan = shortcutMode==='create' ? data.plan : data.nextPlan;
+      const card = shortcutForm?.closest('.admin-section');
+      const heading = card?.querySelector('.section-head h2');
+      if (heading && shortcutMode==='next' && heading.textContent!=='Nästa veckas plan') heading.textContent='Nästa veckas plan';
+      const submit = shortcutForm?.querySelector('button[type="submit"]');
+      if (submit && shortcutMode==='next' && submit.textContent!=='Spara för nästa vecka') submit.textContent='Spara för nästa vecka';
+      const notice = card?.querySelector('.admin-quick-unavailable');
+      if (submit && shortcutPlan?.status!=='open') {
+        submit.disabled = true;
+        if(!notice) {
+          const message=document.createElement('p');
+          message.className='admin-quick-unavailable';
+          message.textContent=shortcutPlan?'Veckan är stängd för nya sysslor.':'Veckoplanen är inte tillgänglig just nu.';
+          card.querySelector('.section-head')?.after(message);
+        }
+      } else notice?.remove();
+    }
   }
   let homeFeedDisclosure = null;
   window.captureLiveHomeFeedDisclosure = () => {
@@ -1586,16 +1608,16 @@
       const target = readinessJump.dataset.weekReadinessJump;
       let heading;
       if (target === 'inbox') {
-        document.querySelector('.admin-workspace [data-admin-group="inbox"]')?.click();
-        heading = document.getElementById('admin-inbox-title');
+        window.openAdminApprovals?.();
+        return;
       } else if (target === 'curses') {
         const curseTarget = document.querySelector('.admin-creature-section h2');
         if (curseTarget?.closest('.admin-creature-section').querySelector('[data-curse-remove]')) {
           document.querySelector('.admin-workspace [data-admin-section="creatures"]')?.click();
           heading = curseTarget;
         } else {
-          document.querySelector('.admin-workspace [data-admin-group="inbox"]')?.click();
-          heading = document.getElementById('admin-inbox-title');
+          window.openAdminApprovals?.();
+          return;
         }
       }
       if (heading) {
@@ -2193,7 +2215,7 @@
           if (newGroup.length) await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: newGroup.map((chore) => chore.id), p_repeat: true }));
           await refresh();
         }
-        window.showToast?.(mode === 'days'
+        window.showToast?.(form.get('scheduleMode')==='quick' ? 'Sysslan är planerad till nästa vecka.' : mode === 'days'
           ? `${count} dag${count === 1 ? '' : 'ar'} fördelad${count === 1 ? '' : 'e'} på familjen.`
           : `${count} syssla${count === 1 ? '' : 'or'} planerad${count === 1 ? '' : 'e'} för nästa vecka.`);
       } catch (error) {

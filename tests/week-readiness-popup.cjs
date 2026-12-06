@@ -95,7 +95,10 @@ const fixture = (mode) => {
       });
       await page.goto(origin);
       await page.locator('body.supabase-active').waitFor();
-      await page.locator(width <= 760 ? '.admin-mobile-item' : '.admin-nav-item').click();
+      if(width<=760){
+        await page.locator('.admin-quick-trigger').click();
+        await page.locator('[data-admin-shortcut="panel"]').click();
+      }else await page.locator('.admin-nav-item[data-view="admin"]').click();
       await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
       const card = page.locator('#weekly-plan-card');
       await card.waitFor();
@@ -154,7 +157,7 @@ const fixture = (mode) => {
         assert.equal(await page.locator(':focus').innerText(), 'Förbannelser att hantera');
         await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
         await card.locator('[data-week-readiness-jump="inbox"]').click();
-        assert.equal(await page.locator(':focus').innerText(), 'Att godkänna');
+        assert.equal(await page.locator(':focus').innerText(), 'Godkännanden');
       } else if (mode === 'ready') {
         assert.equal(status,'REDO');
         assert.deepEqual(await card.locator('li strong').allInnerTexts(), ['0','0','0','0']);
@@ -163,8 +166,8 @@ const fixture = (mode) => {
         assert.equal(await card.locator('li').count(),0);
       } else {
         assert.equal(status,'STÄNGD');
-        await card.getByRole('button',{name:'Öppna Att godkänna'}).click();
-        assert.equal(await page.locator(':focus').innerText(), 'Att godkänna');
+        await card.getByRole('button',{name:'Öppna Godkännanden'}).click();
+        assert.equal(await page.locator(':focus').innerText(), 'Godkännanden');
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
       assert.deepEqual(errors,[]);

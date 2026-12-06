@@ -444,7 +444,7 @@ function notificationActions(){
  if(state.role!=='admin') return [];
  const live=window.remoteFamily?.familyId&&!window.demoSandbox?.active;
  const sort=(a,b)=>(a.at||0)-(b.at||0);
- const tasks=state.questSubmissions.filter(s=>s.status==='pending_approval'&&(!s.kind||s.kind==='weekly')).map(s=>({id:s.id,kind:'quest',title:s.questTitle,by:s.submittedBy,at:s.submittedAt}));
+ const tasks=state.questSubmissions.filter(s=>s.status==='pending_approval'&&s.kind!=='curse').map(s=>({id:s.id,kind:'quest',title:s.questTitle,by:s.submittedBy,at:s.submittedAt}));
  const curses=state.curses.filter(c=>c.status==='pending').map(c=>({id:c.id,kind:'curse',title:c.name||c.task,by:c.submittedBy,at:c.submittedAt}));
  return [...curses,...tasks,...(live?window.familyAbilityNoticeActions?.()||[]:[])].sort(sort);
 }
@@ -452,6 +452,12 @@ function updateNotificationBell(){
  const bell=document.querySelector('.notification-button');
  if(!bell) return;
  const pending=notificationActions().length;
+ for(const badge of document.querySelectorAll('[data-approval-count]')){
+  badge.textContent=pending>99?'99+':pending||'';
+  badge.hidden=!pending;
+  const shortcut=badge.closest('[data-admin-shortcut="approvals"]');
+  if(shortcut)shortcut.setAttribute('aria-label',pending ? `Godkännanden, ${pending} väntar` : 'Godkännanden');
+ }
  const unread=state.notifications.some(n=>!n.readAt);
  bell.querySelector('i')?.toggleAttribute('hidden',!(pending||unread));
  bell.setAttribute('aria-label', ['Aviseringar',pending?`${pending} behöver svar`:'',unread?'olästa nyheter':''].filter(Boolean).join(', '));
@@ -507,9 +513,7 @@ function navigateFromNotice(button,dialog){
  if(action) dialog.dataset.navigating='1';
  dialog.close();
  if(!action) return;
- selectedAdminSection='inbox';
- currentView='admin';
- render();
+ openAdminApprovals({focus:false});
  // The live ability rows are injected after render; wait for its mutation hooks.
  requestAnimationFrame(()=>{
   const ability=action.kind==='ability';
@@ -534,15 +538,16 @@ window.updateNotificationBell=updateNotificationBell;
 window.showNotifications=showNotifications;
 function profileView(){return `<div class="eyebrow">DIN ÄVENTYRARE</div><h1 class="page-title">Min profil</h1><div class="profile-layout"><section class="card profile-card"><div class="profile-big-avatar">🧑🏻‍🚀</div><h2>Alex Lind</h2><p>Nyfiken upptäckare · Medlem i Familjen Rezaei</p><div style="margin:12px auto 0" class="level-chip">NIVÅ 8 · ÄVENTYRARE</div><div class="xp-label" style="margin-top:18px"><span>Nästa nivå</span><b>${state.xp} / ${state.xpNext} XP</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="profile-stats"><div><b>${state.completed.length}</b><small>Uppdrag klara</small></div><div><b>${state.streak}</b><small>Dagars svit</small></div><div><b>${state.creatures.length}</b><small>Vänner</small></div></div></section>${profileAwardsCard()}</div><section class="card family-card admin-profile-link" style="margin-top:14px"><div class="section-head"><h2>Dina behörigheter</h2><span class="admin-role-chip">ADMINISTRATÖR</span></div><p style="font-size:10px;color:#899189">Du har full administratörsåtkomst i den lokala förhandsvisningen.</p><button class="primary-button" data-view="admin">Öppna adminpanelen →</button></section><section class="card family-card" style="margin-top:14px"><div class="section-head"><h2>Om den här appen</h2><span class="level-chip">SPARAS PÅ ENHETEN</span></div><p style="font-size:10px;color:#899189;line-height:1.6;margin-bottom:12px">Dina uppdrag, mynt och varelser sparas lokalt i den här webbläsaren. Familjeäventyret är en spelbar prototyp utan inloggning eller anslutning till externa tjänster.</p><button class="filter-tab" id="reset-game">Börja om äventyret</button></section>`}
 function localApproverOptions(){return ['Robin','Sam'].map(name=>`<option value="${esc(name)}">${esc(name)} · admin</option>`).join('')}
-let selectedAdminSection='inbox', selectedPlanningWeek='week', selectedAdminMore='family';
+let adminQuickReturn=null, adminQuickMode='';
+let selectedAdminSection='week', selectedPlanningWeek='week', selectedAdminMore='family';
 const adminSectionGroups={inbox:'inbox',week:'planner',next:'planner',bank:'bank',family:'more',creatures:'more',prizes:'more',tools:'more'};
 const adminRejectionDrafts=new Map();
 function adminSectionPicker(){
  const live=Boolean(window.remoteFamily?.familyId&&!window.demoSandbox?.active);
- if(!live&&['next','family','prizes'].includes(selectedAdminSection)) selectedAdminSection='inbox';
+ if(!live&&['next','family','prizes'].includes(selectedAdminSection)) selectedAdminSection='week';
  const group=adminSectionGroups[selectedAdminSection];
  const button=(key,label,attr,pressed)=>`<button type="button" ${attr}="${key}" aria-pressed="${pressed}">${label}</button>`;
- const tabs=[['inbox','Att godkänna'],['planner','Veckoplan'],['bank','Sysselbanken'],['more','Mer']];
+ const tabs=[['planner','Veckoplan'],['bank','Sysselbanken'],['more','Mer']];
  const weeks=[['week','Denna vecka'],...(live?[['next','Nästa vecka']]:[])];
  const more=[...(live?[['family','Familjen'],['prizes','Rankingpriser']]:[]),['creatures','Varelser'],['tools','Verktyg']];
  return `<nav class="admin-picker admin-workspace" aria-label="Adminpanelens delar" data-section="${selectedAdminSection}" data-group="${group}">
@@ -600,7 +605,7 @@ document.addEventListener('input',event=>{
 });
 function adminView(){
  if(state.role!=='admin')return `<div class="card empty-note">Du saknar administratörsbehörighet.</div>`;
- const pendingQuests=state.questSubmissions.filter(s=>s.status==='pending_approval'&&(s.kind==='weekly'||!s.kind));
+ const pendingQuests=state.questSubmissions.filter(s=>s.status==='pending_approval'&&s.kind!=='curse');
  const pendingCurses=state.curses.filter(c=>c.status==='pending');
  const active=state.curses.filter(c=>c.status==='active'||c.status==='paused');
  const custom=state.customQuests||[];
@@ -610,10 +615,12 @@ function adminView(){
   ...pendingQuests.sort(oldest).map(s=>adminApprovalRow({kind:'quest',id:s.id,title:s.questTitle,person:s.submittedBy,at:s.submittedAt,rewards:`+${s.xp} XP · ${s.tokens} mynt`}))].join('');
  const keepKeys=new Set([...pendingCurses.map(c=>`curse:${c.id}`),...pendingQuests.map(s=>`quest:${s.id}`)]);
  for(const key of adminRejectionDrafts.keys()) if(!keepKeys.has(key)) adminRejectionDrafts.delete(key);
- return `<div class="admin-heading admin-compact-heading"><div class="eyebrow">FAMILJEÄVENTYRET</div><h1 class="page-title" tabindex="-1">Adminpanel</h1></div>
+ const heading=adminQuickMode==='create'?'Lägg till en syssla':adminQuickMode==='next'?'Planera nästa vecka':adminQuickMode==='approvals'?'Godkännanden':'Adminpanel';
+ const returnButton=adminQuickMode?`<button class="admin-quick-back" type="button" data-admin-quick-back><span aria-hidden="true">‹</span> Tillbaka</button>`:'';
+ return `<div class="admin-heading admin-compact-heading${adminQuickMode?' admin-quick-heading':''}" data-admin-quick-mode="${adminQuickMode}">${returnButton}<h1 class="page-title" tabindex="-1">${heading}</h1></div>
   ${adminSectionPicker()}
   <section class="card admin-section admin-inbox" aria-labelledby="admin-inbox-title">
-   <div class="section-head"><h2 id="admin-inbox-title" tabindex="-1">Att godkänna</h2><span class="level-chip">${count} väntar</span></div>
+   <div class="section-head"><h2 id="admin-inbox-title" tabindex="-1">Sysslor</h2><span class="level-chip">${count} väntar</span></div>
    ${queue||'<p class="admin-muted">Inget väntar på godkännande just nu.</p>'}
   </section><section class="card admin-section admin-self-coins"><div class="section-head"><div><h2>Ge mig mynt</h2><p class="admin-muted">Lägg till mynt på ditt eget administratörskonto.</p></div><span class="level-chip">EGET KONTO</span></div><form id="admin-self-token-form" class="admin-token-form"><label>Antal mynt<input name="amount" type="number" min="1" max="1000" value="10" required></label><button class="primary-button" type="submit">Lägg till mynt</button></form></section><section class="card admin-section"><div class="section-head"><h2>Skapa ett familjeuppdrag</h2><span class="level-chip">${window.remoteFamily?.familyId&&!window.demoSandbox?.active?'DENNA VECKA':'LOKALT'}</span></div><form id="admin-create-quest" class="admin-quest-form"><label>Uppdragets namn<input name="title" required maxlength="70" placeholder="Till exempel: Torka av köksbordet"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Kök · cirka 10 min"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><button class="primary-button" type="submit">+ Skapa uppdrag</button></form><div class="admin-quest-list">${custom.length?custom.map(q=>`<div class="admin-list-row"><span class="quest-icon green">${choreIcon(q.icon)}</span><b>${esc(q.title)}</b><span>+${q.xp} XP · ${q.tokens} mynt</span></div>`).join(''):'<p class="admin-muted">Egna uppdrag som skapas här visas i uppdragslistan.</p>'}</div></section><section class="card admin-section admin-creature-section"><div class="section-head"><h2>Förbannelser att hantera</h2><span class="level-chip">${active.length} AKTIVA / PAUSADE</span></div>${active.length?active.map(c=>`<div class="admin-list-row"><div class="admin-curse-orb">${uiIcon('curse')}</div><div class="admin-list-copy"><b>${esc(c.name)} · ${esc(c.task)}</b><small>${c.status==='paused'?'Pausad':'Aktiv'} · deadline ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(c.deadlineAt))}</small></div><button class="filter-tab" data-curse-pause="${c.id}">${c.status==='paused'?'Återuppta':'Pausa'}</button><button class="filter-tab admin-remove" data-curse-remove="${c.id}">Ta bort</button></div>`).join(''):'<p class="admin-muted">Inga aktiva förbannelser.</p>'}<p class="admin-muted">Pausade förbannelser slutar tillfälligt att låsa vanliga uppgifter. Borttagning sparas i den lokala historiken.</p></section><section class="card admin-section admin-creature-section"><div class="section-head"><h2>Varelsebibliotek</h2><span class="level-chip">50 VANLIGA · 6 FÖRBANNADE</span></div><p class="admin-muted">Se familjens samling och bibliotekets tillgängliga varelser.</p><button class="filter-tab" data-view="varelser">Öppna varelsebiblioteket →</button></section>`}function creatureLibrarySnapshot(root){
  const details=root.querySelector('.creature-library');
@@ -661,7 +668,76 @@ function restorePlayerFilterFocus(root,snapshot){
  const [key,value]=snapshot;
  [...root.querySelectorAll(`button[${key}]`)].find(button=>button.getAttribute(key)===value)?.focus({preventScroll:true});
 }
-function render(){window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView;b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
+const adminQuickTrigger=document.querySelector('.admin-quick-trigger');
+const adminQuickActions=document.getElementById('admin-quick-actions');
+function setAdminQuickExpanded(open,{focus=false}={}){
+ if(!adminQuickTrigger||!adminQuickActions) return;
+ if(open&&(state.role!=='admin'||document.querySelector('dialog[open]')))return;
+ adminQuickActions.hidden=!open;
+ adminQuickTrigger.setAttribute('aria-expanded',String(open));
+ if(focus)(open?adminQuickActions.querySelector('button:not([hidden])'):adminQuickTrigger).focus({preventScroll:true});
+}
+function syncAdminQuickNav(){
+ const admin=state.role==='admin';
+ if(adminQuickTrigger)adminQuickTrigger.hidden=!admin;
+ const approvalsNav=document.querySelector('[data-open-admin-approvals]');
+ if(approvalsNav){
+  approvalsNav.hidden=!admin;
+  const active=admin&&currentView==='admin'&&adminQuickMode==='approvals';
+  approvalsNav.classList.toggle('active',active);
+  if(active)approvalsNav.setAttribute('aria-current','page');
+  else approvalsNav.removeAttribute('aria-current');
+ }
+ const member=document.querySelector('.member-mobile-item');
+ if(member)member.hidden=admin;
+ const next=adminQuickActions?.querySelector('[data-admin-shortcut="next"]');
+ if(next)next.hidden=!window.remoteFamily?.familyId||Boolean(window.demoSandbox?.active);
+ if(!admin){setAdminQuickExpanded(false);adminQuickMode='';adminQuickReturn=null;}
+}
+function openAdminApprovals({focus=true}={}){
+ if(state.role!=='admin')return;
+ if(!adminQuickMode)adminQuickReturn={view:currentView,section:selectedAdminSection};
+ adminQuickMode='approvals';selectedAdminSection='inbox';currentView='admin';
+ setAdminQuickExpanded(false);render();
+ if(focus)focusAdminDestination();
+}
+window.openAdminApprovals=openAdminApprovals;
+document.querySelector('[data-open-admin-approvals]')?.addEventListener('click',()=>openAdminApprovals());
+function focusAdminDestination(){
+ window.scrollTo({top:0,left:0,behavior:'instant'});
+ const target=document.querySelector('#view-root h1');
+ target?.setAttribute('tabindex','-1');
+ target?.focus({preventScroll:true});
+}
+// A pointer tap on an already keyboard-focused control should not keep its ring.
+adminQuickTrigger?.addEventListener('pointerdown',()=>adminQuickTrigger.setAttribute('data-pointer-focus',''));
+for(const event of ['blur','keydown'])adminQuickTrigger?.addEventListener(event,()=>adminQuickTrigger.removeAttribute('data-pointer-focus'));
+adminQuickTrigger?.addEventListener('click',event=>{
+ const open=adminQuickActions.hidden;
+ setAdminQuickExpanded(open,{focus:open&&event.detail===0});
+});
+adminQuickActions?.addEventListener('click',event=>{
+ const shortcut=event.target.closest('[data-admin-shortcut]');
+ if(!shortcut){setAdminQuickExpanded(false,{focus:event.detail===0});return;}
+ if(state.role!=='admin'||shortcut.hidden)return;
+ const choice=shortcut.dataset.adminShortcut;
+ if(choice==='approvals'){openAdminApprovals();return;}
+ if(!adminQuickMode)adminQuickReturn={view:currentView,section:selectedAdminSection};
+ adminQuickMode=choice==='panel'?'':choice;
+ if(!adminQuickMode)adminQuickReturn=null;
+ selectedAdminSection=choice==='create'?'week':choice==='next'?'next':'week';
+ if(adminQuickMode)selectedPlanningWeek=selectedAdminSection;
+ currentView='admin';
+ setAdminQuickExpanded(false);
+ render();focusAdminDestination();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||adminQuickActions?.hidden)return;
+ event.preventDefault();
+ setAdminQuickExpanded(false,{focus:true});
+});
+window.matchMedia('(max-width:760px)').addEventListener('change',()=>setAdminQuickExpanded(false));
+function render(){syncAdminQuickNav();window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView&&!(currentView==='admin'&&adminQuickMode==='approvals');b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
 const modalRoot = document.getElementById('modal-root');
 let appModalReturn = null;
 const modalReturnKeys = [
@@ -728,15 +804,24 @@ document.addEventListener('click',e=>{
   return;
  }
  if(e.target.closest('[data-view],[data-quest-group],[data-filter]'))bankQuestFocus='';
+ const quickBack=e.target.closest('[data-admin-quick-back]');
+ if(quickBack){
+  const origin=adminQuickReturn;
+  adminQuickMode='';adminQuickReturn=null;
+  currentView=origin?.view||'hem';selectedAdminSection=origin?.section||'week';
+  render();focusAdminDestination();return;
+ }
  const view=e.target.closest('[data-view]');
  if(view){
   e.preventDefault();
   const nextView=view.dataset.view, changed=currentView!==nextView;
   const primaryNav=view.matches('.main-nav button,.mobile-nav button,.admin-nav-item');
-  const enteringAdmin=changed&&nextView==='admin';
+  const enteringAdmin=(changed||Boolean(adminQuickMode))&&nextView==='admin';
+  adminQuickMode='';adminQuickReturn=null;
+  setAdminQuickExpanded(false);
   currentView=nextView;
   if(view.hasAttribute('data-home-season-ranking'))currentRankingPeriod='season';
-  if(enteringAdmin)selectedAdminSection='inbox';
+  if(enteringAdmin)selectedAdminSection='week';
   if(view.hasAttribute('data-home-bank')||view.hasAttribute('data-home-all')||view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){
    questStatusFilter=view.hasAttribute('data-home-planned')?'planned':view.hasAttribute('data-home-pending')?'pending':'open';
    questFilter='Alla';
