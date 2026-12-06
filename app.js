@@ -179,7 +179,7 @@ function home(){
      <div class="home-season-strip"><span id="hero-season-label"></span><span><b id="hero-days-left"></b> dagar kvar</span></div>
      <section class="card family-card"><div class="section-head"><h2>Familjen idag</h2><span style="font-size:9px;color:#8c958d">3 av 8 klara</span></div><div class="member-line"><div class="member-avatar" style="background:#f4e7d8">🧔🏻</div><b>Robin</b><div class="tiny-progress"><span style="width:70%"></span></div><small>3/4</small></div><div class="member-line"><div class="member-avatar" style="background:#f8e5ea">👩🏼</div><b>Sam</b><div class="tiny-progress"><span style="width:50%;background:#ec92a9"></span></div><small>2/4</small></div><div class="member-line"><div class="member-avatar" style="background:#e7edfa">👧🏽</div><b>Ella</b><div class="tiny-progress"><span style="width:40%;background:#9baee8"></span></div><small>2/4</small></div></section>
      <button class="link-button home-rank-link" data-view="ranking" data-home-season-ranking>Visa ranking →</button>
-     <section class="card player-card"><div class="player-top"><div class="player-portrait">🧑🏻‍🚀</div><div class="player-meta"><b>Alex Lind</b></div><span class="level-chip">NIVÅ 8</span></div><div class="xp-label"><span>Äventyrs-XP</span><b>${state.xp} / ${state.xpNext}</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="player-foot"><span>${uiIcon('people')} Familjerank</span><b>#2 av 4</b></div></section>
+     <section class="card player-card"><div class="player-top"><div class="player-portrait">${playerAvatar(currentPlayerAvatar())}</div><div class="player-meta"><b>Alex Lind</b></div><span class="level-chip">NIVÅ 8</span></div><div class="xp-label"><span>Äventyrs-XP</span><b>${state.xp} / ${state.xpNext}</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="player-foot"><span>${uiIcon('people')} Familjerank</span><b>#2 av 4</b></div></section>
      <section class="card companion-card"><div class="companion-top"><b>Din följeslagare</b><a href="#varelser" data-view="varelser">Samlingen →</a></div>${homeCompanionMarkup()}</section>
     </div>
    </details>
@@ -401,9 +401,113 @@ function rankingSeasonBounds(day=window.familyCalendar.dayNumber()) {
  const startMonth=month<2?-1:month<5?2:month<8?5:month<11?8:11;
  return {from:monthDay(year,startMonth),to:monthDay(year,startMonth+3),previous:monthDay(year,startMonth-3)};
 }
+function currentPlayerAvatar(){
+ const remote=window.remoteFamily;
+ return normalizePlayerAvatar(remote?.familyId&&!window.demoSandbox?.active?remote.member?.avatar_key:state.avatarKey||'astronaut');
+}
+function profileAvatarPicker(){
+ const remote=window.remoteFamily;
+ if(remote?.familyId&&!window.demoSandbox?.active&&!remote.avatarAvailable)return '';
+ const selected=currentPlayerAvatar();
+ const selectedCategory=playerAvatars[selected][1];
+ return `<details class="profile-avatar-picker" data-player-disclosure="profile-avatar-picker">
+  <summary>Byt avatar</summary>
+  <form id="player-avatar-form">
+   <fieldset><legend class="avatar-legend">Välj din karaktär</legend>
+    <div class="avatar-category-tabs" role="group" aria-label="Karaktärskategori">${Object.entries(avatarCategories).map(([key,label])=>`<button type="button" class="filter-tab" data-avatar-category="${key}" aria-pressed="${key===selectedCategory}">${label}</button>`).join('')}</div>
+    <div class="profile-avatar-options">${Object.entries(playerAvatars).map(([key,[label,category]])=>`<label class="profile-avatar-option" data-avatar-option-category="${category}" ${category===selectedCategory?'':'hidden'}><input type="radio" name="avatar" value="${key}" aria-label="${label}" ${key===selected?'checked':''} required><span class="profile-avatar-tile">${playerAvatar(key)}</span><span class="profile-avatar-name" aria-hidden="true">${label}</span></label>`).join('')}</div>
+   </fieldset>
+   <div class="profile-avatar-actions"><button class="primary-button" type="submit">Spara avatar</button><span data-avatar-result role="status"></span></div>
+  </form>
+ </details>`;
+}
+function filterPlayerAvatarCategory(picker,category){
+ for(const button of picker.querySelectorAll('[data-avatar-category]'))button.setAttribute('aria-pressed',String(button.dataset.avatarCategory===category));
+ for(const label of picker.querySelectorAll('[data-avatar-option-category]'))label.hidden=label.dataset.avatarOptionCategory!==category;
+}
+document.addEventListener('click',event=>{
+ const tab=event.target.closest('#player-avatar-form [data-avatar-category]');
+ if(tab)filterPlayerAvatarCategory(tab.closest('fieldset'),tab.dataset.avatarCategory);
+});
+function previewPlayerAvatar(choice){
+ const form=choice.form;
+ const card=form.closest('.profile-card');
+ const preview=card.querySelector('.profile-big-avatar');
+ preview.innerHTML=playerAvatar(choice.value);
+ preview.toggleAttribute('data-avatar-preview',choice.value!==currentPlayerAvatar());
+ form.querySelector('[data-avatar-result]').textContent=choice.value===currentPlayerAvatar()?'':`Förhandsvisar: ${playerAvatars[choice.value][0]}`;
+}
+document.addEventListener('change',event=>{
+ const choice=event.target.closest('#player-avatar-form input[name="avatar"]');
+ if(choice?.checked&&Object.hasOwn(playerAvatars,choice.value))previewPlayerAvatar(choice);
+});
+function captureAvatarPicker(root){
+ const form=root.querySelector('.profile-avatar-picker[open] form');
+ if(!form)return null;
+ const active=document.activeElement;
+ const inside=form.contains(active);
+ return {category:form.querySelector('[data-avatar-category][aria-pressed="true"]')?.dataset.avatarCategory,
+         key:new FormData(form).get('avatar'),
+         focus:inside?(active.dataset.avatarCategory?['category',active.dataset.avatarCategory]:active.name==='avatar'?['avatar',active.value]:active.type==='submit'?['save']:null):null};
+}
+function restoreAvatarPicker(root,snapshot){
+ const form=root.querySelector('.profile-avatar-picker[open] form');
+ if(!form||!snapshot)return;
+ if(Object.hasOwn(avatarCategories,snapshot.category))filterPlayerAvatarCategory(form,snapshot.category);
+ if(Object.hasOwn(playerAvatars,snapshot.key)){
+  const input=form.querySelector(`input[name="avatar"][value="${snapshot.key}"]`);
+  if(input&&!input.checked){input.checked=true;previewPlayerAvatar(input);}
+ }
+ if(!snapshot.focus||document.querySelector('dialog[open]'))return;
+ const [type,key]=snapshot.focus;
+ const target=type==='category'?form.querySelector(`[data-avatar-category="${key}"]`):type==='avatar'?form.querySelector(`input[name="avatar"][value="${key}"]`):form.querySelector('button[type="submit"]');
+ target?.focus({preventScroll:true});
+}
+document.addEventListener('toggle',event=>{
+ const picker=event.target;
+ if(!picker.matches?.('.profile-avatar-picker')||picker.open)return;
+ const key=currentPlayerAvatar();
+ const card=picker.closest('.profile-card');
+ const preview=card.querySelector('.profile-big-avatar');
+ if(!preview.hasAttribute('data-avatar-preview'))return;
+ preview.innerHTML=playerAvatar(key);
+ preview.removeAttribute('data-avatar-preview');
+ const saved=picker.querySelector(`input[name="avatar"][value="${key}"]`);
+ if(saved)saved.checked=true;
+ filterPlayerAvatarCategory(picker,playerAvatars[key][1]);
+ picker.querySelector('[data-avatar-result]').textContent='';
+},true);
+let playerAvatarSaving=false;
+document.addEventListener('submit',async event=>{
+ if(event.target.id!=='player-avatar-form')return;
+ event.preventDefault();
+ if(playerAvatarSaving)return;
+ const key=new FormData(event.target).get('avatar');
+ if(!Object.hasOwn(playerAvatars,key))return;
+ const control=event.submitter;
+ const status=event.target.querySelector('[data-avatar-result]');
+ if(key===currentPlayerAvatar()){status.textContent='Redan vald.';return;}
+ playerAvatarSaving=true;
+ if(control)control.disabled=true;
+ status.textContent='Sparar…';
+ try{
+  if(window.remoteFamily?.familyId&&!window.demoSandbox?.active){
+   await window.saveFamilyPlayerAvatar(key);
+  }else{
+   state.avatarKey=key;
+   save();
+  }
+  const restoreFocus=event.target.contains(document.activeElement);
+  render();
+  const updated=document.getElementById('player-avatar-form');
+  updated?.querySelector('[data-avatar-result]').replaceChildren('Sparad.');
+  if(restoreFocus)updated?.querySelector('button').focus({preventScroll:true});
+ }catch(error){status.textContent='Avatarvalet kunde inte sparas. Försök igen.';}
+ finally{playerAvatarSaving=false;if(control)control.disabled=false;}
+});
 function rankingContext(period) {
  const remote=window.remoteFamily?.familyId;
- const members=remote?window.remoteFamily.members.map(m=>({name:m.display_name,avatar:'🧑',userId:m.user_id})):[{name:'Robin',avatar:'🧔🏻',userId:'Robin'},{name:'Sam',avatar:'👩🏼',userId:'Sam'},{name:'Alex',avatar:'🧑🏻‍🚀',userId:'Alex'},{name:'Ella',avatar:'👧🏽',userId:'Ella'}];
+ const members=remote?window.remoteFamily.members.map(m=>({name:m.display_name,avatar:playerAvatar(window.demoSandbox?.active&&m.user_id===window.remoteFamily.member?.user_id?currentPlayerAvatar():m.avatar_key),userId:m.user_id})):[{name:'Robin',avatar:playerAvatar('fox'),userId:'Robin'},{name:'Sam',avatar:playerAvatar('owl'),userId:'Sam'},{name:'Alex',avatar:playerAvatar(currentPlayerAvatar()),userId:'Alex'},{name:'Ella',avatar:playerAvatar('cat'),userId:'Ella'}];
  const selfId=remote?window.remoteFamily.member?.user_id:'Alex';
  const {dayNumber,mondayOf,atDay}=window.familyCalendar, today=dayNumber();
  const {from,to}=period==='season'?rankingSeasonBounds(today):period==='week'?{from:mondayOf(today),to:mondayOf(today)+7}:{from:today,to:today+1};
@@ -552,7 +656,7 @@ document.addEventListener('click',event=>{
 });
 window.updateNotificationBell=updateNotificationBell;
 window.showNotifications=showNotifications;
-function profileView(){return `<div class="eyebrow">DIN ÄVENTYRARE</div><h1 class="page-title">Min profil</h1><div class="profile-layout"><section class="card profile-card"><div class="profile-big-avatar">🧑🏻‍🚀</div><h2>Alex Lind</h2><p>Nyfiken upptäckare</p><div style="margin:12px auto 0" class="level-chip">NIVÅ 8 · ÄVENTYRARE</div><div class="xp-label" style="margin-top:18px"><span>Nästa nivå</span><b>${state.xp} / ${state.xpNext} XP</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="profile-stats"><div><b>${state.completed.length}</b><small>Uppdrag klara</small></div><div><b>${state.streak}</b><small>Dagars svit</small></div><div><b>${state.creatures.length}</b><small>Vänner</small></div></div></section>${profileAwardsCard()}</div><section class="card family-card admin-profile-link" style="margin-top:14px"><div class="section-head"><h2>Dina behörigheter</h2><span class="admin-role-chip">ADMINISTRATÖR</span></div><p style="font-size:10px;color:#899189">Du har full administratörsåtkomst i den lokala förhandsvisningen.</p><button class="primary-button" data-view="admin">Öppna adminpanelen →</button></section><section class="card family-card" style="margin-top:14px"><div class="section-head"><h2>Om den här appen</h2><span class="level-chip">SPARAS PÅ ENHETEN</span></div><p style="font-size:10px;color:#899189;line-height:1.6;margin-bottom:12px">Dina uppdrag, mynt och varelser sparas lokalt i den här webbläsaren. Familjeäventyret är en spelbar prototyp utan inloggning eller anslutning till externa tjänster.</p><button class="filter-tab" id="reset-game">Börja om äventyret</button></section>`}
+function profileView(){return `<div class="eyebrow">DIN ÄVENTYRARE</div><h1 class="page-title">Min profil</h1><div class="profile-layout"><section class="card profile-card"><div class="profile-big-avatar">${playerAvatar(currentPlayerAvatar())}</div><h2>Alex Lind</h2><p>Nyfiken upptäckare</p><div style="margin:12px auto 0" class="level-chip">NIVÅ 8 · ÄVENTYRARE</div><div class="xp-label" style="margin-top:18px"><span>Nästa nivå</span><b>${state.xp} / ${state.xpNext} XP</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="profile-stats"><div><b>${state.completed.length}</b><small>Uppdrag klara</small></div><div><b>${state.streak}</b><small>Dagars svit</small></div><div><b>${state.creatures.length}</b><small>Vänner</small></div></div>${profileAvatarPicker()}</section>${profileAwardsCard()}</div><section class="card family-card admin-profile-link" style="margin-top:14px"><div class="section-head"><h2>Dina behörigheter</h2><span class="admin-role-chip">ADMINISTRATÖR</span></div><p style="font-size:10px;color:#899189">Du har full administratörsåtkomst i den lokala förhandsvisningen.</p><button class="primary-button" data-view="admin">Öppna adminpanelen →</button></section><section class="card family-card" style="margin-top:14px"><div class="section-head"><h2>Om den här appen</h2><span class="level-chip">SPARAS PÅ ENHETEN</span></div><p style="font-size:10px;color:#899189;line-height:1.6;margin-bottom:12px">Dina uppdrag, mynt och varelser sparas lokalt i den här webbläsaren. Familjeäventyret är en spelbar prototyp utan inloggning eller anslutning till externa tjänster.</p><button class="filter-tab" id="reset-game">Börja om äventyret</button></section>`}
 function localApproverOptions(){return ['Robin','Sam'].map(name=>`<option value="${esc(name)}">${esc(name)} · admin</option>`).join('')}
 let adminQuickReturn=null, adminQuickMode='', adminQuickBank=false;
 window.setAdminQuickBank=on=>{
@@ -797,7 +901,7 @@ document.addEventListener('keydown',event=>{
  setAdminQuickExpanded(false,{focus:true,animate:true});
 });
 window.matchMedia('(max-width:760px)').addEventListener('change',()=>setAdminQuickExpanded(false));
-function render(){syncAdminQuickNav();window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView&&!(currentView==='admin'&&adminQuickMode==='approvals');b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
+function render(){syncAdminQuickNav();window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const avatarPicker=currentView==='profil'?captureAvatarPicker(root):null;const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restoreAvatarPicker(root,avatarPicker);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView&&!(currentView==='admin'&&adminQuickMode==='approvals');b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
 const modalRoot = document.getElementById('modal-root');
 let appModalReturn = null;
 const modalReturnKeys = [

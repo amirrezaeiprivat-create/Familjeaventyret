@@ -13,6 +13,7 @@ Om `schema.sql` redan har körts ska migrationsfilerna i `migrations/` köras i 
 - E-postkonto, inloggning och e-postbekräftelse.
 - Skapa en familj med ett eget namn eller gå med med en engångsinbjudan.
 - Admininbjudningar och spelarinbjudningar.
+- Spelare väljer en av 24 handritade avatarer under Min profil. Valet sparas på medlemskapet och visas i familjens ranking (`20261206194000_player_avatars.sql`).
 - Medlemmar kan lämna familjen; admins kan ändra roller, ta bort medlemmar eller radera familjen. Serverfunktionerna skyddar den sista adminrollen och familjens åtkomst.
 - Aktuell veckoplan skapas för administratörer när den saknas.
 - Administratörer skapar sysslor och tilldelar dem till valda familjemedlemmar.

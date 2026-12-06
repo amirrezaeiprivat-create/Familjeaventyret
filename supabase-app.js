@@ -360,6 +360,28 @@
   setInterval(() => { if (!document.hidden) refreshBankOnNewDay(); }, 60000);
   window.addEventListener('focus', syncFamilyRole);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncFamilyRole(); });
+  async function loadFamilyMembers(familyId) {
+    const columns='family_id,user_id,display_name,role,xp,tokens,shards,streak,is_active';
+    const load=select=>client.from('family_members').select(select).eq('family_id',familyId).eq('is_active',true);
+    const result=await load(columns+',avatar_key');
+    if(result.error){
+      if(!['42703','PGRST204'].includes(result.error.code)||!/avatar_key/i.test(result.error.message||''))throw result.error;
+      data.avatarAvailable=false;
+      return call(load(columns));
+    }
+    data.avatarAvailable=true;
+    return result.data;
+  }
+  window.saveFamilyPlayerAvatar=async key=>{
+    if(!data.familyId||!data.member||!data.avatarAvailable||window.demoSandbox.active)throw new Error('Avatarvalet är inte tillgängligt.');
+    const {familyId,member}=data;
+    const saved=await call(client.rpc('set_my_player_avatar',{p_family_id:familyId,p_avatar_key:key}));
+    if(saved!==key)throw new Error('Avatarvalet bekräftades inte.');
+    if(data.familyId!==familyId||data.member?.user_id!==member.user_id)return;
+    for(const entry of [data.member,...data.members,...(data.memberProgress||[])]){
+      if(entry.user_id===member.user_id)entry.avatar_key=saved;
+    }
+  };
   async function loadFamilyData() {
     const state = window.gameState;
     if (!state) throw new Error('Spelstatusen kunde inte läsas in. Ladda om sidan.');
@@ -371,7 +393,7 @@
     if (expiryError && !['PGRST202','42883'].includes(expiryError.code)) throw expiryError;
     const [family, members, plans, chores, bankItems, bankReservations, submissions, creatures, creatureEffects, abilityRequests, chestCredits, familyChallenges, weeklyRewards, prizeRows] = await Promise.all([
       call(client.from('families').select('name').eq('id', familyId).single()),
-      call(client.from('family_members').select('family_id,user_id,display_name,role,xp,tokens,shards,streak,is_active').eq('family_id', familyId).eq('is_active', true)),
+      loadFamilyMembers(familyId),
       call(client.from('weekly_plans').select('*').eq('family_id', familyId).in('week_start', [currentWeek, nextWeek])),
       call(client.from('chores').select('*,weekly_plans(*),chore_assignments(user_id,deadline_at,scheduled_for),quest_submissions(*)').eq('family_id', familyId).eq('is_active', true)),
       optionalRows(client.from('chore_bank_items').select('*').eq('family_id', familyId).order('created_at', { ascending: false })),
@@ -1272,6 +1294,10 @@
       } else challengeShelf?.remove();
     }
     setFamilyNameLabels(familyName);
+    const avatarMarkup=window.playerAvatar(data.member.avatar_key);
+    for(const avatar of document.querySelectorAll('.avatar.top-avatar,.sidebar-player .avatar')){
+      if(avatar.innerHTML!==avatarMarkup)avatar.innerHTML=avatarMarkup;
+    }
     document.querySelectorAll('.admin-nav-label,.admin-nav-item,.admin-mobile-item').forEach((el) => { el.hidden = data.member.role !== 'admin'; });
     const greet = document.querySelector('.welcome-row h1');
     if (greet && !greet.textContent.includes(name)) greet.innerHTML = `God morgon, ${escHtml(name)}! <span>☀️</span>`;
@@ -1317,9 +1343,8 @@
       const pending = data.memberProgress.reduce((sum, member) => sum + member.pending, 0);
       const familyMarkup = `<div class="section-head"><h2>Familjen den här veckan</h2><span style="font-size:9px;color:#8c958d">${completed} av ${assigned} godkända${pending ? ` · ${pending} väntar` : ''}</span></div>${data.memberProgress.map((member, index) => {
         const colors = ['#f4e7d8','#f8e5ea','#e7edfa','#e8f2e2'];
-        const avatars = ['🧑','👩','🧒','🧑‍🦱'];
         const percent = member.assigned ? Math.round(member.completed / member.assigned * 100) : 0;
-        return `<div class="member-line"><div class="member-avatar" style="background:${colors[index % colors.length]}">${avatars[index % avatars.length]}</div><b>${escHtml(member.display_name)}</b><div class="tiny-progress"><span style="width:${percent}%;background:${colors[index % colors.length]}"></span></div><small>${member.completed}/${member.assigned}${member.pending ? ` · ${member.pending} väntar` : ''}</small></div>`;
+        return `<div class="member-line"><div class="member-avatar" style="background:${colors[index % colors.length]}">${window.playerAvatar(member.avatar_key)}</div><b>${escHtml(member.display_name)}</b><div class="tiny-progress"><span style="width:${percent}%;background:${colors[index % colors.length]}"></span></div><small>${member.completed}/${member.assigned}${member.pending ? ` · ${member.pending} väntar` : ''}</small></div>`;
       }).join('') || '<p class="admin-muted">Inga familjemedlemmar har lagts till ännu.</p>'}`;
       if (familyToday.dataset.remoteMarkup !== familyMarkup) { familyToday.dataset.remoteMarkup = familyMarkup; familyToday.innerHTML = familyMarkup; }
     }

@@ -98,6 +98,8 @@ const fixture = (mode,width) => {
       const page = await browser.newPage({ viewport: {width,height:844}, hasTouch:width<=760, timezoneId: 'America/New_York' });
       const errors = [];
       const rpc = [];
+      let savedAvatar='explorer';
+      const testRows=()=>{const rows=fixture(mode,width);rows.family_members.find(member=>member.user_id==='a').avatar_key=savedAvatar;return rows;};
       page.on('pageerror', (error) => errors.push(String(error)));
       await page.clock.setFixedTime(new Date(time));
       await page.route('**/*', (route) => {
@@ -105,6 +107,12 @@ const fixture = (mode,width) => {
         if (url === origin + '/mock-rpc') {
           const {name,args}=route.request().postDataJSON();
           rpc.push(name);
+          if(name==='set_my_player_avatar'){
+            assert.deepEqual(args,{p_family_id:'family',p_avatar_key:'fox'});
+            if(rpc.filter(n=>n===name).length===1)return route.fulfill({json:{data:null,error:{message:'Test failure'}}});
+            savedAvatar=args.p_avatar_key;
+            return route.fulfill({json:{data:savedAvatar,error:null}});
+          }
           if(name==='add_current_weekly_chores'){
             assert.equal(args.p_title,'Utkast för veckan');
             assert.equal(args.p_schedule[0].user_id,'p');
@@ -140,7 +148,7 @@ const fixture = (mode,width) => {
         if (!url.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js')) return route.abort();
         return route.fulfill({ contentType: 'text/javascript', body: `
           window.supabase = {createClient() {
-            const rows = ${JSON.stringify(fixture(mode,width))};
+            const rows = ${JSON.stringify(testRows())};
             const session = {user:{id:'a'}};
             return {
               auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange(){}},
@@ -707,8 +715,59 @@ const fixture = (mode,width) => {
       await page.clock.setFixedTime(new Date('2026-12-05T23:00:00Z'));
       await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
       assert.match(await page.locator('.ranking-card .level-chip').innerText(),/6 december/);
+      await page.locator(width<=760?'.top-avatar':'.sidebar-player').click();
+      const picker=page.locator('.profile-avatar-picker');
+      await picker.getByText('Byt avatar',{exact:true}).click();
+      const categories=picker.getByRole('group',{name:'Karaktärskategori'});
+      assert.equal(await picker.locator('.profile-avatar-option').count(),24);
+      assert.equal(await picker.getByRole('radio').count(),6);
+      await categories.getByRole('button',{name:'Djur',exact:true}).click();
+      const fox=picker.getByRole('radio',{name:'Räven',exact:true});
+      assert.equal(await picker.getByRole('radio').count(),6);
+      await fox.check();
+      const preview=page.locator('.profile-big-avatar');
+      assert.equal(await preview.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+      assert.equal(await preview.getAttribute('data-avatar-preview'),'');
+      assert.equal(await page.locator('.top-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'explorer');
+      await fox.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await categories.getByRole('button',{name:'Djur',exact:true}).getAttribute('aria-pressed'),'true');
+      assert.equal(await fox.isChecked(),true);
+      assert.equal(await fox.evaluate(el=>el===document.activeElement),true);
+      assert.equal(await preview.getAttribute('data-avatar-preview'),'');
+      await picker.getByText('Byt avatar',{exact:true}).click();
+      await page.waitForFunction(()=>!document.querySelector('.profile-big-avatar').hasAttribute('data-avatar-preview'));
+      assert.equal(await preview.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'explorer');
+      await picker.getByText('Byt avatar',{exact:true}).click();
+      await categories.getByRole('button',{name:'Djur',exact:true}).click();
+      await fox.check();
+      const saveAvatar=picker.getByRole('button',{name:'Spara avatar',exact:true});
+      await saveAvatar.click();
+      await picker.getByText('Avatarvalet kunde inte sparas. Försök igen.',{exact:true}).waitFor();
+      assert.equal(await preview.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+      assert.equal(await preview.getAttribute('data-avatar-preview'),'');
+      assert.equal(await page.locator('.top-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'explorer');
+      assert.equal(await fox.isChecked(),true);
+      await saveAvatar.click();
+      await picker.getByText('Sparad.',{exact:true}).waitFor();
+      assert.equal(await preview.getAttribute('data-avatar-preview'),null);
+      assert.equal(await page.locator('.profile-big-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+      await page.reload();
+      await page.locator('body.supabase-active').waitFor();
+      await page.locator(width<=760?'.top-avatar':'.sidebar-player').click();
+      assert.equal(await page.locator('.profile-big-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+      await page.clock.setFixedTime(new Date(time));
+      await navigate('ranking');
+      for(const period of ['Dag','Vecka','Säsong']){
+        await page.getByRole('button',{name:period,exact:true}).click();
+        const myRank=page.locator('.ranking-row').filter({hasText:'Testadmin'});
+        assert.equal(await myRank.locator('.rank-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+        const podium=page.locator('.podium-person').filter({hasText:'Testadmin'});
+        if(await podium.count())assert.equal(await podium.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+      }
+      assert.equal(rpc.filter(name=>name==='set_my_player_avatar').length,2);
       assert.deepEqual(errors,[]);
-      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request'].includes(name)),rpc.join(', '));
+      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request','set_my_player_avatar'].includes(name)),rpc.join(', '));
       await page.close();
     }
     console.log('Passed: usability flows at 320, 390 and 1280px.');

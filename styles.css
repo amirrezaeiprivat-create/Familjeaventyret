@@ -1367,3 +1367,45 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 .family-switch > div:nth-child(2) {min-width:0}
 .family-switch [data-family-name],.breadcrumbs [data-family-name] {overflow-wrap:anywhere}
 .breadcrumbs [data-family-name] {margin:0;color:inherit}
+
+/* Original portraits scale from the picker to the leaderboard and profile chip. */
+.profile-avatar-picker{margin-top:16px;border-top:1px solid var(--line);text-align:left}
+.profile-avatar-picker > summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:850;cursor:pointer;list-style:none;color:var(--deep)}
+.profile-avatar-picker > summary::-webkit-details-marker{display:none}
+.profile-avatar-picker > summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:5px}
+.profile-avatar-picker[open] > summary::after{transform:rotate(225deg)}
+.profile-avatar-picker fieldset{margin:0;padding:0;border:0;min-width:0}
+.profile-avatar-picker .avatar-legend{font-size:.77rem;color:var(--muted);margin-bottom:4px}
+.avatar-category-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 9px}
+.avatar-category-tabs .filter-tab{white-space:nowrap;min-width:0;min-height:40px;padding:4px 1px;font-size:.72rem}
+.avatar-category-tabs .filter-tab[aria-pressed="true"]{border-color:var(--deep);color:var(--deep);background:var(--pale);font-weight:850}
+.profile-avatar-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.profile-avatar-option{position:relative;cursor:pointer;min-width:0;text-align:center}
+.profile-avatar-option[hidden]{display:none}
+.profile-avatar-option input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.profile-avatar-tile{min-height:52px;display:grid;place-items:center;border:1px solid var(--line);border-radius:13px;background:var(--card);font-size:clamp(39px,12vw,50px)}
+.profile-avatar-name{display:block;margin:3px 0;overflow-wrap:anywhere;font-size:.68rem;color:var(--muted);font-weight:750}
+.profile-avatar-option input:checked + .profile-avatar-tile{border-color:var(--deep);background:var(--pale);box-shadow:inset 0 0 0 1px var(--deep)}
+.profile-avatar-option input:focus-visible + .profile-avatar-tile,.profile-avatar-picker > summary:focus-visible{outline:2px solid var(--deep);outline-offset:2px}
+.profile-avatar-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.profile-avatar-actions .primary-button{min-height:42px}
+.profile-avatar-actions [role="status"]{font-size:.76rem;color:var(--muted)}
+.player-avatar-glyph{display:inline-grid;width:1em;height:1em;line-height:1;text-indent:0;align-items:center;vertical-align:middle}
+.player-avatar-glyph svg{display:block;width:100%;height:100%}
+.profile-big-avatar:has(.player-avatar-glyph),.rank-avatar:has(.player-avatar-glyph),.member-avatar:has(.player-avatar-glyph),.player-portrait:has(.player-avatar-glyph){background:transparent!important}
+.profile-big-avatar .player-avatar-glyph{font-size:76px}
+.rank-avatar .player-avatar-glyph{font-size:33px}
+.podium-face .player-avatar-glyph{font-size:39px}
+.member-avatar .player-avatar-glyph{font-size:26px}
+.player-portrait .player-avatar-glyph{font-size:38px}
+.top-avatar .player-avatar-glyph,.sidebar-player .player-avatar-glyph{font-size:24px}
+@media(max-width:350px){.avatar-category-tabs .filter-tab{font-size:.65rem}}
+
+/* Stronger silhouettes and a preview without another section in the profile. */
+.player-avatar-character{filter:drop-shadow(0 1.15px 1.15px #17233839)}
+.profile-avatar-tile{min-height:56px;background:#fff;box-shadow:0 2px 0 color-mix(in srgb,var(--line) 75%,transparent)}
+.profile-avatar-option input:checked + .profile-avatar-tile{
+  background:color-mix(in srgb,var(--pale) 80%,#fff);
+  border-color:var(--deep);box-shadow:0 2px 0 var(--deep)
+}
+.profile-big-avatar[data-avatar-preview] .player-avatar-glyph{outline:2px solid color-mix(in srgb,var(--deep) 55%,white);outline-offset:3px;border-radius:20px}
