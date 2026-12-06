@@ -1305,3 +1305,15 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 @media (max-width:760px) {
   .admin-quick-overlay:not([hidden]) { z-index:8; }
 }
+
+#view-root .admin-quick-heading[data-admin-quick-mode="create"][data-quick-assignment="bank"] ~ .admin-section:has(#admin-create-quest) { display:none; }
+#view-root .admin-quick-heading[data-admin-quick-mode="create"][data-quick-assignment="bank"] ~ #admin-chore-bank {
+  display:block;max-width:760px;padding:clamp(14px,3vw,24px);
+}
+.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank :is(.bank-admin-list,.section-head .eyebrow,.section-head .admin-muted) { display:none; }
+.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank .quick-bank-assignee { grid-column:1/-1; }
+.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore > * { grid-column:1/-1; }
+.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore > label:has([name="xp"],[name="tokens"]) { grid-column:span 1; }

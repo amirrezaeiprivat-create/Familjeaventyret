@@ -538,7 +538,14 @@ window.updateNotificationBell=updateNotificationBell;
 window.showNotifications=showNotifications;
 function profileView(){return `<div class="eyebrow">DIN ÄVENTYRARE</div><h1 class="page-title">Min profil</h1><div class="profile-layout"><section class="card profile-card"><div class="profile-big-avatar">🧑🏻‍🚀</div><h2>Alex Lind</h2><p>Nyfiken upptäckare · Medlem i Familjen Rezaei</p><div style="margin:12px auto 0" class="level-chip">NIVÅ 8 · ÄVENTYRARE</div><div class="xp-label" style="margin-top:18px"><span>Nästa nivå</span><b>${state.xp} / ${state.xpNext} XP</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="profile-stats"><div><b>${state.completed.length}</b><small>Uppdrag klara</small></div><div><b>${state.streak}</b><small>Dagars svit</small></div><div><b>${state.creatures.length}</b><small>Vänner</small></div></div></section>${profileAwardsCard()}</div><section class="card family-card admin-profile-link" style="margin-top:14px"><div class="section-head"><h2>Dina behörigheter</h2><span class="admin-role-chip">ADMINISTRATÖR</span></div><p style="font-size:10px;color:#899189">Du har full administratörsåtkomst i den lokala förhandsvisningen.</p><button class="primary-button" data-view="admin">Öppna adminpanelen →</button></section><section class="card family-card" style="margin-top:14px"><div class="section-head"><h2>Om den här appen</h2><span class="level-chip">SPARAS PÅ ENHETEN</span></div><p style="font-size:10px;color:#899189;line-height:1.6;margin-bottom:12px">Dina uppdrag, mynt och varelser sparas lokalt i den här webbläsaren. Familjeäventyret är en spelbar prototyp utan inloggning eller anslutning till externa tjänster.</p><button class="filter-tab" id="reset-game">Börja om äventyret</button></section>`}
 function localApproverOptions(){return ['Robin','Sam'].map(name=>`<option value="${esc(name)}">${esc(name)} · admin</option>`).join('')}
-let adminQuickReturn=null, adminQuickMode='';
+let adminQuickReturn=null, adminQuickMode='', adminQuickBank=false;
+window.setAdminQuickBank=on=>{
+ if(state.role!=='admin'||currentView!=='admin'||adminQuickMode!=='create'||!window.remoteFamily?.familyId||window.demoSandbox?.active)return false;
+ adminQuickBank=Boolean(on);
+ const heading=document.querySelector('[data-admin-quick-mode="create"]');
+ if(heading)heading.dataset.quickAssignment=adminQuickBank?'bank':'person';
+ return true;
+};
 let selectedAdminSection='week', selectedPlanningWeek='week', selectedAdminMore='family';
 const adminSectionGroups={inbox:'inbox',week:'planner',next:'planner',bank:'bank',family:'more',creatures:'more',prizes:'more',tools:'more'};
 const adminRejectionDrafts=new Map();
@@ -617,7 +624,7 @@ function adminView(){
  for(const key of adminRejectionDrafts.keys()) if(!keepKeys.has(key)) adminRejectionDrafts.delete(key);
  const heading=adminQuickMode==='create'?'Lägg till en syssla':adminQuickMode==='next'?'Planera nästa vecka':adminQuickMode==='approvals'?'Godkännanden':'Adminpanel';
  const returnButton=adminQuickMode?`<button class="admin-quick-back" type="button" data-admin-quick-back><span aria-hidden="true">‹</span> Tillbaka</button>`:'';
- return `<div class="admin-heading admin-compact-heading${adminQuickMode?' admin-quick-heading':''}" data-admin-quick-mode="${adminQuickMode}">${returnButton}<h1 class="page-title" tabindex="-1">${heading}</h1></div>
+ return `<div class="admin-heading admin-compact-heading${adminQuickMode?' admin-quick-heading':''}" data-admin-quick-mode="${adminQuickMode}" data-quick-assignment="${adminQuickBank&&adminQuickMode==='create'?'bank':'person'}">${returnButton}<h1 class="page-title" tabindex="-1">${heading}</h1></div>
   ${adminSectionPicker()}
   <section class="card admin-section admin-inbox" aria-labelledby="admin-inbox-title">
    <div class="section-head"><h2 id="admin-inbox-title" tabindex="-1">Sysslor</h2><span class="level-chip">${count} väntar</span></div>
@@ -760,6 +767,7 @@ adminQuickActions?.addEventListener('click',event=>{
  if(choice==='approvals'){openAdminApprovals();return;}
  if(!adminQuickMode)adminQuickReturn={view:currentView,section:selectedAdminSection};
  adminQuickMode=choice==='panel'?'':choice;
+ adminQuickBank=false;
  if(!adminQuickMode)adminQuickReturn=null;
  selectedAdminSection=choice==='create'?'week':choice==='next'?'next':'week';
  if(adminQuickMode)selectedPlanningWeek=selectedAdminSection;

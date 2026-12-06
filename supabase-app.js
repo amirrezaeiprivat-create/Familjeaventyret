@@ -968,6 +968,51 @@
     updateReadinessTaskDialog(readiness);
   }
 
+  const bankAssigneeValue='__sysselbanken__';
+  function decorateQuickBankAssignment(weekForm,bankForm){
+    const quick=document.querySelector('#view-root [data-admin-quick-mode="create"]');
+    const weekSelect=weekForm?.elements.quickAssignee;
+    if(!quick||!weekSelect||!bankForm)return;
+    const bankOption=weekSelect.querySelector('[data-bank-option]')||new Option('Sysselbanken',bankAssigneeValue);
+    if(!bankOption.isConnected){bankOption.dataset.bankOption='';weekSelect.append(bankOption);}
+    if(bankForm.querySelector('[data-quick-bank-assignee]'))return;
+    const label=document.createElement('label');
+    label.className='quick-bank-assignee';
+    label.textContent='Ansvarig';
+    const switcher=document.createElement('select');
+    switcher.dataset.quickBankAssignee='';
+    for(const option of weekSelect.options)switcher.append(option.cloneNode(true));
+    switcher.value=bankAssigneeValue;
+    label.append(switcher);
+    bankForm.elements.title.closest('label').after(label);
+  }
+
+  document.addEventListener('change',event=>{
+    const field=event.target;
+    const quick=document.querySelector('#view-root [data-admin-quick-mode="create"]');
+    if(!quick||data.member?.role!=='admin'||window.demoSandbox.active)return;
+    const week=document.getElementById('admin-create-quest'),bank=document.getElementById('admin-create-bank-chore');
+    if(!week||!bank)return;
+    const toBank=field===week.elements.quickAssignee&&field.value===bankAssigneeValue;
+    const toPerson=field.matches('[data-quick-bank-assignee]')&&field.value!==bankAssigneeValue;
+    if(!toBank&&!toPerson)return;
+    // Keep approval/booking inputs in their original forms; copy only the common title.
+    const source=toBank?week:bank,target=toBank?bank:week;
+    if(source.elements.title.value||!target.elements.title.value)target.elements.title.value=source.elements.title.value;
+    if(toBank){
+      const last=adminDrafts.get(week.id)?.values.get(JSON.stringify(['quickAssignee',0]))?.value||'';
+      field.value=last===bankAssigneeValue?'':last;
+    }else{
+      week.elements.quickAssignee.value=field.value;
+      field.value=bankAssigneeValue;
+    }
+    if(!window.setAdminQuickBank?.(toBank))return;
+    saveAdminDraft(week);
+    saveAdminDraft(bank);
+    const changed=toBank?bank.querySelector('[data-quick-bank-assignee]'):week.elements.quickAssignee;
+    changed?.focus({preventScroll:true});
+  },true);
+
   function decorateAdminForm() {
     const form = document.getElementById('admin-create-quest');
     if (!form) return;
@@ -1160,6 +1205,8 @@
     }
     enhanceWeeklyComposer(form,data.plan);
     enhanceWeeklyComposer(nextWeekCard?.querySelector('#admin-next-week-quest'),data.nextPlan);
+    const bankForm = document.getElementById('admin-create-bank-chore');
+    decorateQuickBankAssignment(form,bankForm);
     adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
     const shortcutMode = document.querySelector('#view-root .admin-quick-heading')?.dataset.adminQuickMode;
     if (shortcutMode==='create'||shortcutMode==='next') {
@@ -2047,6 +2094,12 @@
       try {
         await call(client.rpc('admin_create_chore_bank_listing', { p_family_id: data.familyId, p_title: title, p_description: description, p_xp: xp, p_tokens: tokens, p_difficulty: difficulty, p_required_people: requiredPeople, p_cooldown_days: cooldownDays, p_scheduled_for:values.get('scheduledFor')||null, p_estimated_minutes:Number(values.get('estimatedMinutes')), p_manual:values.get('manualRepublish')==='on' }));
         clearAdminDraft(event.target);
+        const shortcut=document.querySelector('#view-root [data-admin-quick-mode="create"][data-quick-assignment="bank"]');
+        const other=document.getElementById('admin-create-quest');
+        if(shortcut&&other?.elements.title.value.trim()===title){
+          other.elements.title.value='';
+          saveAdminDraft(other);
+        }
         event.target.reset(); event.target.elements.xp.value = '30'; event.target.elements.tokens.value = '15';
         await refresh(); window.showToast?.('Extrasysslan lades i Sysselbanken.');
       } catch (error) { window.showToast?.(error.message || 'Extrasysslan kunde inte sparas.'); }

@@ -123,7 +123,17 @@ const fixture = (mode,width) => {
             assert.deepEqual(args,{p_request_id:'ability-waiting',p_decision:'rejected',p_reason:'Vi behåller uppgiften.'});
           }
           if(name==='submit_chore') assert.equal(args.p_chore_id,'late');
-          if(name==='admin_create_chore_bank_listing') return route.fulfill({json:{data:null,error:{message:'Test: tillfälligt fel'}}});
+          if(name==='admin_create_chore_bank_listing'){
+            if(args.p_title==='Laga mat tillsammans'){
+              assert.equal(args.p_required_people,2);
+              assert.equal(args.p_scheduled_for,'2026-12-06');
+              assert.equal(args.p_estimated_minutes,25);
+              assert.equal(args.p_description,'Laga kvällens middag.');
+              assert.equal(args.p_manual,true);
+              return route.fulfill({json:{data:'test-bank-chore',error:null}});
+            }
+            return route.fulfill({json:{data:null,error:{message:'Test: tillfälligt fel'}}});
+          }
           return route.fulfill({ json: { data: [], error: null } });
         }
         if (url.startsWith(origin + '/')) return route.continue();
@@ -285,7 +295,42 @@ const fixture = (mode,width) => {
         assert.equal(rpc.filter(name=>name==='add_assigned_weekly_chores').length,1);
         await openShortcut('create');
         assert.equal(await create.locator('[name="title"]').inputValue(),'Utkast från snabbmenyn');
-        await create.locator('[name="title"]').fill('');
+        const assignee=create.locator('[name="quickAssignee"]');
+        assert.equal(await assignee.getByRole('option',{name:'Sysselbanken',exact:true}).count(),1);
+        await assignee.selectOption({label:'Sysselbanken'});
+        const quickBank=page.locator('#admin-create-bank-chore');
+        await quickBank.waitFor({state:'visible'});
+        assert.equal(await create.isVisible(),false);
+        assert.equal(await page.locator('#admin-chore-bank .bank-admin-list').isVisible(),false);
+        assert.equal(await quickBank.locator('[name="title"]').inputValue(),'Utkast från snabbmenyn');
+        await quickBank.locator('[name="title"]').fill('Laga mat tillsammans');
+        await quickBank.locator('[name="description"]').fill('Laga kvällens middag.');
+        await quickBank.locator('[name="requiredPeople"]').fill('2');
+        await quickBank.locator('[name="scheduledFor"]').fill('2026-12-06');
+        await quickBank.locator('[name="estimatedMinutes"]').fill('25');
+        assert.equal(await quickBank.locator('[name="scheduledFor"]').evaluate(el=>el.required),true);
+        assert.equal(await quickBank.locator('[name="cooldownDays"]').isVisible(),false);
+        const assignment=quickBank.locator('[data-quick-bank-assignee]');
+        await assignment.selectOption('p');
+        assert.equal(await quickBank.isVisible(),false);
+        assert.equal(await assignee.inputValue(),'p');
+        assert.equal(await create.locator('[name="title"]').inputValue(),'Laga mat tillsammans');
+        await assignee.selectOption({label:'Sysselbanken'});
+        assert.equal(await quickBank.locator('[name="estimatedMinutes"]').inputValue(),'25');
+        await page.evaluate(()=>window.renderGame());
+        assert.equal(await quickBank.isVisible(),true);
+        assert.equal(await quickBank.locator('[name="requiredPeople"]').inputValue(),'2');
+        assert.equal(await assignment.inputValue(),'__sysselbanken__');
+        if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS){
+          await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
+          await shot('Familjeaventyret-admin-tilldela-sysselbanken');
+          await quickBank.locator('[name="requiredPeople"]').scrollIntoViewIfNeeded();
+          await shot('Familjeaventyret-admin-sysselbanken-falt');
+        }
+        await quickBank.getByRole('button',{name:/Lägg i Sysselbanken/}).click();
+        await page.getByText('Extrasysslan lades i Sysselbanken.',{exact:true}).waitFor();
+        assert.equal(await quickBank.locator('[name="title"]').inputValue(),'');
+        assert.equal(await create.locator('[name="title"]').inputValue(),'');
         await openShortcut('panel');
         assert.equal(await page.locator('.admin-inbox').isVisible(),false);
         assert.equal(await page.locator('.creature-ability-requests').isVisible(),false);
