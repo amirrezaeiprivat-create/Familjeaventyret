@@ -173,6 +173,12 @@ const fixture = (mode,width) => {
         await trigger.press('Enter');
         assert.equal(await trigger.getAttribute('aria-expanded'),'true');
         assert.equal(await shortcuts.locator('[data-admin-shortcut="create"]').evaluate(el=>el===document.activeElement),true);
+        const motion=await shortcuts.locator('button').evaluateAll(nodes=>nodes.map(el=>{
+          const style=getComputedStyle(el);
+          return {name:style.animationName,ms:1000*(parseFloat(style.animationDelay)+parseFloat(style.animationDuration))};
+        }));
+        assert.ok(motion.every(item=>item.name==='admin-shortcut-open'&&item.ms>=150&&item.ms<200));
+        await shortcuts.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
         const box=await page.locator('.mobile-nav').boundingBox();
         assert.equal(await shortcuts.locator('button:visible').count(),4);
         const choices=await shortcuts.locator('button').evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom};}));
@@ -218,6 +224,12 @@ const fixture = (mode,width) => {
         await trigger.tap();
         assert.equal(await trigger.getAttribute('aria-expanded'),'false');
         assert.deepEqual(await focusStyle(),{frame:'none',icon:'none'});
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await trigger.tap();
+        assert.equal(await shortcuts.isVisible(),true);
+        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).animationName==='none')));
+        await trigger.tap();
+        await page.emulateMedia({reducedMotion:'no-preference'});
         await openShortcut('create');
         const create=page.locator('#admin-create-quest');
         await create.waitFor({state:'visible'});
