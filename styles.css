@@ -1239,12 +1239,24 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   .admin-quick-fan [data-admin-shortcut="panel"] { --open-delay:42ms; }
   .admin-quick-fan [data-admin-shortcut="create"] { --open-delay:58ms; }
   @keyframes admin-shortcut-open {
-    0% { opacity:0; transform:translate(calc(-50% - var(--offset)),calc(var(--rise) + 52px)) scale(.48); }
+    0% { opacity:var(--quick-start-opacity,0); transform:var(--quick-start-transform,translate(calc(-50% - var(--offset)),calc(var(--rise) + 52px)) scale(.48)); }
     19% { opacity:.9; }
     73% { opacity:1; transform:translateX(-50%) scale(1.13); }
     100% { opacity:1; transform:translateX(-50%) scale(1); }
   }
-  @keyframes admin-shortcut-backdrop { from { opacity:0; } to { opacity:1; } }
+  @keyframes admin-shortcut-backdrop { from { opacity:var(--quick-start-opacity,0); } to { opacity:1; } }
+  .admin-quick-overlay[data-closing]:not([hidden]) { pointer-events:none;animation:admin-shortcut-backdrop-out 340ms ease-in both; }
+  .admin-quick-overlay[data-closing]:not([hidden]) .admin-quick-fan button {
+    pointer-events:none;animation:admin-shortcut-close 285ms cubic-bezier(.49,0,.7,.5) var(--close-delay,0ms) both;
+  }
+  .admin-quick-fan [data-admin-shortcut="panel"] { --close-delay:16ms; }
+  .admin-quick-fan [data-admin-shortcut="next"] { --close-delay:32ms; }
+  .admin-quick-fan [data-admin-shortcut="approvals"] { --close-delay:52ms; }
+  @keyframes admin-shortcut-close {
+    from { opacity:var(--quick-start-opacity,1);transform:var(--quick-start-transform,translateX(-50%) scale(1)); }
+    to { opacity:0;transform:translate(calc(-50% - var(--offset)),calc(var(--rise) + 52px)) scale(.48); }
+  }
+  @keyframes admin-shortcut-backdrop-out { from { opacity:var(--quick-start-opacity,1); } to { opacity:0; } }
   .admin-quick-fan button > span { display:grid;place-items:center; }
   .admin-quick-fan [data-admin-shortcut="approvals"] { --offset:0px;--rise:9px; }
   .admin-quick-fan [data-admin-shortcut="create"] { --offset:0px;--rise:89px;background:#316eaf;color:#fff;border-color:#235d99;box-shadow:inset 0 -3px 0 #23598f,0 5px 13px #234d7b45; }
@@ -1264,7 +1276,10 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   .admin-quick-overlay:not([hidden]) .admin-quick-fan button {
     animation:admin-shortcut-fade 170ms ease-out both;
   }
-  @keyframes admin-shortcut-fade { from { opacity:0; } to { opacity:1; } }
+  .admin-quick-overlay[data-closing]:not([hidden]) { animation-duration:150ms; }
+  .admin-quick-overlay[data-closing]:not([hidden]) .admin-quick-fan button { animation:admin-shortcut-fade-out 150ms ease-in both; }
+  @keyframes admin-shortcut-fade { from { opacity:var(--quick-start-opacity,0); } to { opacity:1; } }
+  @keyframes admin-shortcut-fade-out { from { opacity:var(--quick-start-opacity,1); } to { opacity:0; } }
 }
 .admin-quick-unavailable { padding:10px 12px;border-radius:12px;background:var(--pale);color:var(--ink);font-size:13px;font-weight:720; }
 #view-root .admin-quick-heading {

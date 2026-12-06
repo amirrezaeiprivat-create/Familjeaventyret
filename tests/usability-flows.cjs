@@ -214,6 +214,9 @@ const fixture = (mode,width) => {
         await page.keyboard.press('Escape');
         assert.equal(await trigger.getAttribute('aria-expanded'),'false');
         assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+        assert.equal(await shortcuts.evaluate(el=>el.inert&&el.hasAttribute('data-closing')&&!el.hidden),true);
+        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).animationName==='admin-shortcut-close')));
+        await shortcuts.waitFor({state:'hidden',timeout:1500});
         const focusStyle=()=>trigger.evaluate(el=>({
           frame:getComputedStyle(el).outlineStyle,
           icon:getComputedStyle(el.querySelector('.mobile-nav-icon')).outlineStyle
@@ -229,6 +232,18 @@ const fixture = (mode,width) => {
         await trigger.tap();
         assert.equal(await trigger.getAttribute('aria-expanded'),'false');
         assert.deepEqual(await focusStyle(),{frame:'none',icon:'none'});
+        await page.evaluate(()=>{
+          const control=document.querySelector('.admin-quick-trigger');
+          // Reopen while closing; a previous end event must not hide the reopened menu.
+          control.click();
+          document.getElementById('admin-quick-actions').dispatchEvent(new AnimationEvent('animationend',{animationName:'admin-shortcut-backdrop-out',bubbles:true}));
+        });
+        assert.equal(await shortcuts.evaluate(el=>!el.hasAttribute('data-closing')&&!el.inert),true);
+        await page.waitForTimeout(425);
+        assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+        assert.equal(await shortcuts.isVisible(),true);
+        await trigger.tap();
+        await shortcuts.waitFor({state:'hidden',timeout:1500});
         await page.emulateMedia({reducedMotion:'reduce'});
         await trigger.tap();
         assert.equal(await shortcuts.isVisible(),true);
@@ -238,6 +253,11 @@ const fixture = (mode,width) => {
           return style.animationName==='admin-shortcut-fade'&&animation?.effect.getKeyframes().every(k=>!k.transform);
         })));
         await trigger.tap();
+        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>{
+          const animation=el.getAnimations().find(a=>a.animationName==='admin-shortcut-fade-out');
+          return animation?.effect.getKeyframes().every(k=>!k.transform);
+        })));
+        await shortcuts.waitFor({state:'hidden',timeout:1500});
         await page.emulateMedia({reducedMotion:'no-preference'});
         await openShortcut('create');
         const create=page.locator('#admin-create-quest');

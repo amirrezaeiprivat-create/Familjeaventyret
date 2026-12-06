@@ -670,13 +670,48 @@ function restorePlayerFilterFocus(root,snapshot){
 }
 const adminQuickTrigger=document.querySelector('.admin-quick-trigger');
 const adminQuickActions=document.getElementById('admin-quick-actions');
-function setAdminQuickExpanded(open,{focus=false}={}){
+const adminQuickIsOpen=()=>adminQuickTrigger?.getAttribute('aria-expanded')==='true';
+let adminQuickCloseTimer=0;
+function finishAdminQuickClose(){
+ if(!adminQuickActions||adminQuickIsOpen())return;
+ clearTimeout(adminQuickCloseTimer);
+ adminQuickActions.hidden=true;
+ adminQuickActions.removeAttribute('data-closing');
+}
+function setAdminQuickExpanded(open,{focus=false,animate=false}={}){
  if(!adminQuickTrigger||!adminQuickActions) return;
  if(open&&(state.role!=='admin'||document.querySelector('dialog[open]')))return;
- adminQuickActions.hidden=!open;
+ if(!open&&animate&&!adminQuickIsOpen())return;
+ const closing=!open&&animate&&!adminQuickActions.hidden;
+ const resuming=open&&adminQuickActions.hasAttribute('data-closing');
+ clearTimeout(adminQuickCloseTimer);
+ // Start an interrupted animation from its current pose instead of jumping to an endpoint.
+ const elements=[adminQuickActions,...adminQuickActions.querySelectorAll('[data-admin-shortcut]')];
+ const snapshot=closing||resuming?elements.map(el=>{
+  const style=getComputedStyle(el);
+  return [style.opacity,style.transform];
+ }):null;
+ for(const [index,el] of elements.entries()){
+  el.style.removeProperty('--quick-start-opacity');
+  el.style.removeProperty('--quick-start-transform');
+  if(snapshot){
+   el.style.setProperty('--quick-start-opacity',snapshot[index][0]);
+   el.style.setProperty('--quick-start-transform',snapshot[index][1]);
+  }
+ }
+ if(!open&&(focus||adminQuickActions.contains(document.activeElement)))adminQuickTrigger.focus({preventScroll:true});
+ adminQuickActions.inert=!open;
+ adminQuickActions.toggleAttribute('data-closing',closing);
+ adminQuickActions.hidden=!open&&!closing;
  adminQuickTrigger.setAttribute('aria-expanded',String(open));
- if(focus)(open?adminQuickActions.querySelector('button:not([hidden])'):adminQuickTrigger).focus({preventScroll:true});
+ if(open&&focus)adminQuickActions.querySelector('button:not([hidden])')?.focus({preventScroll:true});
+ if(closing)adminQuickCloseTimer=window.setTimeout(finishAdminQuickClose,390);
 }
+adminQuickActions?.addEventListener('animationend',event=>{
+ if(event.target!==adminQuickActions||event.animationName!=='admin-shortcut-backdrop-out')return;
+ if(adminQuickActions.getAnimations?.().some(a=>a.animationName===event.animationName&&a.playState==='running'))return;
+ finishAdminQuickClose();
+});
 function syncAdminQuickNav(){
  const admin=state.role==='admin';
  if(adminQuickTrigger)adminQuickTrigger.hidden=!admin;
@@ -713,12 +748,13 @@ function focusAdminDestination(){
 adminQuickTrigger?.addEventListener('pointerdown',()=>adminQuickTrigger.setAttribute('data-pointer-focus',''));
 for(const event of ['blur','keydown'])adminQuickTrigger?.addEventListener(event,()=>adminQuickTrigger.removeAttribute('data-pointer-focus'));
 adminQuickTrigger?.addEventListener('click',event=>{
- const open=adminQuickActions.hidden;
- setAdminQuickExpanded(open,{focus:open&&event.detail===0});
+ const open=!adminQuickIsOpen();
+ setAdminQuickExpanded(open,{focus:event.detail===0,animate:true});
 });
 adminQuickActions?.addEventListener('click',event=>{
  const shortcut=event.target.closest('[data-admin-shortcut]');
- if(!shortcut){setAdminQuickExpanded(false,{focus:event.detail===0});return;}
+ if(!adminQuickIsOpen())return;
+ if(!shortcut){setAdminQuickExpanded(false,{focus:event.detail===0,animate:true});return;}
  if(state.role!=='admin'||shortcut.hidden)return;
  const choice=shortcut.dataset.adminShortcut;
  if(choice==='approvals'){openAdminApprovals();return;}
@@ -732,9 +768,9 @@ adminQuickActions?.addEventListener('click',event=>{
  render();focusAdminDestination();
 });
 document.addEventListener('keydown',event=>{
- if(event.key!=='Escape'||adminQuickActions?.hidden)return;
+ if(event.key!=='Escape'||!adminQuickIsOpen()||document.querySelector('dialog[open]'))return;
  event.preventDefault();
- setAdminQuickExpanded(false,{focus:true});
+ setAdminQuickExpanded(false,{focus:true,animate:true});
 });
 window.matchMedia('(max-width:760px)').addEventListener('change',()=>setAdminQuickExpanded(false));
 function render(){syncAdminQuickNav();window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView&&!(currentView==='admin'&&adminQuickMode==='approvals');b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
