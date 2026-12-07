@@ -86,7 +86,7 @@ const mockClient = `
         await game.locator('.quests-page-head').waitFor({timeout:5000});
         await game.locator('body').evaluate(el => {
           el.dataset.orientationSentinel='original';
-          el.ownerDocument.defaultView.scrollTo(0,70);
+          el.ownerDocument.defaultView.scrollTo({top:70,behavior:'instant'});
         });
         if (name==='iPhone'&&process.env.PHONE_PREVIEW_DIR) {
           await snapshot('staende',w,h);
@@ -103,6 +103,22 @@ const mockClient = `
           })),original);
           assert.equal(await game.locator('body').getAttribute('data-orientation-sentinel'),'original');
           await game.locator('.quests-page-head').waitFor({timeout:5000});
+          await game.locator('body').evaluate(el => el.ownerDocument.defaultView.scrollTo({top:70,behavior:'instant'}));
+          const scrollY = () => game.locator('body').evaluate(el => el.ownerDocument.defaultView.scrollY);
+          const previousScroll = await scrollY();
+          assert.ok(previousScroll > 0);
+          // Simulate browser bars taking some of the physical landscape area.
+          await resize(h-38,w-38,type,angle);
+          await page.waitForFunction(() => Number(document.querySelector('#phone-app').style.getPropertyValue('--portrait-scale')) < 1);
+          const smaller = await host.boundingBox();
+          assert.ok(smaller.x>=-1 && smaller.y>=-1 && smaller.x+smaller.width<=h-37 && smaller.y+smaller.height<=w-37);
+          assert.deepEqual(await game.locator('body').evaluate(el => ({
+            width:el.ownerDocument.defaultView.innerWidth, height:el.ownerDocument.defaultView.innerHeight
+          })),original);
+          assert.equal(await scrollY(),previousScroll);
+          await resize(h,w,type,angle);
+          await page.waitForFunction(() => Number(document.querySelector('#phone-app').style.getPropertyValue('--portrait-scale'))===1);
+          assert.equal(await scrollY(),previousScroll);
           if(name==='iPhone'&&angle===90&&process.env.PHONE_PREVIEW_DIR){
             await snapshot('vriden',h,w);
           }
@@ -124,6 +140,6 @@ const mockClient = `
     }
     const manifest=await (await fetch(origin+'/manifest.webmanifest')).json();
     assert.equal(manifest.orientation,'portrait-primary');
-    console.log('Passed: same live view through both 90° turns, tappable nav, keyboard, desktop and tablet.');
+    console.log('Passed: same live view through both 90° turns, tappable nav, scroll at reduced viewport, keyboard, desktop and tablet.');
   } finally { await browser?.close(); server.kill(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

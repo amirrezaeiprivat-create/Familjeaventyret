@@ -28,20 +28,45 @@
     history.replaceState(history.state, '', location.pathname);
   }
   frame.src = game.href;
+  const stage = frame.parentElement;
+  const root = document.documentElement;
+  let portrait;
+  let pendingUpdate = 0;
   const update = () => {
+    pendingUpdate = 0;
+    const availableWidth = stage.clientWidth;
+    const availableHeight = stage.clientHeight;
+    if (!availableWidth || !availableHeight) return;
     const isLandscape = matchMedia('(orientation: landscape)').matches;
     const screenAngle = typeof window.orientation === 'number' ? window.orientation : screen.orientation?.angle;
     const sideways = (screenAngle == null || Math.abs(screenAngle % 180) === 90) && isLandscape;
     if (!sideways) {
-      document.documentElement.removeAttribute('data-phone-turn');
-    } else {
-      const angle = ((Number(screenAngle ?? 90) % 360) + 360) % 360;
-      document.documentElement.dataset.phoneTurn = angle === 270 ? 'right' : 'left';
+      // A keyboard or other transient UI can shorten the portrait viewport.
+      // Keep the largest known height at this width for the next turn.
+      if (!isLandscape && availableHeight > availableWidth) {
+        const height = portrait?.width === availableWidth ? Math.max(portrait.height, availableHeight) : availableHeight;
+        portrait = { width: availableWidth, height };
+      }
+      root.removeAttribute('data-phone-turn');
+      return;
     }
+    const angle = ((Number(screenAngle ?? 90) % 360) + 360) % 360;
+    // Keep the same reading/scroll layout even if bars or safe areas leave
+    // less room while sideways. Scale the frame without resizing its document.
+    const size = portrait ?? { width: Math.min(screen.width, screen.height), height: availableWidth };
+    const scale = Math.min(1, availableWidth / size.height, availableHeight / size.width);
+    frame.style.setProperty('--portrait-width', size.width + 'px');
+    frame.style.setProperty('--portrait-height', size.height + 'px');
+    frame.style.setProperty('--portrait-scale', String(scale));
+    root.dataset.phoneTurn = angle === 270 ? 'right' : 'left';
   };
-  window.addEventListener('orientationchange', update);
-  window.addEventListener('resize', update);
-  window.addEventListener('pageshow', update);
-  screen.orientation?.addEventListener?.('change', update);
+  const scheduleUpdate = () => {
+    if (!pendingUpdate) pendingUpdate = requestAnimationFrame(update);
+  };
+  window.addEventListener('orientationchange', scheduleUpdate);
+  window.addEventListener('resize', scheduleUpdate);
+  window.addEventListener('pageshow', scheduleUpdate);
+  screen.orientation?.addEventListener?.('change', scheduleUpdate);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(scheduleUpdate).observe(stage);
   update();
 })();

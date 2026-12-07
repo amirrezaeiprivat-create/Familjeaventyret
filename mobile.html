@@ -8,15 +8,15 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     html,body{height:100%;margin:0;overflow:hidden;background:#f7f8f3}
-    .phone-window{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden;container-type:size}
+    .phone-window{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
     #phone-app{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
-    [data-phone-turn] #phone-app{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(var(--phone-turn))}
+    [data-phone-turn] #phone-app{inset:auto;left:50%;top:50%;width:var(--portrait-width);height:var(--portrait-height);transform:translate(-50%,-50%) rotate(var(--phone-turn)) scale(var(--portrait-scale))}
     [data-phone-turn="right"]{--phone-turn:90deg}
     [data-phone-turn="left"]{--phone-turn:-90deg}
   </style>
 </head>
 <body>
   <div class="phone-window"><iframe id="phone-app" title="Familjeäventyret"></iframe></div>
-  <script src="phone-orientation.js?v=sideways-2"></script>
+  <script src="phone-orientation.js?v=sideways-3"></script>
 </body>
 </html>
