@@ -1661,11 +1661,11 @@
     const markNotifications = event.target.closest('[data-mark-notifications-read]');
     if (markNotifications && data.member && data.familyId && !window.demoSandbox.active) {
       event.preventDefault(); event.stopImmediatePropagation();
-      if (markNotifications.disabled) return;
-      markNotifications.disabled = true;
+      if (markNotifications.getAttribute('aria-disabled')==='true') return;
+      markNotifications.setAttribute('aria-disabled','true');
       const familyId=data.familyId,userId=data.member.user_id;
       const ids=window.gameState.notifications.filter((n)=>!n.readAt&&n.id).map((n)=>n.id);
-      if (!ids.length) { markNotifications.disabled=false; return; }
+      if (!ids.length) { markNotifications.removeAttribute('aria-disabled'); return; }
       try {
         try { await call(client.rpc('mark_family_notifications_read',{p_family_id:familyId,p_notification_ids:ids})); }
         catch (error) {
@@ -1683,7 +1683,7 @@
         window.showNotifications?.({existingOnly:true});
       } catch {
         window.showToast?.('Nyheterna kunde inte markeras som lästa. Försök igen.');
-      } finally { markNotifications.disabled=false; }
+      } finally { markNotifications.removeAttribute('aria-disabled'); }
       return;
     }
     const readinessTasks = event.target.closest('[data-week-readiness-tasks]');

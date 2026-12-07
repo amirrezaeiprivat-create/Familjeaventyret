@@ -647,7 +647,7 @@ function showNotifications({ existingOnly=false }={}){
   const item=document.createElement('dialog');
   item.className='modal notifications-dialog notice-inbox';
   item.setAttribute('aria-labelledby','notifications-title');
-  item.innerHTML=`<button type="button" class="modal-close" data-notifications-close aria-label="Stäng aviseringar" autofocus>${uiIcon('close')}</button><h2 id="notifications-title">Aviseringar</h2><div class="notice-inbox-body"></div>`;
+  item.innerHTML=`<header class="notice-inbox-header"><h2 id="notifications-title">Aviseringar</h2><button type="button" class="modal-close" data-notifications-close aria-label="Stäng aviseringar" autofocus>${uiIcon('close')}</button></header><div class="notice-view-switch" role="group" aria-label="Typ av avisering"></div><div class="notice-inbox-body"></div>`;
   root.append(item);
   dialog=item;
   dialog.addEventListener('close',()=>{
@@ -662,23 +662,48 @@ function showNotifications({ existingOnly=false }={}){
     const bounds=dialog.getBoundingClientRect();
     if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom) dialog.close();
    }
+   const view=event.target.closest('[data-notice-view]');
+   if(view&&dialog.dataset.noticeView!==view.dataset.noticeView){
+    dialog.dataset.noticeView=view.dataset.noticeView;
+    showNotifications({existingOnly:true});
+   }
    const action=event.target.closest('[data-notification-action]');
    if(action) navigateFromNotice(action,dialog);
   });
  }
- const canMark=notices.some(n=>!n.readAt);
+ const isAdmin=state.role==='admin';
+ const unread=notices.filter(n=>!n.readAt).length;
+ if(!dialog.open&&!existingOnly) dialog.dataset.noticeView=isAdmin&&actions.length?'actions':'news';
+ const view=isAdmin&&dialog.dataset.noticeView==='actions'?'actions':'news';
+ const switcher=dialog.querySelector('.notice-view-switch');
+ switcher.hidden=!isAdmin;
+ const labels=[['actions','Behöver svar',actions.length],['news','Senaste nytt',unread]];
+ if(!switcher.childElementCount) switcher.innerHTML=labels.map(([key,label])=>`<button type="button" data-notice-view="${key}"><span>${label}</span><small hidden aria-hidden="true"></small></button>`).join('');
+ for(const [key,label,count] of labels){
+  const button=switcher.querySelector(`[data-notice-view="${key}"]`);
+  button.setAttribute('aria-pressed',String(key===view));
+  button.setAttribute('aria-label',count?`${label}, ${count} ${key==='actions'?'väntar':count===1?'oläst':'olästa'}`:label);
+  const badge=button.querySelector('small');
+  badge.hidden=!count;
+  badge.textContent=String(count);
+ }
  const body=dialog.querySelector('.notice-inbox-body');
- const markup=`<section class="notice-inbox-section" aria-labelledby="needs-answer-title"><h3 id="needs-answer-title">Behöver svar <small>${actions.length}</small></h3>${actions.length?actions.map(a=>`<button class="notice-row notice-action" type="button" data-notification-action="${esc(a.kind)}" data-action-id="${esc(a.id)}"><span aria-hidden="true">${uiIcon(a.kind==='ability'?'sparkle':'check')}</span><span class="notice-action-text"><b>${esc(a.title||'Uppdrag')}</b><small>${esc([a.by,dateForNotice(a.at)].filter(Boolean).join(' · '))}</small></span><span class="notice-action-link" aria-hidden="true">Visa ›</span></button>`).join(''):'<p>Inget behöver svar just nu.</p>'}</section>
-  <section class="notice-inbox-section" aria-labelledby="latest-news-title"><h3 id="latest-news-title">Senaste nytt</h3>${canMark?'<button type="button" class="filter-tab notice-mark-read" data-mark-notifications-read>Markera nyheter som lästa</button>':''}${notices.length?notices.map(n=>`<div class="notice-row"${n.readAt?'':' data-unread'}><span aria-hidden="true">${uiIcon('sparkle')}</span><div><b>${esc(n.message)}</b><small>${n.readAt?'':'Oläst · '}${esc(dateForNotice(n.createdAt))}</small></div></div>`).join(''):'<p>Inga nyheter ännu.</p>'}</section>`;
- // Keep keyboard position when an update replaces a row.
+ const empty=(icon,title,detail)=>`<div class="notice-empty"><span aria-hidden="true">${uiIcon(icon)}</span><b>${title}</b><p>${detail}</p></div>`;
+ const markup=view==='actions'
+  ? `<section class="notice-inbox-section" aria-label="Behöver svar">${actions.length?actions.map(a=>`<button class="notice-row notice-action" type="button" data-notification-action="${esc(a.kind)}" data-action-id="${esc(a.id)}"><span aria-hidden="true">${uiIcon(a.kind==='ability'?'sparkle':'check')}</span><span class="notice-action-text"><b>${esc(a.title||'Uppdrag')}</b><small>${esc([a.by,dateForNotice(a.at)].filter(Boolean).join(' · '))}</small></span><span class="notice-action-link" aria-hidden="true">›</span></button>`).join(''):empty('check','Allt är ikapp','Inget behöver svar just nu.')}</section>`
+  : `<section class="notice-inbox-section" aria-labelledby="latest-news-title"><div class="notice-news-heading"><h3 id="latest-news-title" tabindex="-1">Senaste nytt</h3>${unread?'<button type="button" class="notice-mark-read" data-mark-notifications-read>Markera som läst</button>':''}</div>${notices.length?notices.map(n=>`<div class="notice-row"${n.readAt?'':' data-unread'}><span aria-hidden="true">${uiIcon('sparkle')}</span><div><b>${esc(n.message)}</b><small>${n.readAt?'':'Oläst · '}${esc(dateForNotice(n.createdAt))}</small></div></div>`).join(''):empty('sparkle','Inga nyheter ännu','Nya händelser i familjen visas här.')}</section>`;
+ // Keep the open view and keyboard position when live data updates.
  if(body._noticeMarkup!==markup){
   const active=body.contains(document.activeElement)?document.activeElement:null;
+  const scroll=body.dataset.noticeView===view?body.scrollTop:0;
   body.innerHTML=markup;
   body._noticeMarkup=markup;
+  body.dataset.noticeView=view;
+  body.scrollTop=scroll;
   if(active){
-   const next=active.hasAttribute('data-mark-notifications-read')?body.querySelector('[data-mark-notifications-read]')
+   const next=active.hasAttribute('data-mark-notifications-read')?(body.querySelector('[data-mark-notifications-read]')||body.querySelector('#latest-news-title'))
     :Array.from(body.querySelectorAll('[data-notification-action]')).find(el=>el.dataset.actionId===active.dataset.actionId&&el.dataset.notificationAction===active.dataset.notificationAction);
-   (next||dialog.querySelector('[data-notifications-close]')).focus({preventScroll:true});
+   (next||(isAdmin?switcher.querySelector('[aria-pressed="true"]'):null)||dialog.querySelector('[data-notifications-close]')).focus({preventScroll:true});
   }
  }
  if(!dialog.open&&!existingOnly){dialog.showModal();dialog.querySelector('[data-notifications-close]').focus({preventScroll:true});}
