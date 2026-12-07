@@ -546,6 +546,19 @@ const fixture = (mode,width) => {
       assert.equal(await page.evaluate(()=>window.scrollY),0);
       assert.equal(await page.getByRole('heading',{name:'Familjeranking',exact:true}).evaluate(el=>el===document.activeElement),true);
       await navigate('varelser');
+      const creatureShortcuts=page.getByRole('navigation',{name:'Genvägar i Varelser'});
+      const chestsJump=creatureShortcuts.getByRole('button',{name:'Kistor',exact:true});
+      await chestsJump.focus();
+      await chestsJump.press('Enter');
+      assert.equal(await page.locator('#chest-shop-title').evaluate(el=>el===document.activeElement),true);
+      await creatureShortcuts.getByRole('button',{name:'Varelsebibliotek',exact:true}).click();
+      assert.equal(await page.locator('.creature-library').evaluate(el=>el.open),true);
+      assert.equal(await page.locator('.creature-library > summary').evaluate(el=>el===document.activeElement),true);
+      await page.locator('.creature-library > summary').click();
+      if(width!==320 && process.env.POLISH_SHOTS){
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+        await page.screenshot({path:process.env.POLISH_SHOTS+'/Varelser-'+width+'.png'});
+      }
       if(width===390 && process.env.SCREENSHOT_PREFIX){
         await page.locator('.shop-card').scrollIntoViewIfNeeded();
         await page.locator('.shop-card').screenshot({path:process.env.SCREENSHOT_PREFIX+'-kistor.png'});
@@ -596,11 +609,21 @@ const fixture = (mode,width) => {
       assert.match(await seasonPrize.innerText(),/Familjen har inte valt något pris än/);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
+      if(width!==320 && process.env.POLISH_SHOTS){
+        await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+        await page.screenshot({path:process.env.POLISH_SHOTS+'/Uppdrag-'+width+'.png'});
+      }
       const statusFilter=page.locator('.quest-status-filters [aria-pressed="false"]').first();
       await statusFilter.focus();
       await page.evaluate(()=>window.renderGame());
       assert.equal(await statusFilter.evaluate(el=>el===document.activeElement),true);
+      const difficultyPanel=page.locator('.quest-difficulty-tools');
+      assert.equal(await difficultyPanel.evaluate(el=>el.open),false);
+      const difficultySummary=difficultyPanel.locator('summary');
+      await difficultySummary.focus();
+      await difficultySummary.press('Enter');
       const difficulty=page.locator('.quest-difficulty-filters [aria-pressed="false"]').first();
+      assert.equal(await difficulty.isVisible(),true);
       await difficulty.focus();
       await page.evaluate(()=>window.renderGame());
       assert.equal(await difficulty.evaluate(el=>el===document.activeElement),true);
@@ -757,7 +780,9 @@ const fixture = (mode,width) => {
       if(width===390 && process.env.SCREENSHOT_PREFIX){
         await past.screenshot({path:process.env.SCREENSHOT_PREFIX+'-tidigare-inskick.png'});
       }
+      if(!await difficultyPanel.evaluate(el=>el.open))await difficultySummary.click();
       await page.locator('.quest-difficulty-filters [data-filter="Svår"]').click();
+      assert.match(await difficultySummary.innerText(),/Svår/);
       assert.equal(await past.count(),0);
       assert.match(await results.innerText(),/Inga uppdrag matchar/);
       await page.locator('.quest-difficulty-filters [data-filter="Alla"]').click();

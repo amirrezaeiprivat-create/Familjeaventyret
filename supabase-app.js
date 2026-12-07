@@ -1404,9 +1404,9 @@
     }
     const aboutCard = [...document.querySelectorAll('#view-root .family-card')].find((card) => card.querySelector('h2')?.textContent.includes('Om den här appen'));
     const about = aboutCard?.querySelector('.level-chip');
-    if (about && about.textContent.includes('ENHETEN')) about.textContent = 'SUPABASE';
+    if (about && about.textContent.includes('ENHETEN')) about.textContent = 'Familjekonto';
     const aboutText = aboutCard?.querySelector('p');
-    const syncedText = 'Familjens konton, veckosysslor och godkännanden sparas i den gemensamma databasen.';
+    const syncedText = 'Familjens uppdrag, mynt och varelser synkas mellan era enheter.';
     if (aboutText && aboutText.textContent.includes('sparas lokalt') && aboutText.textContent !== syncedText) aboutText.textContent = syncedText;
     if (document.querySelector('#view-root .profile-layout') && !document.getElementById('family-settings-card')) {
       const adminCount = data.members.filter((member) => member.role === 'admin').length;
