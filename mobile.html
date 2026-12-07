@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f7f8f3" />
+  <title>Familjeäventyret</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    html,body{height:100%;margin:0;overflow:hidden;background:#f7f8f3}
+    .phone-window{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden;container-type:size}
+    #phone-app{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
+    [data-phone-turn] #phone-app{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;transform:translate(-50%,-50%) rotate(var(--phone-turn))}
+    [data-phone-turn="right"]{--phone-turn:90deg}
+    [data-phone-turn="left"]{--phone-turn:-90deg}
+  </style>
+</head>
+<body>
+  <div class="phone-window"><iframe id="phone-app" title="Familjeäventyret"></iframe></div>
+  <script src="phone-orientation.js?v=sideways-1"></script>
+</body>
+</html>

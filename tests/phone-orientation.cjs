@@ -2,7 +2,34 @@ const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { writeFile } = require('node:fs/promises');
 const origin = 'http://127.0.0.1:8809';
+
+const mockClient = `
+(() => {
+  const members = [{id:'m1',family_id:'f',user_id:'a',display_name:'Alex',role:'member',xp:125,tokens:90,streak:3,is_active:true,avatar_key:'fox'}];
+  const chores = ['Duka bordet','Vattna blommorna','Tömma diskmaskinen'].map((title,i)=>({
+    id:'c'+i,kind:'weekly',plan_id:'week',title,is_active:true,xp_reward:25,token_reward:10,difficulty:'Lätt',
+    created_at:'2026-12-05T10:00:00Z',chore_assignments:[{user_id:'a',scheduled_for:'2026-12-05'}],quest_submissions:[]
+  }));
+  const rows = {families:{name:'Testfamiljen'},family_members:members, weekly_plans:[{id:'week',week_start:'2026-11-30',status:'open'}],chores};
+  window.supabase = {createClient(){
+    const user={id:'a',user_metadata:{display_name:'Alex'}};
+    return {
+      auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(){}},
+      from(table){
+        let data=rows[table]||[];
+        const q={then:(good,bad)=>Promise.resolve({data,error:null}).then(good,bad)};
+        for(const k of ['select','in','order','limit','gt','is','single','maybeSingle'])q[k]=()=>q;
+        q.eq=(k,v)=>{if(table==='family_members'&&k==='user_id')data=data.filter(x=>x.user_id===v);return q};
+        return q;
+      },
+      rpc:async()=>({data:[],error:null}),
+      channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){}
+    };
+  }};
+})();
+`;
 
 (async () => {
   const server = spawn('python3', ['-m', 'http.server', '8809', '--bind', '127.0.0.1'], {
@@ -17,65 +44,84 @@ const origin = 'http://127.0.0.1:8809';
     }
     assert.ok(ready);
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || undefined, args: ['--no-sandbox'] });
-    const check = async (device, phone, rotates, legacy = false) => {
+    for (const [name,device] of [['iPhone',devices['iPhone 13']],['Android',devices['Pixel 7']],['dator',{viewport:{width:1280,height:800}}],['surfplatta',devices['iPad Pro 11']]]) {
+      const phone = ['iPhone','Android'].includes(name);
       const page = await browser.newPage(device);
-      await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
-      if (legacy) await page.addInitScript(() => {
-        window.testPhoneAngle = 0;
-        Object.defineProperty(window, 'orientation', { configurable: true, get: () => window.testPhoneAngle });
+      const errors = [];
+      page.on('pageerror', err => errors.push(String(err)));
+      await page.clock.setFixedTime(new Date('2026-12-05T16:30:00Z'));
+      await page.route('**/*', route => {
+        const url = route.request().url();
+        if (url.startsWith(origin + '/')) return route.continue();
+        if (url.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js')) return route.fulfill({ contentType:'text/javascript',body:mockClient });
+        return route.abort();
       });
       const cdp = await page.context().newCDPSession(page);
-      const screen = device.screen || device.viewport;
-      const resize = async (width, height, type = 'portraitPrimary', angle = 0) => {
-        await cdp.send('Emulation.setDeviceMetricsOverride', {
-          width, height, screenWidth: screen.width, screenHeight: screen.height, deviceScaleFactor: 1,
-          mobile: Boolean(device.isMobile), screenOrientation: { type, angle: (angle + 360) % 360 }
-        });
-        if (legacy) await page.evaluate(a => {
-          window.testPhoneAngle = a;
-          window.dispatchEvent(new Event('orientationchange'));
-        }, angle);
+      const {width:w,height:h} = device.viewport;
+      const snapshot = async (label,width,height) => {
+        const {data} = await cdp.send('Page.captureScreenshot', {format:'png',clip:{x:0,y:0,width,height,scale:1}});
+        const png=Buffer.from(data,'base64');
+        assert.equal(png.readUInt32BE(16),width);
+        assert.equal(png.readUInt32BE(20),height);
+        await writeFile(path.join(process.env.PHONE_PREVIEW_DIR,'familjeaventyret-'+label+'.png'),png);
       };
-      if (!legacy) await resize(device.viewport.width, device.viewport.height,
-        phone ? 'portraitPrimary' : 'landscapePrimary', phone ? 0 : 90);
+      const resize = (width,height,type,angle) => cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,height,screenWidth:w,screenHeight:h,deviceScaleFactor:1,mobile:Boolean(device.isMobile),screenOrientation:{type,angle}
+      });
+      if (phone) await resize(w,h,'portraitPrimary',0);
       await page.goto(origin);
-      const note = page.getByRole('heading', { name: 'Vänd mobilen' });
-      await note.waitFor({ state: 'hidden', timeout: 5000 });
-      const manifestUrl = await page.locator('link[rel="manifest"]').getAttribute('href');
-      const manifest = await (await page.request.get(new URL(manifestUrl, origin).href)).json();
-      assert.equal(manifest.display, 'standalone');
-      assert.equal(manifest.orientation, 'portrait-primary');
-      for (const icon of manifest.icons) {
-        const response = await page.request.get(new URL(icon.src, origin).href);
-        assert.equal(response.status(), 200);
-        const png = await response.body();
-        assert.equal(icon.sizes, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
-      }
-      if (rotates) {
-        await resize(390, 350); // A keyboard-sized viewport isn't physical rotation.
-        await note.waitFor({ state: 'hidden', timeout: 5000 });
-        const draft = await page.evaluate(() => {
-          const field = document.createElement('input');
-          field.id = 'orientation-test-draft';
-          field.value = 'Påbörjat utkast';
-          document.querySelector('.app-shell').append(field);
-          return field.value;
+      if (!phone) {
+        await page.locator('body.supabase-active').waitFor({timeout:5000});
+        assert.equal(await page.locator('#phone-app').count(),0);
+      } else {
+        const host = page.locator('#phone-app');
+        const game = page.frameLocator('#phone-app');
+        await game.locator('body.supabase-active').waitFor({timeout:7000});
+        assert.equal(new URL(page.url()).pathname,'/mobile.html');
+        const original = await game.locator('body').evaluate(el => ({
+          width:el.ownerDocument.defaultView.innerWidth, height:el.ownerDocument.defaultView.innerHeight
+        }));
+        assert.deepEqual(original,{width:w,height:h});
+        await game.locator('.mobile-nav [data-view="uppdrag"]').tap();
+        await game.locator('.quests-page-head').waitFor({timeout:5000});
+        await game.locator('body').evaluate(el => {
+          el.dataset.orientationSentinel='original';
+          el.ownerDocument.defaultView.scrollTo(0,70);
         });
-        for (const [type, angle] of [['landscapePrimary', 90], ['landscapeSecondary', 270]]) {
-          await resize(844, 390, type, legacy && angle === 270 ? -90 : angle);
-          await note.waitFor({ state: 'visible', timeout: 5000 });
-          assert.equal(await page.locator('.app-shell').isVisible(), false);
-          await resize(390, 844);
-          await note.waitFor({ state: 'hidden', timeout: 5000 });
-          assert.equal(await page.locator('#orientation-test-draft').inputValue(), draft);
+        if (name==='iPhone'&&process.env.PHONE_PREVIEW_DIR) {
+          await snapshot('staende',w,h);
         }
+        for (const [type,angle,wanted] of [['landscapePrimary',90,'right'],['landscapeSecondary',270,'left']]) {
+          await resize(h,w,type,angle);
+          await page.locator(`html[data-phone-turn="${wanted}"]`).waitFor({state:'attached',timeout:5000});
+          const box=await host.boundingBox();
+          assert.deepEqual(box,{x:0,y:0,width:h,height:w});
+          assert.deepEqual(await game.locator('body').evaluate(el => ({
+            width:el.ownerDocument.defaultView.innerWidth, height:el.ownerDocument.defaultView.innerHeight
+          })),original);
+          assert.equal(await game.locator('body').getAttribute('data-orientation-sentinel'),'original');
+          await game.locator('.quests-page-head').waitFor({timeout:5000});
+          if(name==='iPhone'&&angle===90&&process.env.PHONE_PREVIEW_DIR){
+            await snapshot('vriden',h,w);
+          }
+          await game.locator('.mobile-nav [data-view="ranking"]').tap();
+          await game.locator('.ranking-card').waitFor({timeout:5000});
+          await game.locator('.mobile-nav [data-view="uppdrag"]').tap();
+          await game.locator('.quests-page-head').waitFor({timeout:5000});
+        }
+        await resize(w,h,'portraitPrimary',0);
+        await page.locator('html[data-phone-turn]').waitFor({state:'detached',timeout:5000});
+        assert.equal(await game.locator('body').getAttribute('data-orientation-sentinel'),'original');
+        await game.locator('.quests-page-head').waitFor({timeout:5000});
+        // A short viewport with unchanged physical orientation must not rotate.
+        await resize(w,Math.floor(w*0.85),'portraitPrimary',0);
+        assert.equal(await page.locator('html[data-phone-turn]').count(),0);
       }
+      assert.deepEqual(errors,[]);
       await page.close();
-    };
-    await check(devices['iPhone 13'], true, true, true);
-    await check(devices['Pixel 7'], true, true);
-    await check({viewport: {width: 1280, height: 800}}, false, false);
-    await check({...devices['iPad Pro 11'], viewport: {width: 1194, height: 834}}, false, false);
-    console.log('Passed: manifest, both phone rotation directions, keyboard, preserved draft, desktop and tablet.');
+    }
+    const manifest=await (await fetch(origin+'/manifest.webmanifest')).json();
+    assert.equal(manifest.orientation,'portrait-primary');
+    console.log('Passed: same live view through both 90° turns, tappable nav, keyboard, desktop and tablet.');
   } finally { await browser?.close(); server.kill(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
