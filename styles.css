@@ -1409,3 +1409,19 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   border-color:var(--deep);box-shadow:0 2px 0 var(--deep)
 }
 .profile-big-avatar[data-avatar-preview] .player-avatar-glyph{outline:2px solid color-mix(in srgb,var(--deep) 55%,white);outline-offset:3px;border-radius:20px}
+
+/* Fallback when the browser cannot lock orientation for an installed app. */
+.phone-portrait-note{display:none}
+html.phone-in-landscape{overflow:hidden}
+.phone-in-landscape body>:not(.phone-portrait-note),
+.phone-in-landscape body>:not(.phone-portrait-note) *,
+.phone-in-landscape dialog::backdrop{visibility:hidden!important}
+.phone-in-landscape .phone-portrait-note{
+  position:fixed;inset:0;z-index:10000;display:grid;place-items:safe center;
+  overflow:auto;overscroll-behavior:contain;text-align:center;background:var(--bg);
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.phone-portrait-card{max-width:23rem;padding:20px 24px;border:1px solid var(--line);border-radius:20px;background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+.phone-portrait-card svg{color:#2670a3}
+.phone-portrait-card h1{font-size:clamp(20px,5vw,27px);line-height:1.2;margin:5px 0}
+.phone-portrait-card p{margin:0;font-size:1rem}

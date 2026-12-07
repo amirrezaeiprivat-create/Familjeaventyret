@@ -7,9 +7,20 @@
   <meta name="description" content="Familjeuppdrag blir till äventyr. Välkommen till Familjeäventyret!" />
   <link rel="preload" href="assets/fonts/Nunito-Latin-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <title>Familjeäventyret — Små uppdrag, stora äventyr</title>
-  <link rel="stylesheet" href="styles.css?v=player-characters-3" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=phone-portrait-1" />
+  <script defer src="phone-orientation.js"></script>
 </head>
 <body>
+  <section class="phone-portrait-note" aria-labelledby="phone-portrait-title">
+    <div class="phone-portrait-card">
+      <svg viewBox="0 0 32 32" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="11" y="5" width="12" height="22" rx="3"/><path d="M16 23h2M4 17a12 12 0 0 1 4-9M4 10l4-2v5"/>
+      </svg>
+      <h1 id="phone-portrait-title">Vänd mobilen</h1>
+      <p>Familjeäventyret spelas i stående läge.</p>
+    </div>
+  </section>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#hem" aria-label="Familjeäventyret startsida"><span class="brand-mark brand-mark--trail" aria-hidden="true"><img src="assets/adventure-mark.svg" width="21" height="21" alt=""></span><span>familje<span class="brand-light">äventyret</span></span></a>
