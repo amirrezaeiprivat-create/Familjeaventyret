@@ -36,7 +36,7 @@
       document.documentElement.removeAttribute('data-phone-turn');
     } else {
       const angle = ((Number(screenAngle ?? 90) % 360) + 360) % 360;
-      document.documentElement.dataset.phoneTurn = angle === 270 ? 'left' : 'right';
+      document.documentElement.dataset.phoneTurn = angle === 270 ? 'right' : 'left';
     }
   };
   window.addEventListener('orientationchange', update);

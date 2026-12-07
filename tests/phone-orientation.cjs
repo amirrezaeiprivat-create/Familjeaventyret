@@ -91,9 +91,11 @@ const mockClient = `
         if (name==='iPhone'&&process.env.PHONE_PREVIEW_DIR) {
           await snapshot('staende',w,h);
         }
-        for (const [type,angle,wanted] of [['landscapePrimary',90,'right'],['landscapeSecondary',270,'left']]) {
+        for (const [type,angle,wanted] of [['landscapePrimary',90,'left'],['landscapeSecondary',270,'right']]) {
           await resize(h,w,type,angle);
           await page.locator(`html[data-phone-turn="${wanted}"]`).waitFor({state:'attached',timeout:5000});
+          const turn=await host.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b);
+          assert.equal(Math.round(turn),angle===90?-1:1);
           const box=await host.boundingBox();
           assert.deepEqual(box,{x:0,y:0,width:h,height:w});
           assert.deepEqual(await game.locator('body').evaluate(el => ({
