@@ -76,6 +76,7 @@ const fixture = (mode,width) => {
 
   return {
     families: {name: 'Testfamilj'}, family_members: members, chores,
+    family_ranking_prizes:[{season_prize:'Välj nästa familjeutflykt',day_prize:'Välj kvällens musik',week_prize:'Bestäm lördagens film'}],
     weekly_plans: [current, { id: 'next', week_start: '2026-12-07', status: 'open' }],
     creature_ability_requests:[{id:'ability-waiting',requester_id:'p',chore_id:'urgent',status:'pending',request_type:'transfer',created_at:'2026-12-05T13:00:00Z'}],
     quest_submissions: chores.flatMap((c) => c.quest_submissions)
@@ -99,6 +100,8 @@ const fixture = (mode,width) => {
       const errors = [];
       const rpc = [];
       let savedAvatar='explorer';
+      let releaseAvatarFailure;
+      const avatarFailureGate=new Promise(resolve=>{releaseAvatarFailure=resolve;});
       const testRows=()=>{const rows=fixture(mode,width);rows.family_members.find(member=>member.user_id==='a').avatar_key=savedAvatar;return rows;};
       page.on('pageerror', (error) => errors.push(String(error)));
       await page.clock.setFixedTime(new Date(time));
@@ -109,7 +112,7 @@ const fixture = (mode,width) => {
           rpc.push(name);
           if(name==='set_my_player_avatar'){
             assert.deepEqual(args,{p_family_id:'family',p_avatar_key:'fox'});
-            if(rpc.filter(n=>n===name).length===1)return route.fulfill({json:{data:null,error:{message:'Test failure'}}});
+            if(rpc.filter(n=>n===name).length===1)return avatarFailureGate.then(()=>route.fulfill({json:{data:null,error:{message:'Test failure'}}}));
             savedAvatar=args.p_avatar_key;
             return route.fulfill({json:{data:savedAvatar,error:null}});
           }
@@ -138,6 +141,9 @@ const fixture = (mode,width) => {
               assert.equal(args.p_estimated_minutes,25);
               assert.equal(args.p_description,'Laga kvällens middag.');
               assert.equal(args.p_manual,true);
+              if(rpc.filter(name=>name==='admin_create_chore_bank_listing').length===1){
+                return route.fulfill({json:{data:null,error:{message:'Test: försök spara igen'}}});
+              }
               return route.fulfill({json:{data:'test-bank-chore',error:null}});
             }
             return route.fulfill({json:{data:null,error:{message:'Test: tillfälligt fel'}}});
@@ -191,6 +197,9 @@ const fixture = (mode,width) => {
         await trigger.press('Enter');
         assert.equal(await trigger.getAttribute('aria-expanded'),'true');
         assert.equal(await shortcuts.locator('[data-admin-shortcut="create"]').evaluate(el=>el===document.activeElement),true);
+        const notificationButton=page.locator('.topbar .notification-button');
+        assert.equal(await page.locator('#view-root').evaluate(el=>el.inert),true);
+        assert.equal(await notificationButton.evaluate(el=>{el.focus();return document.activeElement===el;}),false);
         const motion=await shortcuts.locator('button').evaluateAll(nodes=>nodes.map(el=>{
           const style=getComputedStyle(el);
           return {name:style.animationName,ms:1000*(parseFloat(style.animationDelay)+parseFloat(style.animationDuration))};
@@ -235,6 +244,8 @@ const fixture = (mode,width) => {
         assert.equal(await shortcuts.evaluate(el=>el.inert&&el.hasAttribute('data-closing')&&!el.hidden),true);
         assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).animationName==='admin-shortcut-close')));
         await shortcuts.waitFor({state:'hidden',timeout:1500});
+        assert.equal(await page.locator('#view-root').evaluate(el=>el.inert),false);
+        assert.equal(await notificationButton.evaluate(el=>!el.closest('[inert]')),true);
         const focusStyle=()=>trigger.evaluate(el=>({
           frame:getComputedStyle(el).outlineStyle,
           icon:getComputedStyle(el.querySelector('.mobile-nav-icon')).outlineStyle
@@ -277,7 +288,22 @@ const fixture = (mode,width) => {
         })));
         await shortcuts.waitFor({state:'hidden',timeout:1500});
         await page.emulateMedia({reducedMotion:'no-preference'});
+        await trigger.press('Enter');
+        assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+        await page.setViewportSize({width:1280,height:844});
+        await page.waitForFunction(()=>document.querySelector('#admin-quick-actions').hidden);
+        assert.equal(await page.locator('#view-root').evaluate(el=>el.inert),false);
+        assert.equal(await notificationButton.evaluate(el=>!el.closest('[inert]')),true);
+        assert.equal(await page.locator('.main-nav [data-view="hem"]').evaluate(el=>el===document.activeElement),true);
+        await page.setViewportSize({width,height:844});
+        assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+        const priorHomeSection=page.locator('.home-extras');
+        await priorHomeSection.locator('summary').click();
+        await page.evaluate(()=>window.scrollTo({top:Math.min(360,(document.scrollingElement.scrollHeight-innerHeight)*.75),behavior:'instant'}));
+        const startScroll=await page.evaluate(()=>window.scrollY);
+        assert.ok(startScroll>150,'Home is scrolled before the shortcut opens');
         await openShortcut('create');
+        assert.equal(await page.evaluate(()=>window.scrollY),0);
         const create=page.locator('#admin-create-quest');
         await create.waitFor({state:'visible'});
         assert.equal(await page.locator('.admin-quick-heading h1').innerText(),'Lägg till en syssla');
@@ -287,6 +313,10 @@ const fixture = (mode,width) => {
         await create.locator('[name="title"]').fill('Utkast från snabbmenyn');
         await page.getByRole('button',{name:'Tillbaka',exact:true}).click();
         assert.equal(await page.locator('.welcome-row h1').isVisible(),true);
+        assert.ok(Math.abs((await page.evaluate(()=>window.scrollY))-startScroll)<=4,`Back restores scroll (expected ${startScroll}, actual ${await page.evaluate(()=>window.scrollY)})`);
+        assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+        assert.equal(await priorHomeSection.evaluate(el=>el.open),true);
+        await priorHomeSection.locator('summary').click();
         await openShortcut('next');
         const next=page.locator('#admin-next-week-quest');
         await next.waitFor({state:'visible'});
@@ -335,8 +365,18 @@ const fixture = (mode,width) => {
           await quickBank.locator('[name="requiredPeople"]').scrollIntoViewIfNeeded();
           await shot('Familjeaventyret-admin-sysselbanken-falt');
         }
-        await quickBank.getByRole('button',{name:/Lägg i Sysselbanken/}).click();
+        const saveBank=quickBank.getByRole('button',{name:/Lägg i Sysselbanken/});
+        await saveBank.click();
+        await page.getByText('Test: försök spara igen',{exact:true}).waitFor();
+        assert.equal(await saveBank.isEnabled(),true);
+        assert.equal(await quickBank.locator('[name="title"]').inputValue(),'Laga mat tillsammans');
+        assert.equal(await quickBank.locator('[name="description"]').inputValue(),'Laga kvällens middag.');
+        assert.equal(await quickBank.locator('[name="requiredPeople"]').inputValue(),'2');
+        assert.equal(await quickBank.locator('[name="scheduledFor"]').inputValue(),'2026-12-06');
+        assert.equal(await quickBank.locator('[name="estimatedMinutes"]').inputValue(),'25');
+        await saveBank.click();
         await page.getByText('Extrasysslan lades i Sysselbanken.',{exact:true}).waitFor();
+        assert.equal(rpc.filter(name=>name==='admin_create_chore_bank_listing').length,2);
         assert.equal(await quickBank.locator('[name="title"]').inputValue(),'');
         assert.equal(await create.locator('[name="title"]').inputValue(),'');
         await openShortcut('panel');
@@ -472,9 +512,13 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('[data-library-empty]').isVisible(),true);
       await page.getByRole('button',{name:/^Alla/}).click();
       await search.focus();
+      await search.evaluate(el=>el.setSelectionRange(1,3,'backward'));
       await page.evaluate(()=>window.renderGame());
       assert.equal(await search.inputValue(),'SHÉLLY');
       assert.equal(await search.evaluate(el=>el===document.activeElement),true);
+      assert.deepEqual(await search.evaluate(el=>[el.selectionStart,el.selectionEnd,el.selectionDirection]),[1,3,'backward']);
+      await page.keyboard.insertText('he');
+      assert.equal(await search.inputValue(),'SheLLY');
       assert.equal(await page.locator('.library-card:visible').count(),1);
       if(width===390 && process.env.SCREENSHOT_PREFIX){
         await page.locator('.library-search-label').evaluate(el=>el.scrollIntoView({block:'start'}));
@@ -525,6 +569,31 @@ const fixture = (mode,width) => {
       assert.match(await page.locator('.ranking-row').filter({hasText:'Alex'}).innerText(),/Inga poäng än/);
       await page.getByRole('button',{name:'Säsong',exact:true}).click();
       assert.match(await page.locator('.ranking-card h2').innerText(),/Säsongens/);
+      const seasonPrize=page.getByRole('region',{name:'Säsongspriset'});
+      const chosenPrize='Välj nästa familjeutflykt';
+      assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
+      const tabs=page.getByRole('group',{name:'Välj rankingperiod'});
+      assert.ok((await seasonPrize.boundingBox()).y < (await tabs.boundingBox()).y);
+      assert.equal(await page.locator('.ranking-short-prize').count(),0);
+      assert.equal(await page.locator('.prize-card').count(),0);
+      if(process.env.RANKING_SCREENSHOTS&&width!==320){
+        await page.evaluate(()=>window.scrollTo(0,0));
+        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Ranking-'+width+'.png'});
+      }
+      for(const [period,short] of [['Dag','Dagens pris: Välj kvällens musik'],['Vecka','Veckans pris: Bestäm lördagens film']]){
+        await tabs.getByRole('button',{name:period,exact:true}).click();
+        assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
+        assert.equal((await page.locator('.ranking-short-prize').innerText()).replace(/\s+/g,' '),short);
+      }
+      const special='Familjens <sommarpris> & '+('Långttävlingspris'.repeat(7));
+      await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},special);
+      assert.equal(await seasonPrize.locator('p').innerText(),special);
+      assert.equal(await seasonPrize.locator('sommarpris').count(),0);
+      assert.ok(await seasonPrize.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.evaluate(()=>{window.remoteFamily.prizes.season_prize=' Inget pris ';window.renderGame();});
+      assert.equal(await seasonPrize.count(),0);
+      await tabs.getByRole('button',{name:'Säsong',exact:true}).click();
+      assert.match(await seasonPrize.innerText(),/Familjen har inte valt något pris än/);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
       const statusFilter=page.locator('.quest-status-filters [aria-pressed="false"]').first();
@@ -743,6 +812,14 @@ const fixture = (mode,width) => {
       await fox.check();
       const saveAvatar=picker.getByRole('button',{name:'Spara avatar',exact:true});
       await saveAvatar.click();
+      await picker.getByText('Sparar…',{exact:true}).waitFor();
+      await page.evaluate(()=>window.renderGame());
+      try{
+        assert.equal(await picker.locator('[data-avatar-result]').textContent(),'Sparar…');
+        assert.equal(await saveAvatar.isDisabled(),true);
+        assert.equal(await fox.isDisabled(),true);
+        assert.equal(await fox.isChecked(),true);
+      }finally{releaseAvatarFailure();}
       await picker.getByText('Avatarvalet kunde inte sparas. Försök igen.',{exact:true}).waitFor();
       assert.equal(await preview.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'fox');
       assert.equal(await preview.getAttribute('data-avatar-preview'),'');

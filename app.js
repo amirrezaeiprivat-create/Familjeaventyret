@@ -236,15 +236,17 @@ function choreBankCard(){
   const lastChange=submission?.decidedAt||Date.parse(quest.deadlineAt||quest.createdAt);
   return quest.scheduledFor>=weekStart||(Number.isFinite(lastChange)&&calendar.dayKey(lastChange)>=weekStart);
  }).sort((a,b)=>(a.scheduledFor||today).localeCompare(b.scheduledFor||today));
- const available=[], upcoming=[], reserved=[], resting=[];
+ const available=[], upcoming=[], reserved=[], resting=[], fullOffers=[];
  for(const item of offers){
   if(item.round_closed_at || (item.scheduled_for&&item.scheduled_for<today)) continue;
   const held=new Set(item.active_cycle_id?reservations.filter(row=>row.item_id===item.id&&row.cycle_id===item.active_cycle_id).map(row=>row.user_id):[]);
   const mine=held.has(userId);
   const cooling=Date.parse(item.cooldown_until)>Date.now();
-  (mine?reserved:cooling?resting:item.scheduled_for>today?upcoming:available).push({item,held,mine,cooling});
+  const full=held.size>=Math.max(1,Number(item.required_people)||1);
+  (mine&&!full?reserved:cooling?resting:full?fullOffers:item.scheduled_for>today?upcoming:available).push({item,held,mine,cooling});
  }
  upcoming.sort((a,b)=>a.item.scheduled_for.localeCompare(b.item.scheduled_for));
+ reserved.sort((a,b)=>(a.item.scheduled_for||today).localeCompare(b.item.scheduled_for||today));
  const row=({item,held,mine,cooling})=>{
   const needed=Math.max(1,Number(item.required_people)||1);
   const remaining=Math.max(0,needed-held.size);
@@ -255,17 +257,18 @@ function choreBankCard(){
   const action=full?'':mine?'<button class="filter-tab" type="button" data-cancel-bank-reservation="'+esc(item.id)+'" data-bank-round="'+esc(item.round_version||'')+'">Lämna platsen</button>'
    :cooling?`<span class="level-chip">Tillbaka ${esc(new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}).format(new Date(item.cooldown_until)))}</span>`
    :`<button class="primary-button" type="button" data-claim-bank-chore="${esc(item.id)}" data-bank-round="${esc(item.round_version||'')}">${needed>1||item.scheduled_for>today?'Reservera plats':'Ta sysslan'}</button>`;
-  return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${places}</strong>`}</p></div>${action}</article>`;
+  return `<article class="chore-bank-offer"${mine&&!full?' data-bank-reserved':''}><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${mine&&!full?'Din plats är reserverad':places}</strong>${mine&&!full?`<span>${places}</span>`:''}`}</p></div>${action}</article>`;
  };
- const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
- return `<section class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>Välj något extra att hjälpa till med. När gruppen är full tilldelas sysslan till alla som reserverat.</p></div></div>
+ const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group" aria-label="${title}"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
+ return `<section class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>Ta en extrasyssla eller reservera en plats i gruppen.</p></div></div>
  ${assigned.length?`<section class="bank-v2-group"><h3>Tilldelat till mig</h3><div class="chore-bank-list">${assigned.map(quest=>{
   const date=quest.scheduledFor?`Bokningsdag: ${bankDisplayDate(quest.scheduledFor)}`:'Ingen fast bokningsdag';
   return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(quest.title)}</b><p class="bank-v2-booking"><span>${esc(date)}</span><strong>Tilldelad</strong></p></div><a class="filter-tab bank-v2-quest-link" href="#quest-${encodeURIComponent(quest.id)}" data-bank-quest-link="${esc(quest.id)}" aria-label="Visa uppdrag: ${esc(quest.title)}">Visa uppdrag</a></article>`;
  }).join('')}</div></section>`:''}
+ ${group('Mina reservationer',reserved)}
  ${group('Lediga nu',available,'Inga lediga extrasysslor just nu.')}
  ${group('Kommande',upcoming)}
- ${group('Mina reservationer',reserved)}
+ ${fullOffers.length?`<details class="bank-v2-resting" data-player-disclosure="bank-full"><summary>Fullbokade (${fullOffers.length})</summary><div class="chore-bank-list">${fullOffers.map(row).join('')}</div></details>`:''}
  ${resting.length?`<details class="bank-v2-resting" data-player-disclosure="bank-resting"><summary>Sysslor som vilar (${resting.length})</summary>${group('Under vila',resting)}</details>`:''}</section>`;
 }
 const questStatusOptions = [
@@ -405,6 +408,7 @@ function currentPlayerAvatar(){
  const remote=window.remoteFamily;
  return normalizePlayerAvatar(remote?.familyId&&!window.demoSandbox?.active?remote.member?.avatar_key:state.avatarKey||'astronaut');
 }
+let playerAvatarSaving=false;
 function profileAvatarPicker(){
  const remote=window.remoteFamily;
  if(remote?.familyId&&!window.demoSandbox?.active&&!remote.avatarAvailable)return '';
@@ -413,11 +417,11 @@ function profileAvatarPicker(){
  return `<details class="profile-avatar-picker" data-player-disclosure="profile-avatar-picker">
   <summary>Byt avatar</summary>
   <form id="player-avatar-form">
-   <fieldset><legend class="avatar-legend">Välj din karaktär</legend>
+   <fieldset ${playerAvatarSaving?'disabled':''}><legend class="avatar-legend">Välj din karaktär</legend>
     <div class="avatar-category-tabs" role="group" aria-label="Karaktärskategori">${Object.entries(avatarCategories).map(([key,label])=>`<button type="button" class="filter-tab" data-avatar-category="${key}" aria-pressed="${key===selectedCategory}">${label}</button>`).join('')}</div>
     <div class="profile-avatar-options">${Object.entries(playerAvatars).map(([key,[label,category]])=>`<label class="profile-avatar-option" data-avatar-option-category="${category}" ${category===selectedCategory?'':'hidden'}><input type="radio" name="avatar" value="${key}" aria-label="${label}" ${key===selected?'checked':''} required><span class="profile-avatar-tile">${playerAvatar(key)}</span><span class="profile-avatar-name" aria-hidden="true">${label}</span></label>`).join('')}</div>
    </fieldset>
-   <div class="profile-avatar-actions"><button class="primary-button" type="submit">Spara avatar</button><span data-avatar-result role="status"></span></div>
+   <div class="profile-avatar-actions"><button class="primary-button" type="submit" ${playerAvatarSaving?'disabled':''}>Spara avatar</button><span data-avatar-result role="status">${playerAvatarSaving?'Sparar…':''}</span></div>
   </form>
  </details>`;
 }
@@ -435,7 +439,7 @@ function previewPlayerAvatar(choice){
  const preview=card.querySelector('.profile-big-avatar');
  preview.innerHTML=playerAvatar(choice.value);
  preview.toggleAttribute('data-avatar-preview',choice.value!==currentPlayerAvatar());
- form.querySelector('[data-avatar-result]').textContent=choice.value===currentPlayerAvatar()?'':`Förhandsvisar: ${playerAvatars[choice.value][0]}`;
+ if(!playerAvatarSaving)form.querySelector('[data-avatar-result]').textContent=choice.value===currentPlayerAvatar()?'':`Förhandsvisar: ${playerAvatars[choice.value][0]}`;
 }
 document.addEventListener('change',event=>{
  const choice=event.target.closest('#player-avatar-form input[name="avatar"]');
@@ -447,7 +451,7 @@ function captureAvatarPicker(root){
  const active=document.activeElement;
  const inside=form.contains(active);
  return {category:form.querySelector('[data-avatar-category][aria-pressed="true"]')?.dataset.avatarCategory,
-         key:new FormData(form).get('avatar'),
+         key:form.querySelector('input[name="avatar"]:checked')?.value,
          focus:inside?(active.dataset.avatarCategory?['category',active.dataset.avatarCategory]:active.name==='avatar'?['avatar',active.value]:active.type==='submit'?['save']:null):null};
 }
 function restoreAvatarPicker(root,snapshot){
@@ -477,18 +481,21 @@ document.addEventListener('toggle',event=>{
  filterPlayerAvatarCategory(picker,playerAvatars[key][1]);
  picker.querySelector('[data-avatar-result]').textContent='';
 },true);
-let playerAvatarSaving=false;
+function setAvatarFormBusy(form,busy){
+ if(!form)return;
+ form.querySelector('fieldset').disabled=busy;
+ form.querySelector('button[type="submit"]').disabled=busy;
+}
 document.addEventListener('submit',async event=>{
  if(event.target.id!=='player-avatar-form')return;
  event.preventDefault();
  if(playerAvatarSaving)return;
  const key=new FormData(event.target).get('avatar');
  if(!Object.hasOwn(playerAvatars,key))return;
- const control=event.submitter;
  const status=event.target.querySelector('[data-avatar-result]');
  if(key===currentPlayerAvatar()){status.textContent='Redan vald.';return;}
  playerAvatarSaving=true;
- if(control)control.disabled=true;
+ setAvatarFormBusy(event.target,true);
  status.textContent='Sparar…';
  try{
   if(window.remoteFamily?.familyId&&!window.demoSandbox?.active){
@@ -498,12 +505,17 @@ document.addEventListener('submit',async event=>{
    save();
   }
   const restoreFocus=event.target.contains(document.activeElement);
+  playerAvatarSaving=false;
   render();
   const updated=document.getElementById('player-avatar-form');
   updated?.querySelector('[data-avatar-result]').replaceChildren('Sparad.');
   if(restoreFocus)updated?.querySelector('button').focus({preventScroll:true});
- }catch(error){status.textContent='Avatarvalet kunde inte sparas. Försök igen.';}
- finally{playerAvatarSaving=false;if(control)control.disabled=false;}
+ }catch(error){
+  document.querySelector('#player-avatar-form [data-avatar-result]')?.replaceChildren('Avatarvalet kunde inte sparas. Försök igen.');
+ }finally{
+  playerAvatarSaving=false;
+  setAvatarFormBusy(document.getElementById('player-avatar-form'),false);
+ }
 });
 function rankingContext(period) {
  const remote=window.remoteFamily?.familyId;
@@ -543,7 +555,47 @@ function rankingWinners(){
  return [{icon:'sun',label:'Dagens vinnare',name:winner(today,today+1)},{icon:'calendar',label:'Förra veckans vinnare',name:winner(weekStart-7,weekStart)},{icon:'trophy',label:'Förra säsongens vinnare',name:winner(previousSeasonStart,seasonStart)}];
 }
 function winnersMarkup(winners){return `<section class="ranking-winners" aria-label="Vinnare"><h2>Vinnare</h2><div>${winners.map(w=>`<article class="card"><span class="icon-tile" data-tone="${w.icon}">${uiIcon(w.icon)}</span><small>${esc(w.label)}</small><b>${esc(w.name)}</b></article>`).join('')}</div></section>`}
-function rankingView(){const ctx=rankingContext(currentRankingPeriod);const scoring=ctx.members.filter(member=>member.score>0);const top=scoring.filter(member=>member.rank===1);const hasPodiumTie=scoring.some((member,index)=>index<3&&scoring[index+1]?.score===member.score);const podium=hasPodiumTie?[]:[1,0,2].filter(index=>scoring[index]);const names=new Intl.ListFormat('sv-SE').format(top.map(member=>member.name));const leaderText=!top.length?'Ingen leder ännu':top.length>1?`Delad ledning: ${names}`:`${names} leder just nu`;const prizes=window.remoteFamily?.prizes||state.rankingPrizes||{};const winners=rankingWinners();const prize=prizes[{day:'day_prize',week:'week_prize',season:'season_prize'}[currentRankingPeriod]]||'';const periods=[['day','Dag'],['week','Vecka'],['season','Säsong']];return `<h1 class="page-title">Familjeranking</h1><div class="ranking-period-tabs" role="group" aria-label="Välj rankingperiod">${periods.map(([key,label])=>`<button type="button" class="filter-tab ${currentRankingPeriod===key?'active':''}" aria-pressed="${currentRankingPeriod===key}" data-ranking-period="${key}">${label}</button>`).join('')}</div><div class="ranking-layout"><section class="card ranking-card"><div class="section-head"><h2>${ctx.title}</h2><span class="level-chip">${esc(ctx.label)}</span></div>${podium.length?`<div class="podium">${podium.map(index=>{const m=scoring[index];return `<div class="podium-person" data-rank="${m.rank}"><div class="podium-face">${m.avatar}</div><div class="podium-step">${m.rank}</div><small>${esc(m.name)}</small></div>`;}).join('')}</div>`:''}${ctx.empty?`<div class="ranking-empty-panel"><span class="icon-tile">${uiIcon('medal')}</span><div><h3>Ingen leder ännu</h3><p>Det första godkända uppdraget ger en plats på listan.</p></div></div>`:`${ctx.members.map(m=>`<div class="ranking-row"><span class="rank-number">${m.rank??"–"}</span><span class="rank-avatar">${m.avatar}</span><div class="rank-info"><b>${esc(m.name)} ${m.userId===ctx.selfId?'<small class="ranking-self">Du</small>':''}</b>${m.rank===null?'<small>Inga poäng än</small>':''}</div><div class="rank-score">${m.score.toLocaleString('sv-SE')} <small>XP</small></div></div>`).join('')}`}</section><section class="card prize-card ${ctx.empty?'is-quiet':''}"><div class="eyebrow">${currentRankingPeriod==='season'?'SÄSONGSMÅL':currentRankingPeriod==='day'?'DAGENS RANKING':'VECKANS RANKING'}</div><div class="prize-art">${uiIcon(currentRankingPeriod==='day'?'sun':currentRankingPeriod==='week'?'calendar':'trophy')}</div><h3>${prize?'Vinnarens pris':'Inget pris valt'}</h3>${prize?`<p>${esc(prize)}</p>`:''}<div class="ranking-score-note">${currentRankingPeriod==='season'?'Poängen räknas från godkända uppdrag under den aktuella säsongen.':currentRankingPeriod==='day'?'Endast uppgifter som godkänts idag räknas.':'Endast uppgifter som godkänts den här veckan räknas.'}</div>${!ctx.empty||ctx.reset?`<div class="ranking-period-note">${!ctx.empty?`${uiIcon('medal')} <b>${esc(leaderText)}</b>${ctx.reset?'<br>':''}`:''}${esc(ctx.reset)}</div>`:''}</section></div>${winners.some(w=>w.name!=='Ingen vinnare ännu')?winnersMarkup(winners):''}`}function profileAwardsCard() {
+function rankingSeasonSpotlight(prize,showEmpty){
+ if(!prize&&!showEmpty)return '';
+ return `<section class="ranking-season-spotlight ${prize?'':'is-unset'}" aria-labelledby="ranking-season-prize">
+   <span class="ranking-spotlight-icon" aria-hidden="true">${uiIcon('trophy')}</span>
+   <div><h2 id="ranking-season-prize">Säsongspriset</h2><p>${prize?esc(prize):'Familjen har inte valt något pris än.'}</p></div>
+ </section>`;
+}
+function rankingView(){
+ const ctx=rankingContext(currentRankingPeriod);
+ const scoring=ctx.members.filter(member=>member.score>0);
+ const top=scoring.filter(member=>member.rank===1);
+ const hasPodiumTie=scoring.some((member,index)=>index<3&&scoring[index+1]?.score===member.score);
+ const podium=hasPodiumTie?[]:[1,0,2].filter(index=>scoring[index]);
+ const names=new Intl.ListFormat('sv-SE').format(top.map(member=>member.name));
+ const leaderText=top.length>1?`Delad ledning: ${names}`:`${names} leder just nu`;
+ const prizes=window.remoteFamily?.prizes||state.rankingPrizes||{};
+ const winners=rankingWinners();
+ const season=currentRankingPeriod==='season';
+ const day=currentRankingPeriod==='day';
+ const prizeText=value=>{const text=String(value??'').trim();return /^inget pris[.]?$/i.test(text)?'':text;};
+ const seasonPrize=prizeText(prizes.season_prize);
+ const shortPrize=prizeText(day?prizes.day_prize:prizes.week_prize);
+ const periods=[['day','Dag'],['week','Vecka'],['season','Säsong']];
+ const leader=!ctx.empty?`<span class="ranking-leader"><span aria-hidden="true">${uiIcon('medal')}</span><b>${esc(leaderText)}</b></span>`:'';
+ return `<div class="ranking-page">
+   <h1 class="page-title">Familjeranking</h1>
+   ${rankingSeasonSpotlight(seasonPrize,season)}
+   <div class="ranking-period-tabs" role="group" aria-label="Välj rankingperiod">${periods.map(([key,label])=>`<button type="button" class="filter-tab ${currentRankingPeriod===key?'active':''}" aria-pressed="${currentRankingPeriod===key}" data-ranking-period="${key}">${label}</button>`).join('')}</div>
+   <div class="ranking-layout ranking-layout-compact">
+     <section class="card ranking-card">
+       <div class="section-head"><h2>${ctx.title}</h2><span class="level-chip">${esc(ctx.label)}</span></div>
+       ${!season&&shortPrize?`<p class="ranking-short-prize"><span aria-hidden="true">${uiIcon(day?'sun':'calendar')}</span><span class="ranking-prize-text"><strong>${day?'Dagens pris':'Veckans pris'}:</strong> ${esc(shortPrize)}</span></p>`:''}
+       ${podium.length?`<div class="podium">${podium.map(index=>{const m=scoring[index];return `<div class="podium-person" data-rank="${m.rank}"><div class="podium-face">${m.avatar}</div><div class="podium-step">${m.rank}</div><small>${esc(m.name)}</small></div>`;}).join('')}</div>`:''}
+       ${ctx.empty?`<div class="ranking-empty-panel"><span class="icon-tile">${uiIcon('medal')}</span><div><h3>Ingen leder ännu</h3><p>Det första godkända uppdraget ger en plats på listan.</p></div></div>`:`${ctx.members.map(m=>`<div class="ranking-row"><span class="rank-number">${m.rank??'–'}</span><span class="rank-avatar">${m.avatar}</span><div class="rank-info"><b>${esc(m.name)} ${m.userId===ctx.selfId?'<small class="ranking-self">Du</small>':''}</b>${m.rank===null?'<small>Inga poäng än</small>':''}</div><div class="rank-score">${m.score.toLocaleString('sv-SE')} <small>XP</small></div></div>`).join('')}`}
+       ${leader||ctx.reset?`<div class="ranking-period-note">${leader}${ctx.reset?`<span>${esc(ctx.reset)}</span>`:''}</div>`:''}
+     </section>
+   </div>
+   ${winners.some(w=>w.name!=='Ingen vinnare ännu')?winnersMarkup(winners):''}
+ </div>`;
+}
+function profileAwardsCard() {
   const done = state.completed.length;
   const awards = state.profileAwards || [
     ['sprout', 'Första steget', 'Ett godkänt uppdrag', done >= 1],
@@ -633,7 +685,7 @@ function navigateFromNotice(button,dialog){
  if(action) dialog.dataset.navigating='1';
  dialog.close();
  if(!action) return;
- openAdminApprovals({focus:false});
+ openAdminApprovals({focus:false,returnFocus:'.notification-button'});
  // The live ability rows are injected after render; wait for its mutation hooks.
  requestAnimationFrame(()=>{
   const ability=action.kind==='ability';
@@ -753,8 +805,10 @@ function adminView(){
  const details=root.querySelector('.creature-library');
  if(!details) return null;
  const input=details.querySelector('[data-library-search]');
+ const searchFocused=input===document.activeElement;
  return {open:details.open,query:input.value,category:details.querySelector('[data-library-category][aria-pressed="true"]')?.dataset.libraryCategory,
-  tabsScroll:details.querySelector('.library-tabs').scrollLeft,searchFocused:input===document.activeElement};
+  tabsScroll:details.querySelector('.library-tabs').scrollLeft,searchFocused,
+  selection:searchFocused?[input.selectionStart,input.selectionEnd,input.selectionDirection]:null};
 }
 function restoreCreatureLibrary(root,snapshot){
  if(!snapshot) return;
@@ -765,7 +819,10 @@ function restoreCreatureLibrary(root,snapshot){
  input.value=snapshot.query;
  if(snapshot.category!=='all'||snapshot.query) window.filterCreatureLibrary(details.querySelector('.library-browser'),snapshot.category);
  details.querySelector('.library-tabs').scrollLeft=snapshot.tabsScroll;
- if(snapshot.searchFocused && !document.querySelector('dialog[open]')) input.focus({preventScroll:true});
+ if(snapshot.searchFocused && !document.querySelector('dialog[open]')){
+  input.focus({preventScroll:true});
+  if(snapshot.selection)input.setSelectionRange(...snapshot.selection);
+ }
 }
 function capturePlayerDisclosures(root){
  window.captureLiveHomeFeedDisclosure?.();
@@ -797,6 +854,8 @@ function restorePlayerFilterFocus(root,snapshot){
 }
 const adminQuickTrigger=document.querySelector('.admin-quick-trigger');
 const adminQuickActions=document.getElementById('admin-quick-actions');
+const adminQuickBackground=[...document.querySelectorAll('#view-root,.topbar')];
+const adminQuickMobile=window.matchMedia('(max-width:760px)');
 const adminQuickIsOpen=()=>adminQuickTrigger?.getAttribute('aria-expanded')==='true';
 let adminQuickCloseTimer=0;
 function finishAdminQuickClose(){
@@ -807,7 +866,7 @@ function finishAdminQuickClose(){
 }
 function setAdminQuickExpanded(open,{focus=false,animate=false}={}){
  if(!adminQuickTrigger||!adminQuickActions) return;
- if(open&&(state.role!=='admin'||document.querySelector('dialog[open]')))return;
+ if(open&&(!adminQuickMobile.matches||state.role!=='admin'||document.querySelector('dialog[open]')))return;
  if(!open&&animate&&!adminQuickIsOpen())return;
  const closing=!open&&animate&&!adminQuickActions.hidden;
  const resuming=open&&adminQuickActions.hasAttribute('data-closing');
@@ -828,12 +887,20 @@ function setAdminQuickExpanded(open,{focus=false,animate=false}={}){
  }
  if(!open&&(focus||adminQuickActions.contains(document.activeElement)))adminQuickTrigger.focus({preventScroll:true});
  adminQuickActions.inert=!open;
+ for(const background of adminQuickBackground)background.inert=open;
  adminQuickActions.toggleAttribute('data-closing',closing);
  adminQuickActions.hidden=!open&&!closing;
  adminQuickTrigger.setAttribute('aria-expanded',String(open));
  if(open&&focus)adminQuickActions.querySelector('button:not([hidden])')?.focus({preventScroll:true});
  if(closing)adminQuickCloseTimer=window.setTimeout(finishAdminQuickClose,390);
 }
+adminQuickMobile.addEventListener('change',event=>{
+ if(event.matches||!adminQuickActions||adminQuickActions.hidden)return;
+ const active=document.activeElement;
+ const restoreFocus=adminQuickActions.contains(active)||active===adminQuickTrigger;
+ setAdminQuickExpanded(false);
+ if(restoreFocus)document.querySelector('.sidebar [aria-current="page"],.sidebar .nav-item.active')?.focus({preventScroll:true});
+});
 adminQuickActions?.addEventListener('animationend',event=>{
  if(event.target!==adminQuickActions||event.animationName!=='admin-shortcut-backdrop-out')return;
  if(adminQuickActions.getAnimations?.().some(a=>a.animationName===event.animationName&&a.playState==='running'))return;
@@ -856,15 +923,18 @@ function syncAdminQuickNav(){
  if(next)next.hidden=!window.remoteFamily?.familyId||Boolean(window.demoSandbox?.active);
  if(!admin){setAdminQuickExpanded(false);adminQuickMode='';adminQuickReturn=null;}
 }
-function openAdminApprovals({focus=true}={}){
+function captureAdminQuickOrigin(returnFocus){
+ if(!adminQuickMode)adminQuickReturn={view:currentView,section:selectedAdminSection,scrollY:window.scrollY,returnFocus,disclosures:capturePlayerDisclosures(document.getElementById('view-root'))};
+}
+function openAdminApprovals({focus=true,returnFocus}={}){
  if(state.role!=='admin')return;
- if(!adminQuickMode)adminQuickReturn={view:currentView,section:selectedAdminSection};
+ captureAdminQuickOrigin(returnFocus);
  adminQuickMode='approvals';selectedAdminSection='inbox';currentView='admin';
  setAdminQuickExpanded(false);render();
  if(focus)focusAdminDestination();
 }
 window.openAdminApprovals=openAdminApprovals;
-document.querySelector('[data-open-admin-approvals]')?.addEventListener('click',()=>openAdminApprovals());
+document.querySelector('[data-open-admin-approvals]')?.addEventListener('click',()=>openAdminApprovals({returnFocus:'.admin-approvals-nav'}));
 function focusAdminDestination(){
  window.scrollTo({top:0,left:0,behavior:'instant'});
  const target=document.querySelector('#view-root h1');
@@ -884,8 +954,8 @@ adminQuickActions?.addEventListener('click',event=>{
  if(!shortcut){setAdminQuickExpanded(false,{focus:event.detail===0,animate:true});return;}
  if(state.role!=='admin'||shortcut.hidden)return;
  const choice=shortcut.dataset.adminShortcut;
- if(choice==='approvals'){openAdminApprovals();return;}
- if(!adminQuickMode)adminQuickReturn={view:currentView,section:selectedAdminSection};
+ if(choice==='approvals'){openAdminApprovals({returnFocus:'.admin-quick-trigger'});return;}
+ captureAdminQuickOrigin('.admin-quick-trigger');
  adminQuickMode=choice==='panel'?'':choice;
  adminQuickBank=false;
  if(!adminQuickMode)adminQuickReturn=null;
@@ -973,7 +1043,15 @@ document.addEventListener('click',e=>{
   const origin=adminQuickReturn;
   adminQuickMode='';adminQuickReturn=null;
   currentView=origin?.view||'hem';selectedAdminSection=origin?.section||'week';
-  render();focusAdminDestination();return;
+  render();
+  if(!origin){focusAdminDestination();return;}
+  restorePlayerDisclosures(document.getElementById('view-root'),origin.disclosures);
+  const returnTarget=(origin.returnFocus&&document.querySelector(origin.returnFocus))||null;
+  const target=returnTarget?.getClientRects().length?returnTarget:document.querySelector('#view-root h1');
+  if(target?.tagName==='H1')target.setAttribute('tabindex','-1');
+  target?.focus({preventScroll:true});
+  window.scrollTo({top:origin.scrollY,left:0,behavior:'instant'});
+  return;
  }
  const view=e.target.closest('[data-view]');
  if(view){

@@ -1409,3 +1409,44 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   border-color:var(--deep);box-shadow:0 2px 0 var(--deep)
 }
 .profile-big-avatar[data-avatar-preview] .player-avatar-glyph{outline:2px solid color-mix(in srgb,var(--deep) 55%,white);outline-offset:3px;border-radius:20px}
+
+/* Ranking: put the family's chosen prize above the tabs, not in a second column. */
+.ranking-page{max-width:740px;margin-inline:auto;min-width:0}
+.ranking-season-spotlight{
+  display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:14px;
+  margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;
+  background:linear-gradient(112deg,var(--card),var(--pale));box-shadow:0 2px 0 var(--line)
+}
+.ranking-spotlight-icon{
+  display:grid;place-items:center;width:52px;height:52px;border-radius:15px;
+  color:var(--deep);background:var(--card);border:1px solid var(--line);box-shadow:0 2px 0 var(--line)
+}
+.ranking-spotlight-icon .ui-icon{width:26px;height:26px}
+.ranking-season-spotlight h2{margin:0 0 3px;color:var(--deep);font-size:.77rem;line-height:1.35;font-weight:800}
+.ranking-season-spotlight p{
+  margin:0;color:var(--ink);font-size:clamp(1rem,3.8vw,1.3rem);
+  font-weight:800;line-height:1.24;white-space:pre-line;overflow-wrap:anywhere
+}
+.ranking-season-spotlight.is-unset{background:var(--card);box-shadow:none}
+.ranking-season-spotlight.is-unset p{font-size:.875rem;font-weight:600;color:var(--muted)}
+.ranking-page .ranking-period-tabs{margin:16px 0 12px}
+.ranking-page .ranking-period-tabs button{min-height:44px}
+.ranking-layout.ranking-layout-compact{grid-template-columns:minmax(0,1fr);margin-top:0}
+.ranking-short-prize,.ranking-layout-compact .ranking-period-note{
+  display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;
+  overflow-wrap:anywhere;color:var(--muted);font-size:.8rem
+}
+.ranking-short-prize{background:var(--pale);border-radius:12px;padding:8px 10px;margin:0 0 6px}
+.ranking-prize-text{min-width:0;white-space:pre-line}
+.ranking-leader{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+.ranking-leader b{min-width:0;overflow-wrap:anywhere}
+.ranking-layout-compact .ranking-period-note{margin-top:9px;padding:8px 0 0;background:none;border-top:1px solid var(--line);border-radius:0}
+@media(max-width:350px){
+  .ranking-season-spotlight{grid-template-columns:44px minmax(0,1fr);gap:10px;padding:12px}
+  .ranking-spotlight-icon{width:44px;height:44px}
+}
+
+/* Personal reservations come first without making unavailable chores look bookable. */
+.bank-v2 [data-bank-reserved]{border-color:var(--line);background:var(--pale)}
+.bank-v2 [data-bank-reserved] .bank-v2-booking strong{color:var(--deep)}
+.bank-v2 [data-player-disclosure="bank-full"] .chore-bank-offer{background:var(--card)}

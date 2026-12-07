@@ -1638,11 +1638,7 @@
           : client.rpc('claim_chore_bank_item', {p_item_id:claimBankChore.dataset.claimBankChore}));
         await refresh();
         if (choreId) window.showToast?.('Sysslan har delats ut till alla reserverade deltagare.');
-        else {
-          const item = data.choreBankItems.find((row) => row.id === claimBankChore.dataset.claimBankChore);
-          const count = data.choreBankReservations.filter((row) => row.item_id === claimBankChore.dataset.claimBankChore).length;
-          window.showToast?.(`Du har reserverat en plats · ${count}/${item?.required_people || 1} personer.`);
-        }
+        else window.showToast?.('Din plats är reserverad.');
       } catch (error) {
         const message = /no open weekly plan/i.test(error.message || '') ? 'Det finns ingen öppen uppdragsvecka just nu.'
           : /already reserved/i.test(error.message || '') ? 'Du har redan reserverat en plats för sysslan.'
