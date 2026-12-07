@@ -574,6 +574,26 @@ const fixture = (mode,width) => {
       assert.equal(await week.evaluate(el=>el===document.activeElement),true);
       assert.equal(await day.getAttribute('aria-pressed'),'true');
       assert.match(await page.locator('.ranking-period-note').innerText(),/Delad ledning/);
+      const winners=page.getByRole('region',{name:'Vinnare',exact:true});
+      assert.equal(await winners.getByText('Dagens vinnare',{exact:true}).count(),0);
+      assert.equal(await winners.getByText('Gårdagens vinnare',{exact:true}).count(),0);
+      const testWinnerIds=['yesterday-a','yesterday-p','today-jump'];
+      await page.evaluate(ids=>{
+        const times=['2026-12-04T22:59:59Z','2026-12-04T22:50:00Z','2026-12-04T23:00:00Z'];
+        const names=['Testadmin','Testspelare','Alex'];
+        for(const [index,id] of ids.entries())window.gameState.questSubmissions.push({
+          id,status:'approved',kind:'weekly',userId:['a','p','alex'][index],submittedBy:names[index],
+          xp:index===2?500:25,decidedAt:Date.parse(times[index])
+        });
+        window.renderGame();
+      },testWinnerIds);
+      const yesterday=winners.locator('article').filter({hasText:'Gårdagens vinnare'});
+      assert.match(await yesterday.innerText(),/Testadmin & Testspelare/);
+      assert.doesNotMatch(await yesterday.innerText(),/Alex/);
+      await page.evaluate(ids=>{
+        window.gameState.questSubmissions=window.gameState.questSubmissions.filter(item=>!ids.includes(item.id));
+        window.renderGame();
+      },testWinnerIds);
       assert.equal(await page.getByText('Heja på varandra hela vägen till målet!').count(),0);
       assert.equal(await page.locator('.ranking-row .rank-info small:not(.ranking-self)').count(),1);
       assert.deepEqual(await page.locator('.ranking-row .rank-number').allInnerTexts(), ['1','1','–']);

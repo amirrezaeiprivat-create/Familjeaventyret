@@ -49,7 +49,7 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   {id:'p01',user_id:'p1',message:'Diskmaskinen nekades. Anledning: Prova igen.',created_at:time,read_at:null},
   {id:'a01',user_id:'a1',message:'Ny varelsebegäran: Snöugglan',created_at:time,read_at:null},
   {id:'b01',user_id:'a2',message:'Den andra vuxnas beslut',created_at:time,read_at:null},
- ],credits=[],missingRpc=false;
+ ],credits=[],missingRpc=false,failNextMark=false;
  const actions=[
   {id:'k01',status:'pending',requester_id:'p1',chore_id:'dw-f',request_type:'remove',created_at:time,effect_key:'r'},
   {id:'k02',status:'pending',requester_id:'a1',chore_id:'dw-f',request_type:'transfer',created_at:time,effect_key:'t'},
@@ -69,7 +69,8 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
     if(name==='read_test_submissions')data=sub;
     if(name==='mark_family_notifications_read'){
       mutations.push({name,user,args});
-      if(missingRpc)error={code:'PGRST202'};
+      if(failNextMark){failNextMark=false;error={code:'500',message:'Test failure'};}
+      else if(missingRpc)error={code:'PGRST202'};
       else {let tally=0;notes.forEach(n=>{if(n.user_id===user&&args.p_notification_ids.includes(n.id)&&!n.read_at){n.read_at=time;tally++}});data=tally;}
     }
     if(name==='clear_test_notices')throw Error('History must not be deleted');
@@ -108,11 +109,24 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   await a.waitForFunction(()=>document.activeElement?.dataset.submission==='p-submit');
   await open(a); await a.keyboard.press('Escape');
   await a.waitForFunction(()=>document.activeElement?.matches('.notification-button'));
-  const child=await boot('p1');await open(child);
+  const child=await boot('p1',Number(process.env.NOTIFICATIONS_PLAYER_WIDTH)||390);await open(child);
   assert.equal(await child.locator('[data-notification-action]').count(),0);
   assert.equal(await child.locator('[data-unread]').count(),1);
   assert.equal(await child.getByRole('group',{name:'Typ av avisering'}).count(),0);
-  await child.locator(mark).click();await child.locator(mark).waitFor({state:'hidden'});
+  failNextMark=true;
+  const feedback=child.locator(dialog+' [data-notice-read-error]');
+  await child.locator(mark).click();
+  await feedback.filter({hasText:'Försök igen'}).waitFor();
+  assert.match(await feedback.innerText(),/Försök igen/);
+  assert.equal(await child.locator('[data-unread]').count(),1);
+  assert.equal(await child.locator(mark).evaluate(el=>el===document.activeElement),true);
+  await child.evaluate(()=>window.renderGame());
+  assert.match(await feedback.innerText(),/Försök igen/);
+  assert.equal(await child.locator(mark).isEnabled(),true);
+  await child.locator(mark).press('Enter');
+  await child.locator(mark).waitFor({state:'hidden'});
+  assert.equal(await feedback.innerText(),'');
+  assert.equal(mutations.length,2);
   assert.equal(await child.locator('[data-unread]').count(),0);
   assert.equal(await child.evaluate(()=>document.activeElement?.id),'latest-news-title');
   assert.match(await child.locator(dialog).innerText(),/Anledning: Prova igen/);
@@ -134,6 +148,6 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   assert.equal(await b.locator('.weekly-chest-notice[open]').count(),0);
   await b.keyboard.press('Escape');await b.locator('.weekly-chest-notice[open]').waitFor();
   assert.deepEqual(errors,[]);
-  console.log('Admin real actions, own request excluded, row links and focus, Escape/restoration, player history and persistence across fresh context, account-only mutations, 320/390 px, missing migration local fallback, compatible chest popup passed.');
+  console.log('Admin real actions, own request excluded, row links and focus, Escape/restoration, player history and persistence across fresh context, account-only mutations, 320/390 px, failed read receipt and retry, missing migration local fallback, compatible chest popup passed.');
  }finally{await browser?.close();server.kill()}
 })().catch(err=>{console.error(err);process.exit(1)});

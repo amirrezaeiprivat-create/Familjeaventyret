@@ -552,10 +552,10 @@ function rankingWinners(){
    scores.set(key,(scores.get(key)||0)+Math.max(0,Number(item.xp)||0));
   }
   const sorted=[...scores].sort((a,b)=>b[1]-a[1]);
-  if(!sorted.length||sorted[0][1]===0) return 'Ingen vinnare ännu';
+  if(!sorted.length||sorted[0][1]===0) return '';
   return sorted.filter(x=>x[1]===sorted[0][1]).map(([id])=>members.find(m=>m.user_id===id)?.display_name||approved.find(x=>(x.userId||x.submittedBy)===id)?.submittedBy||'Familjemedlem').sort((a,b)=>a.localeCompare(b,'sv')).join(' & ');
  };
- return [{icon:'sun',label:'Dagens vinnare',name:winner(today,today+1)},{icon:'calendar',label:'Förra veckans vinnare',name:winner(weekStart-7,weekStart)},{icon:'trophy',label:'Förra säsongens vinnare',name:winner(previousSeasonStart,seasonStart)}];
+ return [{icon:'sun',label:'Gårdagens vinnare',name:winner(today-1,today)},{icon:'calendar',label:'Förra veckans vinnare',name:winner(weekStart-7,weekStart)},{icon:'trophy',label:'Förra säsongens vinnare',name:winner(previousSeasonStart,seasonStart)}];
 }
 function winnersMarkup(winners){return `<section class="ranking-winners" aria-label="Vinnare"><h2>Vinnare</h2><div>${winners.map(w=>`<article class="card"><span class="icon-tile" data-tone="${w.icon}">${uiIcon(w.icon)}</span><small>${esc(w.label)}</small><b>${esc(w.name)}</b></article>`).join('')}</div></section>`}
 function rankingSeasonSpotlight(prize,showEmpty){
@@ -574,7 +574,7 @@ function rankingView(){
  const names=new Intl.ListFormat('sv-SE').format(top.map(member=>member.name));
  const leaderText=top.length>1?`Delad ledning: ${names}`:`${names} leder just nu`;
  const prizes=window.remoteFamily?.prizes||state.rankingPrizes||{};
- const winners=rankingWinners();
+ const winners=rankingWinners().filter(w=>w.name);
  const season=currentRankingPeriod==='season';
  const day=currentRankingPeriod==='day';
  const prizeText=value=>{const text=String(value??'').trim();return /^inget pris[.]?$/i.test(text)?'':text;};
@@ -595,7 +595,7 @@ function rankingView(){
        ${leader||ctx.reset?`<div class="ranking-period-note">${leader}${ctx.reset?`<span>${esc(ctx.reset)}</span>`:''}</div>`:''}
      </section>
    </div>
-   ${winners.some(w=>w.name!=='Ingen vinnare ännu')?winnersMarkup(winners):''}
+   ${winners.length?winnersMarkup(winners):''}
  </div>`;
 }
 function profileAwardsCard() {
@@ -647,7 +647,7 @@ function showNotifications({ existingOnly=false }={}){
   const item=document.createElement('dialog');
   item.className='modal notifications-dialog notice-inbox';
   item.setAttribute('aria-labelledby','notifications-title');
-  item.innerHTML=`<header class="notice-inbox-header"><h2 id="notifications-title">Aviseringar</h2><button type="button" class="modal-close" data-notifications-close aria-label="Stäng aviseringar" autofocus>${uiIcon('close')}</button></header><div class="notice-view-switch" role="group" aria-label="Typ av avisering"></div><div class="notice-inbox-body"></div>`;
+  item.innerHTML=`<header class="notice-inbox-header"><h2 id="notifications-title">Aviseringar</h2><button type="button" class="modal-close" data-notifications-close aria-label="Stäng aviseringar" autofocus>${uiIcon('close')}</button></header><div class="notice-view-switch" role="group" aria-label="Typ av avisering"></div><p class="notice-read-error" data-notice-read-error role="alert"></p><div class="notice-inbox-body"></div>`;
   root.append(item);
   dialog=item;
   dialog.addEventListener('close',()=>{
@@ -673,8 +673,12 @@ function showNotifications({ existingOnly=false }={}){
  }
  const isAdmin=state.role==='admin';
  const unread=notices.filter(n=>!n.readAt).length;
- if(!dialog.open&&!existingOnly) dialog.dataset.noticeView=isAdmin&&actions.length?'actions':'news';
+ if(!dialog.open&&!existingOnly){
+  dialog.dataset.noticeView=isAdmin&&actions.length?'actions':'news';
+  dialog.querySelector('[data-notice-read-error]').textContent='';
+ }
  const view=isAdmin&&dialog.dataset.noticeView==='actions'?'actions':'news';
+ dialog.querySelector('[data-notice-read-error]').hidden=view!=='news';
  const switcher=dialog.querySelector('.notice-view-switch');
  switcher.hidden=!isAdmin;
  const labels=[['actions','Behöver svar',actions.length],['news','Senaste nytt',unread]];
@@ -706,6 +710,8 @@ function showNotifications({ existingOnly=false }={}){
    (next||(isAdmin?switcher.querySelector('[aria-pressed="true"]'):null)||dialog.querySelector('[data-notifications-close]')).focus({preventScroll:true});
   }
  }
+ const mark=body.querySelector('[data-mark-notifications-read]');
+ if(mark) mark.setAttribute('aria-disabled',String(dialog.dataset.noticeReadPending==='1'));
  if(!dialog.open&&!existingOnly){dialog.showModal();dialog.querySelector('[data-notifications-close]').focus({preventScroll:true});}
 }
 function navigateFromNotice(button,dialog){

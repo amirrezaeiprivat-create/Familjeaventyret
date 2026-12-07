@@ -1661,11 +1661,15 @@
     const markNotifications = event.target.closest('[data-mark-notifications-read]');
     if (markNotifications && data.member && data.familyId && !window.demoSandbox.active) {
       event.preventDefault(); event.stopImmediatePropagation();
-      if (markNotifications.getAttribute('aria-disabled')==='true') return;
-      markNotifications.setAttribute('aria-disabled','true');
+      const dialog=markNotifications.closest('dialog');
+      if(!dialog?.open||dialog.dataset.noticeReadPending==='1') return;
+      const feedback=dialog.querySelector('[data-notice-read-error]');
       const familyId=data.familyId,userId=data.member.user_id;
       const ids=window.gameState.notifications.filter((n)=>!n.readAt&&n.id).map((n)=>n.id);
-      if (!ids.length) { markNotifications.removeAttribute('aria-disabled'); return; }
+      if(!ids.length) return;
+      dialog.dataset.noticeReadPending='1';
+      feedback.textContent='';
+      markNotifications.setAttribute('aria-disabled','true');
       try {
         try { await call(client.rpc('mark_family_notifications_read',{p_family_id:familyId,p_notification_ids:ids})); }
         catch (error) {
@@ -1682,8 +1686,12 @@
         window.updateNotificationBell?.();
         window.showNotifications?.({existingOnly:true});
       } catch {
-        window.showToast?.('Nyheterna kunde inte markeras som lästa. Försök igen.');
-      } finally { markNotifications.removeAttribute('aria-disabled'); }
+        if(dialog.open&&data.familyId===familyId&&data.member?.user_id===userId&&!window.demoSandbox.active)
+          feedback.textContent='Nyheterna kunde inte markeras som lästa. Försök igen.';
+      } finally {
+        delete dialog.dataset.noticeReadPending;
+        dialog.querySelector('[data-mark-notifications-read]')?.removeAttribute('aria-disabled');
+      }
       return;
     }
     const readinessTasks = event.target.closest('[data-week-readiness-tasks]');
