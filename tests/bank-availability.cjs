@@ -21,6 +21,13 @@ const items=[row1,row2,row3,full];
 const reservations=[{item_id:row1.id,user_id:'c',cycle_id:'obsolete'}, ...['b','c'].map(user_id=>({item_id:full.id,user_id,cycle_id:full.active_cycle_id}))];
 const chores=[chore('secret','Hemlig syssla','2026-12-08',['c'],next)];
 const submissions=[], calls=[];
+let bankFault=null;
+function holdBankCall(kind,item,onRelease=()=>{}){
+ let enter,release;
+ const entered=new Promise(r=>enter=r),released=new Promise(r=>release=r);
+ bankFault={kind,item,enter,released,onRelease};
+ return {entered,release};
+}
 const shim=user=>`window.supabase={createClient(){
  const user=${JSON.stringify(user)},session={user:{id:user}},post=async(body)=>(await(await fetch('/fixture',{method:'POST',body:JSON.stringify({...body,user})})).json());
  const callbacks=[];
@@ -50,6 +57,12 @@ let time='2026-12-05T15:00:00+01:00';
      if(single)data=data[0]??null;
     }else{
      calls.push({rpc,args,user});
+     if(bankFault?.kind===rpc&&bankFault.item===args?.p_item_id){
+      const fault=bankFault;bankFault=null;fault.enter();
+      const message=await fault.released;
+      fault.onRelease();
+      return r.fulfill({json:{data:null,error:{message}}});
+     }
      if(rpc==='claim_chore_bank_round'){
       const i=items.find(r=>r.id===args.p_item_id);
       assert.equal(args.p_expected_round,i.round_version);
@@ -105,6 +118,41 @@ let time='2026-12-05T15:00:00+01:00';
  await fullGroup.locator('summary').click();
  await wait(page,full.title,'Fullbokat');
  assert.equal(await card(page,full.title).getByRole('button').count(),0);
+ // Realtime can replace the original button while its request is still in flight.
+ for (const width of [390,1250]){
+  const slow=await boot('a',width);
+  const selector=()=>card(slow,row1.title).getByRole('button',{name:'Reservera plats'});
+  const delayed=holdBankCall('claim_chore_bank_round',row1.id);
+  try{
+   const count=()=>calls.filter(x=>x.rpc==='claim_chore_bank_round'&&x.args.p_item_id===row1.id).length;
+   const before=count();
+   await selector().click();
+   await delayed.entered;
+   await slow.evaluate(()=>window.renderGame());
+   assert.equal(await selector().isDisabled(),true,'a refreshed card must remain disabled while saving');
+   assert.equal(await card(slow,row2.title).getByRole('button',{name:'Reservera plats'}).isEnabled(),true);
+   assert.equal(count(),before+1);
+  }finally{delayed.release('Failed to fetch');}
+  await slow.locator('#toast').getByText('Kunde inte reservera platsen. Försök igen.',{exact:true}).waitFor();
+  assert.equal(await selector().isEnabled(),true,'the refreshed button must be retryable after a failed request');
+  await selector().click();
+  await wait(slow,row1.title,'Din plats är reserverad');
+  const stale=holdBankCall('cancel_chore_bank_reservation',row1.id,()=>{
+   row1.round_version+='-new';
+   reservations.splice(0,reservations.length,...reservations.filter(r=>r.item_id!==row1.id||r.user_id!=='a'));
+  });
+  await card(slow,row1.title).getByRole('button',{name:'Lämna platsen'}).click();
+  await stale.entered;
+  stale.release('Omgången har ändrats. Ladda om listan.');
+  await wait(slow,row1.title,'2 platser kvar');
+  await slow.locator('#toast').getByText('Sysslan har ändrats. Kontrollera de aktuella platserna.',{exact:true}).waitFor();
+  await slow.close();
+ }
+ // Update instances opened before the new mock round versions.
+ await page.evaluate(()=>window.fireFixture('chore_bank_items'));
+ await page.waitForFunction(()=>document.querySelector('[data-claim-bank-chore="today"]').dataset.bankRound===window.remoteFamily.choreBankItems.find(i=>i.id==='today').round_version&&window.remoteFamily.choreBankItems.find(i=>i.id==='today').round_version.endsWith('-new-new'));
+ await pageB.evaluate(()=>window.fireFixture('chore_bank_items'));
+ await pageB.waitForFunction(()=>window.remoteFamily.choreBankItems.find(i=>i.id==='today').round_version.endsWith('-new-new'));
  await reserve(page,row1.title);
  await wait(page,row1.title,'1 plats kvar');
  await wait(page,row1.title,'Din plats är reserverad');
@@ -167,6 +215,6 @@ let time='2026-12-05T15:00:00+01:00';
  assert.equal(await expiredTarget.getByRole('button',{name:'Markera som klar'}).count(),0);
  assert.match(await expiredTarget.innerText(),/Tiden för inlämning har gått ut|Veckan är stängd/);
  assert.deepEqual(errors,[]);
- console.log('Pass: distinct current slots, stale cycles ignored, full, reserve/cancel, reload, assignment on realtime, ready/pending/approved focus, this-week/next-week planned, disabled early action, own-only for player/admin, expired assignment has no submit after cutoff.');
+ console.log('Pass: distinct current slots, stale cycles ignored, full, reserve/cancel, reload, assignment on realtime, ready/pending/approved focus, this-week/next-week planned, disabled early action, own-only for player/admin, expired assignment has no submit after cutoff; pending buttons survive rerenders, retry after request failure and refresh after stale cancellation at 390/1250.');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exit(1)});

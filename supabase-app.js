@@ -8,6 +8,52 @@
   }
 
   const data = { familyId: null, member: null, members: [], chores: [], allChores: [], submissions: [], creatures: [], familyCreatures: [], creatureEffects: [], abilityRequests: [], chestCredits: [], familyChallenges: [], plan: null, nextPlan: null, nextWeekChores: [], choreBankItems: [], choreBankReservations: [] };
+  const pendingBankActions = new Set();
+  const bankActionScope = () => JSON.stringify([data.familyId, data.member?.user_id]);
+  const bankActionKey = itemId => JSON.stringify([bankActionScope(), itemId]);
+  data.isBankActionPending = itemId => pendingBankActions.has(bankActionKey(itemId));
+  const bankActionSelector = '[data-cancel-bank-reservation], [data-claim-bank-chore]';
+  const bankActionItemId = button => button.dataset.cancelBankReservation || button.dataset.claimBankChore;
+  function bankActionError(error, cancel) {
+    const message = error?.message || '';
+    if (/omgången har ändrats|omgången är stängd|hittades inte|finns inte längre|all slots|alla platser|already claimed|not available/i.test(message)) {
+      return { refresh: true, text: 'Sysslan har ändrats. Kontrollera de aktuella platserna.' };
+    }
+    if (/no open weekly plan|ingen öppen veckoplan/i.test(message)) return { text: 'Det finns ingen öppen uppdragsvecka just nu.' };
+    if (/already reserved|du har redan reserverat/i.test(message)) return { refresh: true, text: 'Du har redan reserverat en plats för sysslan.' };
+    if (/cooldown|vilar fortfarande/i.test(message)) return { refresh: true, text: 'Sysslan vilar och blir snart tillgänglig igen.' };
+    if (/resolve active curses first/i.test(message)) return { text: 'Lös först familjens aktiva förbannelseuppgifter.' };
+    return { text: cancel ? 'Kunde inte lämna platsen. Försök igen.' : 'Kunde inte reservera platsen. Försök igen.' };
+  }
+  async function performBankAction(button) {
+    const itemId = bankActionItemId(button), key = bankActionKey(itemId), scope = bankActionScope();
+    const stillCurrent = () => scope === bankActionScope() && !window.demoSandbox.active;
+    if (pendingBankActions.has(key) || !stillCurrent()) return;
+    pendingBankActions.add(key);
+    button.disabled = true;
+    const cancel = Boolean(button.dataset.cancelBankReservation);
+    const round = button.dataset.bankRound;
+    try {
+      const choreId = await call(cancel
+        ? client.rpc('cancel_chore_bank_reservation', {p_item_id:itemId,p_expected_round:round})
+        : round ? client.rpc('claim_chore_bank_round', {p_item_id:itemId,p_expected_round:round})
+          : client.rpc('claim_chore_bank_item', {p_item_id:itemId}));
+      if (!stillCurrent()) return;
+      await refresh();
+      if (stillCurrent()) window.showToast?.(cancel ? 'Du lämnade reservationen.' : choreId
+        ? 'Sysslan har delats ut till alla reserverade deltagare.' : 'Din plats är reserverad.');
+    } catch (error) {
+      if (!stillCurrent()) return;
+      const feedback = bankActionError(error, cancel);
+      if (feedback.refresh) await refresh();
+      if (stillCurrent()) window.showToast?.(feedback.text);
+    } finally {
+      pendingBankActions.delete(key);
+      if (stillCurrent()) document.querySelectorAll(bankActionSelector).forEach(entry => {
+        if (bankActionItemId(entry) === itemId) entry.disabled = false;
+      });
+    }
+  }
   let bankCooldownTimer = null;
   function scheduleBankCooldownRefresh() {
     clearTimeout(bankCooldownTimer);
@@ -1548,6 +1594,8 @@
   document.addEventListener('submit', (event) => { onAuthSubmit(event); onFamilySubmit(event); }, true);
   const pendingAdminDecisions=new Set();
   const pendingQuestSubmissions=new Set();
+  const questSubmitKey = id => JSON.stringify([data.familyId, data.member?.user_id, id]);
+  data.isQuestSubmitPending = id => pendingQuestSubmissions.has(questSubmitKey(String(id)));
   document.addEventListener('click', async (event) => {
     const demoStart = event.target.closest('[data-demo-start]');
     if (demoStart) { event.preventDefault(); event.stopImmediatePropagation(); startDemoMode(); return; }
@@ -1621,38 +1669,10 @@
       catch (error) { window.showToast?.(error.message || 'Sysslan kunde inte tas bort.'); deleteBankChore.disabled = false; }
       return;
     }
-    const cancelBank = event.target.closest('[data-cancel-bank-reservation]');
-    if (cancelBank && data.familyId && data.member) {
+    const bankAction = event.target.closest(bankActionSelector);
+    if (bankAction && data.familyId && data.member) {
       event.preventDefault(); event.stopImmediatePropagation();
-      cancelBank.disabled = true;
-      try {
-        await call(client.rpc('cancel_chore_bank_reservation', {p_item_id:cancelBank.dataset.cancelBankReservation,p_expected_round:cancelBank.dataset.bankRound}));
-        await refresh(); window.showToast?.('Du lämnade reservationen.');
-      } catch (error) { window.showToast?.(error.message); }
-      finally { cancelBank.disabled = false; }
-      return;
-    }
-    const claimBankChore = event.target.closest('[data-claim-bank-chore]');
-    if (claimBankChore && data.familyId && data.member) {
-      event.preventDefault(); event.stopImmediatePropagation();
-      claimBankChore.disabled = true;
-      try {
-        const datedRpc = claimBankChore.dataset.bankRound;
-        const choreId = await call(datedRpc
-          ? client.rpc('claim_chore_bank_round', {p_item_id:claimBankChore.dataset.claimBankChore,p_expected_round:datedRpc})
-          : client.rpc('claim_chore_bank_item', {p_item_id:claimBankChore.dataset.claimBankChore}));
-        await refresh();
-        if (choreId) window.showToast?.('Sysslan har delats ut till alla reserverade deltagare.');
-        else window.showToast?.('Din plats är reserverad.');
-      } catch (error) {
-        const message = /no open weekly plan/i.test(error.message || '') ? 'Det finns ingen öppen uppdragsvecka just nu.'
-          : /already reserved/i.test(error.message || '') ? 'Du har redan reserverat en plats för sysslan.'
-          : /cooldown|vilar fortfarande/i.test(error.message || '') ? 'Sysslan vilar och blir snart tillgänglig igen.'
-          : /already claimed|not available|all slots/i.test(error.message || '') ? 'Platserna är redan tagna. Uppdatera sidan om en annan spelare just reserverade.'
-          : /resolve active curses first/i.test(error.message || '') ? 'Lös först familjens aktiva förbannelseuppgifter.'
-          : error.message || 'Extrasysslan kunde inte tilldelas.';
-        window.showToast?.(message); claimBankChore.disabled = false;
-      }
+      await performBankAction(bankAction);
       return;
     }
     const bell = event.target.closest('.notification-button');
@@ -1932,25 +1952,40 @@
       const choreId = questButton.dataset.quest;
       const quest = window.gameState.customQuests.find(item=>String(item.id)===choreId);
       const submission = latestQuestSubmission(choreId);
-      const lateMessage = questDeadlineState(quest).weekClosed ? 'Veckan är stängd för nya inlämningar.' : 'Tiden för inlämning har gått ut.';
-      if (!quest || pendingQuestSubmissions.has(choreId) || ['pending_approval','approved'].includes(submission?.status)) return;
-      if (questDeadlineState(quest).expired) {
-        window.renderGame?.(); window.showToast?.(lateMessage); return;
+      const key = questSubmitKey(choreId);
+      const stillCurrent = () => key === questSubmitKey(choreId) && !window.demoSandbox.active;
+      if (!quest || pendingQuestSubmissions.has(key) || ['pending_approval','approved'].includes(submission?.status)) return;
+      const timing = questDeadlineState(quest);
+      const closedText = 'Veckan är stängd för nya inlämningar.';
+      const expiredText = 'Tiden för inlämning har gått ut.';
+      if (timing.expired) {
+        window.renderGame?.(); window.showToast?.(timing.weekClosed ? closedText : expiredText); return;
       }
-      pendingQuestSubmissions.add(choreId);
-      questButton.disabled=true;
+      pendingQuestSubmissions.add(key);
+      questButton.disabled = true;
+      questButton.setAttribute('aria-busy','true');
+      if (questButton.closest('.quest-row-compact')) {
+        questButton.setAttribute('aria-label','Skickar…');
+        questButton.title = 'Skickar…';
+      } else questButton.textContent = 'Skickar…';
       try {
         await call(client.rpc('submit_chore', { p_chore_id: choreId }));
+        if (!stillCurrent()) return;
         await refresh();
-        window.showToast?.('Uppgiften väntar nu på en vuxens klartecken.');
+        if (stillCurrent()) window.showToast?.('Uppgiften väntar nu på en vuxens klartecken.');
       } catch (error) {
-        if (/deadline has passed|Veckan är stängd för nya inlämningar/i.test(error.message || '')) {
-          await refresh();
-          window.showToast?.(/Veckan är stängd/i.test(error.message || '') ? 'Veckan är stängd för nya inlämningar.' : lateMessage);
-        } else window.showToast?.(error.message || 'Uppgiften kunde inte skickas in. Försök igen.');
+        if (!stillCurrent()) return;
+        const message = error?.message || '';
+        const closed = /week.*closed|veckan är stängd/i.test(message);
+        const expired = /deadline has passed|tiden för inlämning har gått ut/i.test(message);
+        if (closed || expired) await refresh();
+        if (stillCurrent()) window.showToast?.(closed ? closedText : expired ? expiredText
+          : /resolve active curses first/i.test(message) ? 'Lös först familjens aktiva förbannelseuppgifter.'
+          : 'Kunde inte skicka in sysslan. Försök igen.');
       } finally {
-        pendingQuestSubmissions.delete(choreId);
-        questButton.disabled=false;
+        pendingQuestSubmissions.delete(key);
+        if (stillCurrent() && Array.from(document.querySelectorAll('[data-quest][aria-busy="true"]'))
+          .some(button => button.dataset.quest === choreId)) window.renderGame?.();
       }
       return;
     }

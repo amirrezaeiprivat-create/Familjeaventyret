@@ -1,0 +1,79 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const path = require('node:path');
+const origin = 'http://submission-fixture.test/';
+const member = {user_id:'p',family_id:'family',display_name:'Testspelare',role:'player',is_active:true,xp:0,tokens:0};
+const plan = {id:'w',week_start:'2026-11-30',status:'open',auto_close_due_at:'2026-12-06T22:59Z'};
+const chore = (id,title) => ({
+ id,title,kind:'weekly',plan_id:'w',weekly_plans:plan,is_active:true,xp_reward:25,token_reward:10,difficulty:'Lätt',
+ chore_assignments:[{user_id:'p',scheduled_for:'2026-12-05'}],quest_submissions:[]
+});
+const task=chore('task','Töm diskmaskinen'), other=chore('other','Duka bordet');
+const shim = `window.supabase={createClient(){
+ const user={id:'p'}, rows={families:{name:'Testfamilj'},family_members:[${JSON.stringify(member)}],
+   weekly_plans:[${JSON.stringify(plan)}],chores:${JSON.stringify([task,other])},quest_submissions:[]};
+ return {auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}}),onAuthStateChange(){}},
+  from(table){const q={then:(ok,fail)=>Promise.resolve({data:rows[table]||[],error:null}).then(ok,fail)};
+  for(const k of ['select','eq','in','order','limit','gt','is','single','maybeSingle'])q[k]=()=>q;return q;},
+  rpc:(name,args)=>fetch('/rpc',{method:'POST',body:JSON.stringify({name,args})}).then(r=>r.json()).then(answer=>{
+   if(name==='submit_chore'&&!answer.error){
+    const chore=rows.chores.find(c=>c.id===args.p_chore_id);
+    const submission={id:'saved',chore_id:chore.id,user_id:'p',status:'pending_approval',submitted_at:'2026-12-05T14:00Z',chores:{title:chore.title,kind:'weekly',difficulty:'Lätt'}};
+    chore.quest_submissions.push(submission);rows.quest_submissions.push(submission);
+   }
+   return answer;
+  }),channel(){return{on(){return this},subscribe(){return this}}},removeChannel(){}};
+ }};`;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
+ try{
+ for(const width of [320,390,1280]){
+  const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<761,timezoneId:'Europe/Stockholm'});
+  const calls=[],errors=[];
+  let release,entered;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const first=new Promise(resolve=>{entered=resolve;});
+  page.on('pageerror',err=>errors.push(String(err)));
+  await page.clock.setFixedTime(new Date('2026-12-05T14:00Z'));
+  await page.route('**/*',async r=>{
+   const url=r.request().url();
+   if(url===origin+'rpc'){
+    const {name,args}=r.request().postDataJSON();
+    if(name==='submit_chore'){
+     calls.push(args.p_chore_id);
+     if(calls.length===1){entered();await gate;return r.fulfill({json:{data:null,error:{message:'Technical text that should not be exposed'}}});}
+    }
+    return r.fulfill({json:{data:null,error:null}});
+   }
+   if(url.startsWith('https://cdn.jsdelivr.net/npm/@supabase/supabase-js'))return r.fulfill({contentType:'text/javascript',body:shim});
+   if(!url.startsWith(origin))return r.abort();
+   const name=new URL(url).pathname.slice(1)||'index.html';
+   return r.fulfill({path:path.join(__dirname,'..',name)});
+  });
+  const button=page.locator('[data-quest=task]'), otherButton=page.locator('[data-quest=other]');
+  await page.goto(origin);
+  await page.locator('body.supabase-active').waitFor();
+  await button.click();
+  await first;
+  try{
+   assert.equal(await button.isDisabled(),true);
+   await page.locator(`${width<761?'.mobile-nav':'.main-nav'} [data-view="uppdrag"]`).click();
+   assert.equal(await button.isDisabled(),true,'pending action stays disabled across navigation');
+   assert.equal(await button.innerText(),'Skickar…');
+   assert.equal(await otherButton.isEnabled(),true);
+   assert.deepEqual(calls,['task']);
+  } finally {release();}
+  await page.getByText('Kunde inte skicka in sysslan. Försök igen.',{exact:true}).waitFor();
+  assert.equal(await button.isEnabled(),true);
+  await button.click();
+  await page.getByText('Uppgiften väntar nu på en vuxens klartecken.',{exact:true}).waitFor();
+  assert.equal(await button.count(),0);
+  assert.deepEqual(calls,['task','task']);
+  await page.locator('[data-quest-group="pending"]').click();
+  assert.match(await page.locator('.quest-results').innerText(),/Töm diskmaskinen/);
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ console.log('Chore submit: pending through navigation, Swedish retry, correct pending list on 320/390/1280px.');
+ } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

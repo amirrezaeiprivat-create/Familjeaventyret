@@ -1529,3 +1529,38 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   color:#803a35; background:#fff3ef; border:1px solid #f1d8d1; border-radius:9px;
 }
 .notice-inbox .notice-read-error:empty { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); }
+
+/* Companion cards distinguish an available action from a status. */
+.companions-grid .companion-level { font-weight:650; color:var(--ui-readable); }
+.companions-grid .creature-bottom {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:8px; min-height:44px;
+}
+.companions-grid .creature-power-status {
+  min-width:0; margin:0; padding:4px 8px; border-radius:8px;
+  background:var(--bg); color:var(--ui-readable); font-size:.8rem;
+  text-align:right; overflow-wrap:anywhere; letter-spacing:normal;
+}
+.companions-grid .creature-power-status.is-ready { display:none; }
+.companions-grid .creature-bottom :is(.ability-button,.curse-creature-action) {
+  display:inline-flex; align-items:center; justify-content:center;
+  flex:0 1 auto; min-width:0; min-height:44px; margin-inline-start:auto;
+  padding-inline:12px; font-size:.84rem; white-space:normal;
+}
+.companions-grid .creature-bottom .ability-button:disabled { display:none; }
+.companions-grid .creature-bottom .curse-creature-status { margin:0; font-size:.75rem; }
+@media(max-width:760px) {
+  .companions-grid .creature-art { grid-row:1 / span 3; }
+}
+
+/* On a phone, make every creature category discoverable without a sideways swipe. */
+@media(max-width:760px) {
+  .creature-library .library-tabs {
+    flex-wrap:wrap; overflow:visible; gap:5px; padding:5px 3px 12px;
+  }
+  .creature-library .library-tab {
+    min-height:44px; padding:5px 9px; gap:5px;
+    font-size:.75rem; color:var(--ui-readable);
+  }
+  .creature-library .library-tab.active { color:white; }
+}

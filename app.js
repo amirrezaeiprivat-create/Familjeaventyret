@@ -17,10 +17,11 @@ function questDeadlineState(quest, now=Date.now()) {
  const weekClosed=Number.isFinite(cutoff)&&now>=cutoff;
  return {deadline,cutoff,weekClosed,expired:weekClosed||(past&&!graceEffects.length),grace:!weekClosed&&past&&graceEffects.length>0,graceEffects};
 }
-let questDeadlineTimer,lastRenderedDay;
+let questDeadlineTimer,lastRenderedDay,nextDateSensitiveRender=Infinity;
 const dateSensitiveViews = new Set(['hem','uppdrag','ranking']);
 function refreshDateSensitiveView(){
- if(dateSensitiveViews.has(currentView)&&lastRenderedDay!==window.familyCalendar.dayKey()) render();
+ const now=Date.now();
+ if(dateSensitiveViews.has(currentView)&&(now>=nextDateSensitiveRender||lastRenderedDay!==window.familyCalendar.dayKey(now))) render();
 }
 window.addEventListener('focus',refreshDateSensitiveView);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDateSensitiveView()});
@@ -30,6 +31,10 @@ function scheduleQuestDeadlineRender() {
  const now=Date.now();
  lastRenderedDay=window.familyCalendar.dayKey(now);
  let next=window.familyCalendar.nextDayStart(now);
+ // The family challenge can close even when this player has nothing left to submit.
+ const familyCutoff=currentView==='uppdrag'&&!window.demoSandbox?.active&&window.remoteFamily?.familyId
+   ? Date.parse(window.remoteFamily.plan?.auto_close_due_at) : NaN;
+ if(familyCutoff>now) next=Math.min(next,familyCutoff);
  for(const quest of currentView==='ranking'?[]:allQuests()){
   const status=latestQuestSubmission(quest.id)?.status;
   if(state.completed.includes(quest.id)||status==='pending_approval'||status==='approved') continue;
@@ -41,6 +46,7 @@ function scheduleQuestDeadlineRender() {
    if(expiry>now) next=Math.min(next,expiry);
   }
  }
+ nextDateSensitiveRender=next;
  if(Number.isFinite(next)) questDeadlineTimer=setTimeout(render,Math.max(1,Math.min(next-now,2147483647)));
 }
 function homeQuestBadge(status){
@@ -55,7 +61,7 @@ function questRevisionNotice(submission, {canAct, expired, blocked, scheduledFut
   :canAct?'Skicka in igen när du gjort ändringen.':'';
  return `<div class="quest-revision"><strong>Skickad tillbaka</strong>${reason?`<span>${esc(reason)}</span>`:''}${next?`<small>${esc(next)}</small>`:''}</div>`;
 }
-function questRow(q,variant){const compact=variant==='home';const submission=latestQuestSubmission(q.id),done=state.completed.includes(q.id)||submission?.status==='approved',started=state.started.some(id=>String(id)===String(q.id)),blocked=window.curseBlocksQuests(state),pending=submission?.status==='pending_approval',timing=questDeadlineState(q),expired=!done&&!pending&&timing.expired,rejected=submission?.status==='rejected',today=questDayKey(),scheduledFuture=Boolean(q.scheduledFor&&q.scheduledFor>today),weekday=q.scheduledFor?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',weekday:'long'}).format(new Date(`${q.scheduledFor}T12:00:00Z`)):'';const label=done?'Godkänd ✓':pending?'Väntar på klartecken':expired?'Förfallen':blocked?'Låst · Vänta':scheduledFuture?`Planerad ${weekday}`:rejected?'Skicka in igen':window.remoteFamily?.familyId?'Markera som klar':started?'Markera som klar':'Påbörja',statusText=done?'Godkänd':pending?'Väntar på klartecken':expired?'Tiden för inlämning har gått ut':timing.grace?'Extra tid för inlämning':scheduledFuture?`Tillgänglig ${weekday}`:blocked?'Låst av aktiv förbannelse':rejected?'Skickad tillbaka':started?'Påbörjad':'Inte påbörjad';const actionPath=rejected?'M4 10a8 8 0 1 1 1 7M4 4v6h6':label==='Påbörja'?'m9 5 11 7-11 7Z':'m5.25 12.75 4.35 4.35 9.15-10';const canAct=!done&&!pending&&!expired&&!blocked&&!scheduledFuture;return `<div class="quest-row ${compact?'quest-row-compact':''} ${scheduledFuture?'is-scheduled':''}" data-quest-status="${done?'approved':pending?'pending':expired?'expired':scheduledFuture?'planned':blocked?'locked':rejected?'rejected':started?'started':'ready'}"><div class="quest-icon ${q.color}">${choreIcon(q.icon)}</div><div class="quest-info"><b>${esc(q.title)}</b>${compact?(q.detail?`<span>${esc(q.detail)}</span>`: ''):`<span>${[q.detail,q.difficulty].filter(Boolean).map(esc).join(' · ')}</span>`}${compact&&q.homeScheduleInfo?`<small class="home-schedule-meta">${esc(q.homeScheduleInfo)}</small>`:''}${!compact&&q.dueLabel?`<small class="quest-due-label">${esc(q.dueLabel)}</small>`:''}${q.scheduledFor&&!(q.scheduledFor===today&&q.dueLabel?.startsWith('Senast idag'))?`<small class="quest-status schedule-hint">${scheduledFuture?'Planerad':'Schemalagd'}: ${weekday}, ${new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short'}).format(new Date(`${q.scheduledFor}T12:00:00Z`))}</small>`:''}${!done&&!pending&&!rejected&&!scheduledFuture&&(expired||timing.grace||blocked||started)?`<small class="quest-status">${statusText}</small>`:''}${pending&&!compact?`<small class="quest-status pending-status">${esc(submittedQuestLabel(submission?.submittedAt))}</small>`:''}${rejected&&!done?questRevisionNotice(submission,{canAct,expired,blocked,scheduledFuture,weekday}):''}</div><div class="quest-reward"><b>+${q.xp} XP</b> · ${q.tokens} mynt</div>${compact&&(done||pending)?homeQuestBadge(done?'approved':'waiting'):''}${!compact||canAct?`<button type="button" class="quest-action ${done?'done':''}" data-quest="${q.id}" ${canAct?'':'disabled'} ${compact?`aria-label="${esc(label)}" title="${esc(label)}"`:''}>${compact&&label==='Markera som klar'?'<img width="24" height="24" src="assets/quest-icons/markera-klar.svg" alt="">':compact?`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${label==='Markera som klar'?2.9:2.25}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${actionPath}"/></svg>`:label}</button>`:''}</div>`}function submitQuest(id){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const q=allQuests().find(item=>String(item.id)===String(id));if(!q||state.completed.includes(q.id))return;const latest=latestQuestSubmission(q.id);if(latest?.status==='pending_approval')return;const now=Date.now();state.questSubmissions.push({id:`submission-${now}-${Math.random().toString(36).slice(2,6)}`,questId:q.id,questTitle:q.title,submittedBy:window.demoSandbox?.active?(window.remoteFamily?.member?.display_name||'Admin'):'Alex',userId:window.demoSandbox?.active?window.remoteFamily?.member?.user_id:undefined,submittedAt:now,status:'pending_approval',xp:q.xp,tokens:q.tokens});state.started=state.started.filter(x=>Number(x)!==Number(q.id));save();render();toast('Uppgiften väntar nu på en vuxens klartecken.')}
+function questRow(q,variant){const compact=variant==='home';const submission=latestQuestSubmission(q.id),done=state.completed.includes(q.id)||submission?.status==='approved',started=state.started.some(id=>String(id)===String(q.id)),blocked=window.curseBlocksQuests(state),pending=submission?.status==='pending_approval',timing=questDeadlineState(q),expired=!done&&!pending&&timing.expired,rejected=submission?.status==='rejected',today=questDayKey(),scheduledFuture=Boolean(q.scheduledFor&&q.scheduledFor>today),weekday=q.scheduledFor?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',weekday:'long'}).format(new Date(`${q.scheduledFor}T12:00:00Z`)):'';const label=done?'Godkänd ✓':pending?'Väntar på klartecken':expired?'Förfallen':blocked?'Låst · Vänta':scheduledFuture?`Planerad ${weekday}`:rejected?'Skicka in igen':window.remoteFamily?.familyId?'Markera som klar':started?'Markera som klar':'Påbörja',statusText=done?'Godkänd':pending?'Väntar på klartecken':expired?'Tiden för inlämning har gått ut':timing.grace?'Extra tid för inlämning':scheduledFuture?`Tillgänglig ${weekday}`:blocked?'Låst av aktiv förbannelse':rejected?'Skickad tillbaka':started?'Påbörjad':'Inte påbörjad';const actionPath=rejected?'M4 10a8 8 0 1 1 1 7M4 4v6h6':label==='Påbörja'?'m9 5 11 7-11 7Z':'m5.25 12.75 4.35 4.35 9.15-10';const canAct=!done&&!pending&&!expired&&!blocked&&!scheduledFuture;const sending=canAct&&!window.demoSandbox?.active&&window.remoteFamily?.isQuestSubmitPending?.(q.id);const actionLabel=sending?'Skickar…':label;return `<div class="quest-row ${compact?'quest-row-compact':''} ${scheduledFuture?'is-scheduled':''}" data-quest-status="${done?'approved':pending?'pending':expired?'expired':scheduledFuture?'planned':blocked?'locked':rejected?'rejected':started?'started':'ready'}"><div class="quest-icon ${q.color}">${choreIcon(q.icon)}</div><div class="quest-info"><b>${esc(q.title)}</b>${compact?(q.detail?`<span>${esc(q.detail)}</span>`: ''):`<span>${[q.detail,q.difficulty].filter(Boolean).map(esc).join(' · ')}</span>`}${compact&&q.homeScheduleInfo?`<small class="home-schedule-meta">${esc(q.homeScheduleInfo)}</small>`:''}${!compact&&q.dueLabel?`<small class="quest-due-label">${esc(q.dueLabel)}</small>`:''}${q.scheduledFor&&!(q.scheduledFor===today&&(compact||q.dueLabel?.startsWith('Senast idag')))?`<small class="quest-status schedule-hint">${scheduledFuture?'Planerad':'Schemalagd'}: ${weekday}, ${new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short'}).format(new Date(`${q.scheduledFor}T12:00:00Z`))}</small>`:''}${!done&&!pending&&!rejected&&!scheduledFuture&&(expired||(timing.grace&&!(compact&&q.homeScheduleInfo))||blocked||started)?`<small class="quest-status">${statusText}</small>`:''}${pending&&!compact?`<small class="quest-status pending-status">${esc(submittedQuestLabel(submission?.submittedAt))}</small>`:''}${rejected&&!done?questRevisionNotice(submission,{canAct,expired,blocked,scheduledFuture,weekday}):''}</div><div class="quest-reward"><b>+${q.xp} XP</b> · ${q.tokens} mynt</div>${compact&&(done||pending)?homeQuestBadge(done?'approved':'waiting'):''}${!compact||canAct?`<button type="button" class="quest-action ${done?'done':''}" data-quest="${q.id}" ${canAct&&!sending?'':'disabled'} ${sending?'aria-busy="true"':''} ${compact?`aria-label="${esc(actionLabel)}" title="${esc(actionLabel)}"`:''}>${compact&&label==='Markera som klar'?'<img width="24" height="24" src="assets/quest-icons/markera-klar.svg" alt="">':compact?`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${label==='Markera som klar'?2.9:2.25}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${actionPath}"/></svg>`:actionLabel}</button>`:''}</div>`}function submitQuest(id){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const q=allQuests().find(item=>String(item.id)===String(id));if(!q||state.completed.includes(q.id))return;const latest=latestQuestSubmission(q.id);if(latest?.status==='pending_approval')return;const now=Date.now();state.questSubmissions.push({id:`submission-${now}-${Math.random().toString(36).slice(2,6)}`,questId:q.id,questTitle:q.title,submittedBy:window.demoSandbox?.active?(window.remoteFamily?.member?.display_name||'Admin'):'Alex',userId:window.demoSandbox?.active?window.remoteFamily?.member?.user_id:undefined,submittedAt:now,status:'pending_approval',xp:q.xp,tokens:q.tokens});state.started=state.started.filter(x=>Number(x)!==Number(q.id));save();render();toast('Uppgiften väntar nu på en vuxens klartecken.')}
 function decideQuestSubmission(id,approver,decision,reason=''){if(state.role!=='admin'){toast('Endast administratörer får fatta beslut.');return}const submission=state.questSubmissions.find(s=>s.id===id&&s.status==='pending_approval');if(!submission)return;if(!String(approver||'').trim()){toast('Välj en administratör som beslutsfattare.');return}submission.status=decision;submission.approver=approver;submission.decidedAt=Date.now();submission.reason=decision==='rejected'?String(reason).trim():'';if(decision==='approved'&&!state.awardedSubmissionIds.includes(submission.id)){state.xp+=submission.xp;state.tokens+=submission.tokens;state.awardedSubmissionIds.push(submission.id);state.completed.push(submission.questId);state.approvedQuestCount+=1;const today=new Date().toLocaleDateString('sv-SE');if(state.lastStreakDate!==today){state.streak+=1;state.lastStreakDate=today}if([1,10,50].includes(state.approvedQuestCount))state.achievements+=1;const companion=state.creatures.find(c=>!c.isCursed);if(companion)companion.creatureXp=(companion.creatureXp||0)+10}state.notifications.push({message:decision==='approved'?`${submission.questTitle} godkändes av ${approver}.`:`${submission.questTitle} nekades${submission.reason?': '+submission.reason:''}`,createdAt:Date.now()});save();render();toast(decision==='approved'?'Uppgiften godkändes · belöningar utdelade!':'Uppgiften nekades. Spelaren kan försöka igen.')}
 function submitCurseForApproval(id){const curse=state.curses.find(c=>c.id===id&&c.status==='active');if(!curse)return;curse.status='pending';curse.submittedBy='Alex';curse.submittedAt=Date.now();curse.reason='';save();render();toast('Förbannelseuppgiften väntar på en vuxens klartecken.')}
 function decideCurse(id,approver,decision,reason=''){if(state.role!=='admin'){toast('Endast administratörer får fatta beslut.');return}const curse=state.curses.find(c=>c.id===id&&c.status==='pending');if(!curse)return;if(!String(approver||'').trim()){toast('Välj en administratör som beslutsfattare.');return}curse.approver=approver;curse.decidedAt=Date.now();curse.reason=String(reason).trim();if(decision==='approved'){curse.status='defeated';curse.completedAt=Date.now();state.creatures=state.creatures.filter(creature=>creature.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,completedAt:curse.completedAt,approvedBy:approver});state.notifications.push({message:'Förbannelsen godkändes av '+approver+'.',createdAt:Date.now()})}else{curse.status='active';state.notifications.push({message:`Förbannelseuppgiften ${curse.name} nekades${curse.reason?': '+curse.reason:''}. Du kan försöka igen.`,createdAt:Date.now()})}save();render();toast(decision==='approved'?'Förbannelsen är besegrad · inga belöningar utdelade.':'Förbannelseuppgiften nekades. Den måste skickas in igen.')}function homeCompanionMarkup(){const c=state.creatures[0];if(!c)return `<div class="companion-showcase companion-empty"><div class="companion-portrait">${uiIcon('sparkle')}</div><div class="companion-details"><b>Ingen följeslagare ännu</b><span>Hitta en ny vän i en av kistorna.</span></div><a class="link-button" href="#varelser" data-view="varelser">Till varelserna →</a></div>`;const d=creatureDefinition(c.name),id=esc(c.id),power=creaturePowerUi(c),status=c.isCursed?'Förbannelse aktiv':power.status,action=c.isCursed?`<a class="curse-creature-action home-curse-action" href="#uppdrag" data-view="uppdrag">Visa uppgift</a>`:`<button type="button" class="ability-button home-ability-button ${power.className}" data-ability="${id}" data-power-button="${id}" ${power.disabled?'disabled':''}>${power.button}</button>`;return `<div class="companion-showcase"><div class="companion-portrait" style="background:${c.background||d?.palette?.[0]||'#e8f3dc'}">${mascot(d?.icon||'fox',58,d?.palette)}</div><div class="companion-details"><b>${esc(c.name)}</b><span class="rarity">${esc(c.rarity||'VANLIG')} · NIVÅ ${c.level||1}</span><span>${esc(c.ability||'En ny vän')}</span><small class="creature-power-status ${c.isCursed?'is-locked':power.className}" data-power-status="${id}">${status}</small></div>${action}</div>`}function upcomingChores(today=questDayKey()){
@@ -119,11 +125,13 @@ function homeSchedule(){
   if(state.completed.includes(q.id)||submission?.status==='approved') continue;
   seen.add(String(q.id));
   if(submission?.status==='pending_approval'){pendingCount++;continue;}
-  const {deadline,expired:late,grace,weekClosed}=questDeadlineState(q,now);
+  const timing=questDeadlineState(q,now);
+  const {expired:late,grace,weekClosed}=timing;
+  const deadline=actionableQuestDue(q,now,timing);
   const day=q.scheduledFor||'';
   const deadlineDay=Number.isFinite(deadline)?calendar.dayKey(deadline):'';
   const entry={q,day,deadline:Number.isFinite(deadline)?deadline:Infinity,
-   info:grace?'Extra tid för inlämning':weekClosed?'Veckan är stängd':late?'Tiden för inlämning har gått ut':deadlineDay===today?`Sista tid kl. ${timeText(deadline)}`:day&&day<today?'Planerad tidigare':deadlineDay&&deadlineDay>today?`Sista dag: ${dateText(deadlineDay)}`:''};
+   info:grace?`Extra tid för inlämning${Number.isFinite(deadline)?' · '+displayQuestDue(deadline,today):''}`:weekClosed?'Veckan är stängd':late?'Tiden för inlämning har gått ut':deadlineDay===today?`Sista tid kl. ${timeText(deadline)}`:day&&day<today?'Planerad tidigare':Number.isFinite(timing.deadline)&&deadlineDay>today?`Sista dag: ${dateText(deadlineDay)}`:''};
   const bucket=late?'closed':day>today?null:'today';
   if(bucket) groups[bucket].push(entry);
  }
@@ -150,7 +158,10 @@ function homeSchedule(){
    ? questRow({...rawQuest,homeScheduleInfo:info},'home')
    : `<div class="home-schedule-summary"><div><b>${esc(title)}</b>${info?`<small>${esc(info)}</small>`:''}</div>${entry.reservation?`<a href="#uppdrag" data-view="uppdrag" data-home-bank class="home-bank-link" aria-label="Visa reservation för ${esc(title)}">Sysselbanken <span aria-hidden="true">→</span></a>`:''}</div>`}</li>`;
  };
- const highlight=blocked?undefined:groups.today.find(entry=>entry.q&&!entry.reservation);
+ // Reservations are useful context, but they must not hide the next actionable chore.
+ const nextAction=blocked?-1:groups.today.findIndex(entry=>entry.q&&!entry.reservation);
+ const highlight=nextAction<0?undefined:groups.today[nextAction];
+ if(nextAction>0) groups.today.unshift(groups.today.splice(nextAction,1)[0]);
  const list=(items,group)=>`<ol class="quest-path">${items.map(entry=>row(entry,group,entry===highlight)).join('')}</ol>`;
  const extra=groups.today.slice(3);
  const statusLinks=[
@@ -254,9 +265,10 @@ function choreBankCard(){
   const facts=[item.estimated_minutes?`ca ${item.estimated_minutes} min`:'',item.difficulty||'Lätt',`${item.xp_reward} XP`,`${item.token_reward} mynt`].filter(Boolean).join(' · ');
   const day=item.scheduled_for?`Bokningsdag: ${bankDisplayDate(item.scheduled_for)}`:'Ingen fast bokningsdag';
   const places=remaining===0?'Fullbokat':remaining===1?'1 plats kvar':`${remaining} platser kvar`;
-  const action=full?'':mine?'<button class="filter-tab" type="button" data-cancel-bank-reservation="'+esc(item.id)+'" data-bank-round="'+esc(item.round_version||'')+'">Lämna platsen</button>'
+  const busy=bank?.isBankActionPending?.(item.id)?' disabled':'';
+  const action=full?'':mine?'<button class="filter-tab" type="button" data-cancel-bank-reservation="'+esc(item.id)+'" data-bank-round="'+esc(item.round_version||'')+'"'+busy+'>Lämna platsen</button>'
    :cooling?`<span class="level-chip">Tillbaka ${esc(new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}).format(new Date(item.cooldown_until)))}</span>`
-   :`<button class="primary-button" type="button" data-claim-bank-chore="${esc(item.id)}" data-bank-round="${esc(item.round_version||'')}">${needed>1||item.scheduled_for>today?'Reservera plats':'Ta sysslan'}</button>`;
+   :`<button class="primary-button" type="button" data-claim-bank-chore="${esc(item.id)}" data-bank-round="${esc(item.round_version||'')}"${busy}>${needed>1||item.scheduled_for>today?'Reservera plats':'Ta sysslan'}</button>`;
   return `<article class="chore-bank-offer"${mine&&!full?' data-bank-reserved':''}><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${mine&&!full?'Din plats är reserverad':places}</strong>${mine&&!full?`<span>${places}</span>`:''}`}</p></div>${action}</article>`;
  };
  const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group" aria-label="${title}"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
@@ -300,8 +312,8 @@ function weeklyFamilyChallenge() {
 }
 const questTimeLabel = new Intl.DateTimeFormat('sv-SE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'});
 const questDateTimeLabel = new Intl.DateTimeFormat('sv-SE',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'});
-function actionableQuestDue(quest,now){
- const {deadline,cutoff,grace,graceEffects}=questDeadlineState(quest,now);
+function actionableQuestDue(quest,now,timing=questDeadlineState(quest,now)){
+ const {deadline,cutoff,grace,graceEffects}=timing;
  const graceEnd = grace ? Math.max(...graceEffects.map(effect=>effect.expires_at ? Date.parse(effect.expires_at) : Infinity)) : Infinity;
  return Math.min(Number.isFinite(cutoff)?cutoff:Infinity,
   grace ? graceEnd : Number.isFinite(deadline)?deadline:Infinity);
@@ -378,7 +390,30 @@ function questsView() {
   ${window.remoteFamily?.familyId || window.demoSandbox?.active ? choreBankCard() : ''}
   ${weeklyFamilyChallenge()}`}
 
-const creatureCatalog=creatureDefinitions;function creaturesView(){return `<header class="app-section-heading"><h1 class="page-title">Varelser</h1></header><nav class="creature-quick-links" aria-label="Genvägar i Varelser"><button type="button" data-creature-section="kistor">${uiIcon('chest')} Kistor</button><button type="button" data-creature-section="bibliotek">${uiIcon('search')} Varelsebibliotek</button></nav><div class="section-head section-block"><h2>Dina följeslagare <span style="color:#a0a7a0;font-weight:500">${state.creatures.length}</span></h2><span class="level-chip">${window.activeSeason.name}</span></div><div class="full-grid">${state.creatures.length?state.creatures.map((c,i)=>`<article class="card creature-card ${c.isCursed?'is-cursed':''}"><div class="creature-art" style="background:${c.background||creatureDefinition(c.name)?.palette?.[0]||'#e8f3dc'}">${mascot(creatureDefinition(c.name)?.icon||"fox",116,creatureDefinition(c.name)?.palette)}</div><span class="creature-tag">${c.rarity}</span><h3>${esc(c.name)} <span style="font-weight:500;color:#929991">· Nivå ${c.level}</span></h3><p>${esc(c.ability)}</p><small class="creature-xp-line">Varelse-XP ${c.creatureXp||0} · nivå ${c.level} av 5</small>${c.isCursed?`<small class="curse-creature-status">Förbannelse aktiv · uppgiften väntar</small>`:`<small class="creature-power-status ${creaturePowerUi(c).className}" data-power-status="${esc(c.id)}">${creaturePowerUi(c).status}</small>`}<div class="creature-bottom"><span class="level-dots">${'★'.repeat(c.level)}${'☆'.repeat(5-c.level)}</span>${c.isCursed?`<a class="curse-creature-action" href="#uppdrag" data-view="uppdrag">Visa uppgift</a>`:`<button class="ability-button ${creaturePowerUi(c).className}" data-ability="${esc(c.id)}" data-power-button="${esc(c.id)}" ${creaturePowerUi(c).disabled?'disabled':''}>${creaturePowerUi(c).button}</button>`}</div></article>`).join(''):'<div class="empty-note creature-empty">Du har inga följeslagare än.</div>'}</div>${window.creatureLibraryMarkup()}${chestShopMarkup()}`}
+const creatureCatalog=creatureDefinitions;
+function companionCardMarkup(c){
+ const definition=creatureDefinition(c.name);
+ const power=c.isCursed?null:creaturePowerUi(c);
+ return `<article class="card creature-card ${c.isCursed?'is-cursed':''}">
+  <div class="creature-art" style="background:${c.background||definition?.palette?.[0]||'#e8f3dc'}">${mascot(definition?.icon||'fox',116,definition?.palette)}</div>
+  <span class="creature-tag">${c.rarity}</span>
+  <h3>${esc(c.name)} <span class="companion-level">· Nivå ${c.level}</span></h3>
+  <p>${esc(c.ability)}</p>
+  <small class="creature-xp-line">Varelse-XP ${c.creatureXp||0} · nivå ${c.level} av 5</small>
+  <div class="creature-bottom"><span class="level-dots">${'★'.repeat(c.level)}${'☆'.repeat(5-c.level)}</span>
+   ${c.isCursed?`<small class="curse-creature-status">Förbannelse aktiv</small><a class="curse-creature-action" href="#uppdrag" data-view="uppdrag">Visa uppgift</a>`:
+    `<span class="creature-power-status ${power.className}" data-power-status="${esc(c.id)}">${power.status}</span>
+     <button type="button" class="ability-button ${power.className}" data-ability="${esc(c.id)}" data-power-button="${esc(c.id)}" ${power.disabled?'disabled':''}>${power.button}</button>`}
+  </div>
+ </article>`;
+}
+function creaturesView(){
+ return `<header class="app-section-heading"><h1 class="page-title">Varelser</h1></header>
+  <nav class="creature-quick-links" aria-label="Genvägar i Varelser"><button type="button" data-creature-section="kistor">${uiIcon('chest')} Kistor</button><button type="button" data-creature-section="bibliotek">${uiIcon('search')} Varelsebibliotek</button></nav>
+  <div class="section-head section-block"><h2>Dina följeslagare <span style="color:#a0a7a0;font-weight:500">${state.creatures.length}</span></h2><span class="level-chip">${window.activeSeason.name}</span></div>
+  <div class="full-grid companions-grid">${state.creatures.length?state.creatures.map(companionCardMarkup).join(''):'<div class="empty-note creature-empty">Du har inga följeslagare än.</div>'}</div>
+  ${window.creatureLibraryMarkup()}${chestShopMarkup()}`;
+}
 const shopChests = [
  ['Träkista',35,10], ['Silverkista',70,5], ['Guldkista',110,2], ['Diamantkista',160,1],
 ];
@@ -537,7 +572,7 @@ function rankingContext(period) {
  const format=(day,options)=>new Intl.DateTimeFormat('sv-SE',{...options,timeZone:'UTC'}).format(atDay(day));
  const dates={day:'numeric',month:'short'};
  const label=period==='day'?format(from,{weekday:'long',day:'numeric',month:'long'}):period==='season'?(window.activeSeason?.name||'Aktuell säsong'):`${format(from,dates)}–${format(to-1,{...dates,year:'numeric'})}`;
- return {members:ranked,selfId,title:period==='season'?'Säsongens äventyrare':period==='day'?'Dagens äventyrare':'Veckans äventyrare',label,reset:period==='day'?'Poängen börjar om vid midnatt.':period==='week'?'Poängen börjar om på måndag.':'',empty:ranked.every(member=>member.score===0)};
+ return {members:ranked,selfId,title:period==='season'?'Säsongens äventyrare':period==='day'?'Dagens äventyrare':'Veckans äventyrare',label,reset:period==='day'?'Poängen börjar om vid midnatt svensk tid.':period==='week'?'Poängen börjar om på måndag svensk tid.':'',empty:ranked.every(member=>member.score===0)};
 }
 function rankingWinners(){
  const {dayNumber,mondayOf}=window.familyCalendar,today=dayNumber(),weekStart=mondayOf(today);
@@ -592,7 +627,7 @@ function rankingView(){
        ${!season&&shortPrize?`<p class="ranking-short-prize"><span aria-hidden="true">${uiIcon(day?'sun':'calendar')}</span><span class="ranking-prize-text"><strong>${day?'Dagens pris':'Veckans pris'}:</strong> ${esc(shortPrize)}</span></p>`:''}
        ${podium.length?`<div class="podium">${podium.map(index=>{const m=scoring[index];return `<div class="podium-person" data-rank="${m.rank}"><div class="podium-face">${m.avatar}</div><div class="podium-step">${m.rank}</div><small>${esc(m.name)}</small></div>`;}).join('')}</div>`:''}
        ${ctx.empty?`<div class="ranking-empty-panel"><span class="icon-tile">${uiIcon('medal')}</span><div><h3>Ingen leder ännu</h3><p>Det första godkända uppdraget ger en plats på listan.</p></div></div>`:`${ctx.members.map(m=>`<div class="ranking-row"><span class="rank-number">${m.rank??'–'}</span><span class="rank-avatar">${m.avatar}</span><div class="rank-info"><b>${esc(m.name)} ${m.userId===ctx.selfId?'<small class="ranking-self">Du</small>':''}</b>${m.rank===null?'<small>Inga poäng än</small>':''}</div><div class="rank-score">${m.score.toLocaleString('sv-SE')} <small>XP</small></div></div>`).join('')}`}
-       ${leader||ctx.reset?`<div class="ranking-period-note">${leader}${ctx.reset?`<span>${esc(ctx.reset)}</span>`:''}</div>`:''}
+       <div class="ranking-period-note">${leader}<span>XP räknas när uppdraget godkänns, inte när du skickar in det.</span>${ctx.reset?`<span>${esc(ctx.reset)}</span>`:''}</div>
      </section>
    </div>
    ${winners.length?winnersMarkup(winners):''}

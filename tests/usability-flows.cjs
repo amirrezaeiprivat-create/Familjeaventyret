@@ -598,19 +598,26 @@ const fixture = (mode,width) => {
       const winners=page.getByRole('region',{name:'Vinnare',exact:true});
       assert.equal(await winners.getByText('Dagens vinnare',{exact:true}).count(),0);
       assert.equal(await winners.getByText('Gårdagens vinnare',{exact:true}).count(),0);
-      const testWinnerIds=['yesterday-a','yesterday-p','today-jump'];
+      const rankingRule='XP räknas när uppdraget godkänns, inte när du skickar in det.';
+      assert.match(await page.locator('.ranking-period-note').innerText(),/midnatt svensk tid/);
+      assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
+      const testWinnerIds=['yesterday-a','yesterday-p','today-jump','today-curse','still-pending'];
       await page.evaluate(ids=>{
-        const times=['2026-12-04T22:59:59Z','2026-12-04T22:50:00Z','2026-12-04T23:00:00Z'];
-        const names=['Testadmin','Testspelare','Alex'];
+        const times=['2026-12-04T22:59:59Z','2026-12-04T22:50:00Z','2026-12-04T23:00:00Z','2026-12-04T23:05:00Z',null];
+        const names=['Testadmin','Testspelare','Alex','Alex','Alex'];
         for(const [index,id] of ids.entries())window.gameState.questSubmissions.push({
-          id,status:'approved',kind:'weekly',userId:['a','p','alex'][index],submittedBy:names[index],
-          xp:index===2?500:25,decidedAt:Date.parse(times[index])
+          id,status:index===4?'pending_approval':'approved',kind:index===3?'curse':'weekly',
+          userId:['a','p','alex','alex','alex'][index],submittedBy:names[index],
+          submittedAt:Date.parse('2026-12-04T21:00:00Z'),
+          xp:index<2?25:index===2?500:900,decidedAt:times[index]?Date.parse(times[index]):null
         });
         window.renderGame();
       },testWinnerIds);
       const yesterday=winners.locator('article').filter({hasText:'Gårdagens vinnare'});
       assert.match(await yesterday.innerText(),/Testadmin & Testspelare/);
       assert.doesNotMatch(await yesterday.innerText(),/Alex/);
+      assert.match(await page.locator('.ranking-row').filter({hasText:'Alex'}).locator('.rank-score').innerText(),/^500\s+XP$/);
+
       await page.evaluate(ids=>{
         window.gameState.questSubmissions=window.gameState.questSubmissions.filter(item=>!ids.includes(item.id));
         window.renderGame();
@@ -623,6 +630,7 @@ const fixture = (mode,width) => {
       assert.match(await page.locator('.ranking-row').filter({hasText:'Alex'}).innerText(),/Inga poäng än/);
       await page.getByRole('button',{name:'Säsong',exact:true}).click();
       assert.match(await page.locator('.ranking-card h2').innerText(),/Säsongens/);
+      assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
       const seasonPrize=page.getByRole('region',{name:'Säsongspriset'});
       const chosenPrize='Välj nästa familjeutflykt';
       assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
@@ -637,6 +645,7 @@ const fixture = (mode,width) => {
       for(const [period,short] of [['Dag','Dagens pris: Välj kvällens musik'],['Vecka','Veckans pris: Bestäm lördagens film']]){
         await tabs.getByRole('button',{name:period,exact:true}).click();
         assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
+        assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
         assert.equal((await page.locator('.ranking-short-prize').innerText()).replace(/\s+/g,' '),short);
       }
       const special='Familjens <sommarpris> & '+('Långttävlingspris'.repeat(7));
