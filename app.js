@@ -931,7 +931,9 @@ function setAdminQuickExpanded(open,{focus=false,animate=false}={}){
 adminQuickMobile.addEventListener('change',event=>{
  if(event.matches||!adminQuickActions||adminQuickActions.hidden)return;
  const active=document.activeElement;
- const restoreFocus=adminQuickActions.contains(active)||active===adminQuickTrigger;
+ // The media rule can hide the mobile controls before the browser delivers this event.
+ const lostFocus=active===document.body||active===document.documentElement;
+ const restoreFocus=adminQuickActions.contains(active)||active===adminQuickTrigger||(adminQuickIsOpen()&&lostFocus);
  setAdminQuickExpanded(false);
  if(restoreFocus)document.querySelector('.sidebar [aria-current="page"],.sidebar .nav-item.active')?.focus({preventScroll:true});
 });

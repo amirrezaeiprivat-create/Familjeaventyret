@@ -12,6 +12,9 @@ const mockClient = `
     id:'c'+i,kind:'weekly',plan_id:'week',title,is_active:true,xp_reward:25,token_reward:10,difficulty:'Lätt',
     created_at:'2026-12-05T10:00:00Z',chore_assignments:[{user_id:'a',scheduled_for:'2026-12-05'}],quest_submissions:[]
   }));
+  chores.push({id:'curse',kind:'curse',title:'En testförbannelse',description:'Torka bordet',
+    is_active:true,deadline_at:'2026-12-05T23:15:00Z',created_at:'2026-12-05T10:00:00Z',
+    chore_assignments:[{user_id:'a'}],quest_submissions:[]});
   const rows = {families:{name:'Testfamiljen'},family_members:members, weekly_plans:[{id:'week',week_start:'2026-11-30',status:'open'}],chores};
   window.supabase = {createClient(){
     const user={id:'a',user_metadata:{display_name:'Alex'}};
@@ -46,7 +49,7 @@ const mockClient = `
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || undefined, args: ['--no-sandbox'] });
     for (const [name,device] of [['iPhone',devices['iPhone 13']],['Android',devices['Pixel 7']],['dator',{viewport:{width:1280,height:800}}],['surfplatta',devices['iPad Pro 11']]]) {
       const phone = ['iPhone','Android'].includes(name);
-      const page = await browser.newPage(device);
+      const page = await browser.newPage({...device, timezoneId:'America/New_York'});
       const errors = [];
       page.on('pageerror', err => errors.push(String(err)));
       await page.clock.setFixedTime(new Date('2026-12-05T16:30:00Z'));
@@ -73,6 +76,7 @@ const mockClient = `
       if (!phone) {
         await page.locator('body.supabase-active').waitFor({timeout:5000});
         assert.equal(await page.locator('#phone-app').count(),0);
+        assert.match(await page.locator('.curse-banner .curse-task small').innerText(),/Deadline: 6 dec[^\d]*00:15/);
       } else {
         const host = page.locator('#phone-app');
         const game = page.frameLocator('#phone-app');
@@ -84,6 +88,7 @@ const mockClient = `
         assert.deepEqual(original,{width:w,height:h});
         await game.locator('.mobile-nav [data-view="uppdrag"]').tap();
         await game.locator('.quests-page-head').waitFor({timeout:5000});
+        assert.match(await game.locator('.curse-banner .curse-task small').innerText(),/Deadline: 6 dec[^\d]*00:15/);
         await game.locator('body').evaluate(el => {
           el.dataset.orientationSentinel='original';
           el.ownerDocument.defaultView.scrollTo({top:70,behavior:'instant'});

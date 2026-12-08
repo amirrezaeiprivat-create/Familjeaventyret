@@ -100,6 +100,7 @@ const fixture = (mode,width) => {
       const errors = [];
       const rpc = [];
       let savedAvatar='explorer';
+      const chestRequests = [];
       let releaseAvatarFailure;
       const avatarFailureGate=new Promise(resolve=>{releaseAvatarFailure=resolve;});
       const testRows=()=>{const rows=fixture(mode,width);rows.family_members.find(member=>member.user_id==='a').avatar_key=savedAvatar;return rows;};
@@ -110,6 +111,11 @@ const fixture = (mode,width) => {
         if (url === origin + '/mock-rpc') {
           const {name,args}=route.request().postDataJSON();
           rpc.push(name);
+          if(name==='open_creature_chest'){
+            chestRequests.push(args);
+            const message = chestRequests.length === 1 ? 'Unexpected database response' : 'Not enough coins';
+            return route.fulfill({json:{data:null,error:{message}}});
+          }
           if(name==='set_my_player_avatar'){
             assert.deepEqual(args,{p_family_id:'family',p_avatar_key:'fox'});
             if(rpc.filter(n=>n===name).length===1)return avatarFailureGate.then(()=>route.fulfill({json:{data:null,error:{message:'Test failure'}}}));
@@ -290,6 +296,10 @@ const fixture = (mode,width) => {
         await page.emulateMedia({reducedMotion:'no-preference'});
         await trigger.press('Enter');
         assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+        assert.equal(await shortcuts.locator('[data-admin-shortcut="create"]').evaluate(el=>el===document.activeElement),true);
+        // Some browsers blur the hidden mobile button before reporting the breakpoint change.
+        await page.evaluate(()=>document.activeElement.blur());
+        assert.equal(await page.evaluate(()=>document.activeElement===document.body),true);
         await page.setViewportSize({width:1280,height:844});
         await page.waitForFunction(()=>document.querySelector('#admin-quick-actions').hidden);
         assert.equal(await page.locator('#view-root').evaluate(el=>el.inert),false);
@@ -537,6 +547,17 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('.chest-shop-note').count(),0);
       assert.equal(await page.getByText('Byt dina äventyrsmynt mot en magisk kista.').count(),0);
       assert.match(await gold.locator('..').innerText(),/risk för förbannelse/);
+      const chestToast = page.locator('#toast');
+      await silver.click();
+      await chestToast.filter({hasText:'Kistan kunde inte öppnas just nu. Försök igen.'}).waitFor();
+      assert.equal(await silver.isEnabled(),true);
+      await silver.click();
+      await chestToast.filter({hasText:'Du behöver fler mynt för den kistan.'}).waitFor();
+      assert.equal(await silver.isEnabled(),true);
+      assert.equal(chestRequests.length,2);
+      assert.ok(chestRequests[0].p_request_key);
+      assert.deepEqual(chestRequests[0],chestRequests[1]);
+      assert.match(await page.locator('[data-chest-shop-balance]').innerText(),/70 mynt/);
       // A fixed navigation bar must not leave the next view partway down the page.
       await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
       assert.ok(await page.evaluate(()=>window.scrollY)>0);
@@ -889,7 +910,7 @@ const fixture = (mode,width) => {
       }
       assert.equal(rpc.filter(name=>name==='set_my_player_avatar').length,2);
       assert.deepEqual(errors,[]);
-      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request','set_my_player_avatar'].includes(name)),rpc.join(', '));
+      assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request','set_my_player_avatar','open_creature_chest'].includes(name)),rpc.join(', '));
       await page.close();
     }
     console.log('Passed: usability flows at 320, 390 and 1280px.');

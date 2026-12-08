@@ -252,8 +252,13 @@
         await refresh();
         if (scope !== chestNoticeScope() || !data.chestCredits.some((credit) => credit.id === creditId)) return 'gone';
       }
-      const message = /not enough coins/i.test(error.message || '') ? 'Du behöver fler mynt för den kistan.' : /unknown chest/i.test(error.message || '') ? 'Den kistan finns inte.' : error.message || 'Kistan kunde inte öppnas just nu. Försök igen.';
-      if (!quiet) window.showToast?.(message);
+      const details = String(error?.message || '');
+      const message = /not enough coins/i.test(details) ? 'Du behöver fler mynt för den kistan.'
+        : /unknown chest/i.test(details) ? 'Den kistan finns inte.'
+        : /chest credit is invalid/i.test(details) ? 'Den fria kistan finns inte längre. Uppdatera sidan.'
+        : /sign in/i.test(details) ? 'Logga in igen för att öppna kistan.'
+        : 'Kistan kunde inte öppnas just nu. Försök igen.';
+      if (!quiet && scope === chestNoticeScope()) window.showToast?.(message);
       button.disabled = false;
       return 'retry';
     }
