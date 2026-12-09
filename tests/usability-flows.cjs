@@ -103,6 +103,8 @@ const fixture = (mode,width) => {
       const chestRequests = [];
       let releaseAvatarFailure;
       const avatarFailureGate=new Promise(resolve=>{releaseAvatarFailure=resolve;});
+      let releaseDecision;
+      const decisionGate=new Promise(resolve=>{releaseDecision=resolve;});
       const testRows=()=>{const rows=fixture(mode,width);rows.family_members.find(member=>member.user_id==='a').avatar_key=savedAvatar;return rows;};
       page.on('pageerror', (error) => errors.push(String(error)));
       await page.clock.setFixedTime(new Date(time));
@@ -134,7 +136,14 @@ const fixture = (mode,width) => {
             return route.fulfill({json:{data:1,error:null}});
           }
           if(name==='decide_quest_submission'){
+            if(args.p_submission_id==='oldOtherp'){
+              assert.deepEqual(args,{p_submission_id:'oldOtherp',p_decision:'rejected',p_reason:'Ställ skorna på hyllan.'});
+              return route.fulfill({json:{data:null,error:{message:'Unexpected network failure'}}});
+            }
             assert.ok(['bankApprovalp','curseApprovalp'].includes(args.p_submission_id));assert.equal(args.p_decision,'approved');
+            if(args.p_submission_id==='bankApprovalp'){
+              return decisionGate.then(()=>route.fulfill({json:width>760?{data:null,error:{message:'Unexpected network failure'}}:{data:[],error:null}}));
+            }
           }
           if(name==='decide_creature_ability_request'){
             assert.deepEqual(args,{p_request_id:'ability-waiting',p_decision:'rejected',p_reason:'Vi behåller uppgiften.'});
@@ -190,6 +199,55 @@ const fixture = (mode,width) => {
       await page.goto(origin);
       await page.locator('body.supabase-active').waitFor();
       const navigate = view => page.locator(`${width <= 760 ? '.mobile-nav' : '.main-nav'} [data-view="${view}"]`).click();
+      const verifyPendingApproval=async row=>{
+        const unrelated=page.locator('.admin-inbox [data-approval-key="quest:oldOtherp"] [data-quest-decision="approved"]');
+        const started=page.waitForRequest(request=>request.url()===origin+'/mock-rpc'&&request.postDataJSON().name==='decide_quest_submission');
+        const approval=row.locator('[data-quest-decision="approved"]');
+        if(width>760) await approval.press('Enter');
+        else await approval.click();
+        await started;
+        try{
+          await page.evaluate(()=>window.renderGame());
+          assert.equal(await row.getAttribute('aria-busy'),'true','an in-flight admin decision must survive re-rendering');
+          assert.equal(await row.locator('[data-quest-decision="approved"]').isDisabled(),true);
+          assert.equal(await row.locator('[data-open-rejection]').isDisabled(),true);
+          assert.equal(await row.locator('[data-quest-decision="approved"]').innerText(),'Sparar…');
+          assert.equal(await unrelated.isEnabled(),true);
+          assert.equal(rpc.filter(name=>name==='decide_quest_submission').length,1);
+          if(width<=760){
+            const navigation=page.locator('.mobile-nav [data-view="hem"]');
+            await navigation.focus();
+            assert.equal(await navigation.evaluate(button=>button===document.activeElement),true);
+          }
+        }finally{releaseDecision();}
+        if(width<=760){
+          await row.waitFor({state:'detached'});
+          await page.getByText('Sysslan godkändes.',{exact:true}).waitFor();
+          assert.equal(await page.locator('.mobile-nav [data-view="hem"]').evaluate(button=>button===document.activeElement),true,'an approval finishing in the background must not steal focus from navigation');
+        }else{
+          await page.locator('#toast').filter({hasText:'Beslutet kunde inte sparas. Försök igen.'}).waitFor();
+          await row.locator('[data-quest-decision="approved"]:enabled').waitFor();
+          assert.equal(await row.getAttribute('aria-busy'),null);
+          assert.equal(await approval.innerText(),'Godkänn');
+          assert.equal(await approval.evaluate(button=>button===document.activeElement),true,'keyboard focus returns to the failed decision for retry');
+        }
+      };
+      const verifyRejectionDraft=async()=>{
+        const row=page.locator('.admin-inbox [data-approval-key="quest:oldOtherp"]');
+        const toggle=row.getByRole('button',{name:'Skicka tillbaka',exact:true});
+        await toggle.click();
+        const reason=row.locator('[data-reason]');
+        await reason.fill('Ställ skorna på hyllan.');
+        await row.getByRole('button',{name:'Bekräfta',exact:true}).click();
+        await page.locator('#toast').filter({hasText:'Beslutet kunde inte sparas. Försök igen.'}).waitFor();
+        await row.getByRole('button',{name:'Bekräfta',exact:true}).and(row.locator('button:enabled')).waitFor();
+        await page.evaluate(()=>window.renderGame());
+        assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+        assert.equal(await reason.inputValue(),'Ställ skorna på hyllan.');
+        await row.getByRole('button',{name:'Avbryt',exact:true}).click();
+        assert.equal(await reason.isVisible(),false);
+        assert.equal(await reason.inputValue(),'');
+      };
       if(width<=760){
         const trigger=page.locator('.admin-quick-trigger');
         const shortcuts=page.locator('#admin-quick-actions');
@@ -416,13 +474,13 @@ const fixture = (mode,width) => {
         await rejection.locator('[data-ability-reason]').fill('Vi behåller uppgiften.');
         await rejection.getByRole('button',{name:'Bekräfta',exact:true}).click();
         await abilities.getByText('Inga varelseförfrågningar väntar.',{exact:true}).waitFor();
-        await bankApproval.getByRole('button',{name:'Godkänn',exact:true}).click();
-        await bankApproval.waitFor({state:'detached'});
+        await verifyPendingApproval(bankApproval);
         const curseApproval=inbox.locator('[data-approval-key="curse:curseApproval"]');
         await curseApproval.getByRole('button',{name:'Godkänn',exact:true}).click();
         await curseApproval.waitFor({state:'detached'});
         assert.equal(rpc.filter(name=>name==='decide_quest_submission').length,2);
         assert.equal(rpc.filter(name=>name==='decide_creature_ability_request').length,1);
+        await verifyRejectionDraft();
         await navigate('hem');
         // A regular member keeps the four gameplay destinations and sees Profile, never admin actions.
         await page.evaluate(()=>{window.remoteFamily.member.role='player';window.gameState.role='player';window.renderGame();});
@@ -433,6 +491,11 @@ const fixture = (mode,width) => {
         await navigate('profil');
         assert.equal(await page.getByRole('heading',{name:'Min profil',exact:true}).isVisible(),true);
         await page.evaluate(()=>{window.remoteFamily.member.role='admin';window.gameState.role='admin';window.renderGame();});
+        await navigate('hem');
+      }else{
+        await page.locator('[data-open-admin-approvals]').click();
+        await verifyPendingApproval(page.locator('.admin-inbox [data-approval-key="quest:bankApprovalp"]'));
+        await verifyRejectionDraft();
         await navigate('hem');
       }
       const homeExtras=page.locator('.home-extras');

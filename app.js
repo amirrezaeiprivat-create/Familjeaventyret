@@ -808,16 +808,18 @@ function adminSectionPicker(){
 function adminApprovalRow({kind,id,title,person,at,rewards,submissionId,blocking}){
  const live=Boolean(window.remoteFamily?.familyId&&!window.demoSandbox?.active),key=`${kind}:${id}`;
  const draft=adminRejectionDrafts.get(key);
+ const pending=live?window.remoteFamily.adminDecisionPending?.(submissionId||id):null;
+ const disabled=pending?' disabled':'';
  const when=Number.isFinite(at)?new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}).format(at):'';
  const action=(value)=>kind==='curse'?`data-curse-decision="${value}" data-curse-id="${esc(id)}"${submissionId?` data-submission="${esc(submissionId)}"`:''}`:`data-quest-decision="${value}" data-submission="${esc(id)}"`;
- return `<article class="approval-row admin-approval-task ${blocking?'admin-approval-blocking':''}" data-approval-key="${esc(key)}">
+ return `<article class="approval-row admin-approval-task ${blocking?'admin-approval-blocking':''}" data-approval-key="${esc(key)}"${pending?' aria-busy="true"':''}>
   <div class="admin-list-copy">${blocking?'<span class="admin-blocking-label">Förbannelse · blockerar andra uppdrag</span>':''}<b>${esc(title)}</b>
    <small>${esc([person,when].filter(Boolean).join(' · '))}</small><small>${esc(rewards)}</small></div>
   ${live?'':`<label class="admin-demo-decider">Beslut av<select class="approval-admin" data-approver>${localApproverOptions()}</select></label>`}
-  <div class="admin-approval-actions"><button type="button" class="primary-button" ${action('approved')}>Godkänn</button>
-   <button type="button" class="filter-tab" data-open-rejection aria-expanded="${Boolean(draft)}">Skicka tillbaka</button></div>
-  <div class="admin-rejection" ${draft?'':'hidden'}><label>Anledning <small>(valfritt)</small><textarea data-reason rows="2" maxlength="500" placeholder="Vad behöver göras om?">${esc(draft?.reason||'')}</textarea></label>
-   <div class="admin-rejection-actions"><button type="button" class="filter-tab" data-cancel-rejection>Avbryt</button><button type="button" class="filter-tab admin-remove" ${action('rejected')}>Bekräfta</button></div></div>
+  <div class="admin-approval-actions"><button type="button" class="primary-button" ${action('approved')}${disabled}>${pending==='approved'?'Sparar…':'Godkänn'}</button>
+   <button type="button" class="filter-tab" data-open-rejection aria-expanded="${Boolean(draft)}"${disabled}>Skicka tillbaka</button></div>
+  <div class="admin-rejection" ${draft?'':'hidden'}><label>Anledning <small>(valfritt)</small><textarea data-reason${disabled} rows="2" maxlength="500" placeholder="Vad behöver göras om?">${esc(draft?.reason||'')}</textarea></label>
+   <div class="admin-rejection-actions"><button type="button" class="filter-tab" data-cancel-rejection${disabled}>Avbryt</button><button type="button" class="filter-tab admin-remove" ${action('rejected')}${disabled}>${pending==='rejected'?'Sparar…':'Bekräfta'}</button></div></div>
  </article>`;
 }
 window.clearAdminRejection=key=>adminRejectionDrafts.delete(key);

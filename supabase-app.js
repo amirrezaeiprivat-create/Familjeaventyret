@@ -1592,10 +1592,11 @@
   }
   window.addEventListener('focus', () => refreshFamilyNotices());
   document.addEventListener('submit', (event) => { onAuthSubmit(event); onFamilySubmit(event); }, true);
-  const pendingAdminDecisions=new Set();
+  const pendingAdminDecisions=new Map();
   const pendingQuestSubmissions=new Set();
   const questSubmitKey = id => JSON.stringify([data.familyId, data.member?.user_id, id]);
   data.isQuestSubmitPending = id => pendingQuestSubmissions.has(questSubmitKey(String(id)));
+  data.adminDecisionPending = id => pendingAdminDecisions.get(questSubmitKey(String(id)));
   document.addEventListener('click', async (event) => {
     const demoStart = event.target.closest('[data-demo-start]');
     if (demoStart) { event.preventDefault(); event.stopImmediatePropagation(); startDemoMode(); return; }
@@ -2014,28 +2015,58 @@
       const row=decision.closest('.approval-row'), key=row?.dataset.approvalKey;
       const verdict=decision.dataset.questDecision||decision.dataset.curseDecision;
       const submissionId=decision.dataset.submission||data.submissions.find(s=>s.chore_id===decision.dataset.curseId&&s.status==='pending_approval')?.id;
-      if(!submissionId||pendingAdminDecisions.has(submissionId)) return;
+      if(!submissionId) return;
+      const decisionKey=questSubmitKey(String(submissionId));
+      if(pendingAdminDecisions.has(decisionKey)) return;
       if(verdict==='rejected'&&row?.querySelector('.admin-rejection')?.hidden) return;
       const reason=verdict==='rejected'?(row?.querySelector('[data-reason]')?.value||''):'';
-      pendingAdminDecisions.add(submissionId);
+      pendingAdminDecisions.set(decisionKey,verdict);
+      const label=decision.textContent;
+      const usedKeyboard=event.detail===0&&document.activeElement===decision;
+      let retryableFailure=false;
       row?.setAttribute('aria-busy','true');
-      row?.querySelectorAll('button').forEach(button=>button.disabled=true);
-      const focusQueue=()=>document.querySelector('.admin-inbox:not([hidden]) #admin-inbox-title')?.focus({preventScroll:true});
+      row?.querySelectorAll('button,textarea').forEach(control=>control.disabled=true);
+      decision.textContent='Sparar…';
+      const decisionOwnsFocus=()=>!document.querySelector('dialog[open]')&&
+        (document.activeElement===decision||document.activeElement===document.body);
+      const refreshDecisionQueue=async()=>{
+        const mayMoveFocus=decisionOwnsFocus();
+        await refresh();
+        if(mayMoveFocus&&decisionOwnsFocus()){
+          const heading=document.querySelector('.admin-inbox:not([hidden]) #admin-inbox-title');
+          if(heading?.getClientRects().length)heading.focus({preventScroll:true});
+        }
+      };
       try{
         await call(client.rpc('decide_quest_submission',{p_submission_id:submissionId,p_decision:verdict,p_reason:reason}));
+        if(questSubmitKey(String(submissionId))!==decisionKey)return;
         window.clearAdminRejection?.(key);
-        await refresh(); focusQueue();
+        await refreshDecisionQueue();
         window.showToast?.(verdict==='approved'?'Sysslan godkändes.':'Sysslan skickades tillbaka.');
       }catch(error){
+        if(questSubmitKey(String(submissionId))!==decisionKey)return;
         if(/no longer pending/i.test(error.message||'')){
           window.clearAdminRejection?.(key);
-          await refresh();focusQueue();
+          await refreshDecisionQueue();
           window.showToast?.('Den här sysslan har redan fått ett beslut.');
-        }else{window.showToast?.(error.message);}
+        }else{
+          retryableFailure=true;
+          window.showToast?.('Beslutet kunde inte sparas. Försök igen.');
+        }
       }finally{
-        pendingAdminDecisions.delete(submissionId);
-        row?.removeAttribute('aria-busy');
-        row?.querySelectorAll('button').forEach(button=>button.disabled=false);
+        pendingAdminDecisions.delete(decisionKey);
+        if(questSubmitKey(String(submissionId))===decisionKey){
+          const currentRow=[...document.querySelectorAll('.approval-row[data-approval-key]')].find(item=>item.dataset.approvalKey===key);
+          currentRow?.removeAttribute('aria-busy');
+          currentRow?.querySelectorAll('button,textarea').forEach(control=>control.disabled=false);
+          const currentButton=currentRow?.querySelector(`[data-quest-decision="${verdict}"],[data-curse-decision="${verdict}"]`);
+          if(currentButton){
+            currentButton.textContent=label;
+            if(usedKeyboard&&retryableFailure&&document.activeElement===document.body&&currentButton.getClientRects().length&&!document.querySelector('dialog[open]')){
+              currentButton.focus({preventScroll:true});
+            }
+          }
+        }
       }
     }
   }, true);
