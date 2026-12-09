@@ -847,7 +847,7 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'0');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
       await page.locator('[data-quest-group="open"]').click();
-      await page.getByRole('button',{name:'Skicka in igen',exact:true}).click();
+      await page.getByRole('button',{name:/^Skicka in igen: tömma +diskmaskinen · lördag$/i}).click();
       await page.getByText('Uppgiften väntar nu på en vuxens klartecken.',{exact:true}).waitFor();
       assert.equal(rpc.filter(name=>name==='submit_chore').length,1);
       await page.locator('[data-quest-group="pending"]').click();

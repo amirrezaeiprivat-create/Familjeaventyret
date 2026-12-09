@@ -926,6 +926,15 @@ body:has(.admin-weekly-info[open]) { overflow:hidden; }
 /* Mobile adventure navigation: one seasonal accent, with quiet inactive tabs. */
 @media (max-width:760px) {
   :root { --mobile-adventure-height:64px; }
+  .toast,.toast.show {
+    bottom:calc(var(--mobile-adventure-height) + env(safe-area-inset-bottom) + 10px);
+    max-width:min(440px,calc(100% - 24px));
+    width:max-content;
+    text-align:center;
+    overflow-wrap:anywhere;
+    transform:translateX(-50%);
+    transition:opacity .2s ease;
+  }
   .main-area { padding-bottom:calc(var(--mobile-adventure-height) + env(safe-area-inset-bottom) + 10px); }
   :root .mobile-nav--adventure {
     min-height:calc(var(--mobile-adventure-height) + env(safe-area-inset-bottom));

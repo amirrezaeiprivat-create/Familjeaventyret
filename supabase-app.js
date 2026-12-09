@@ -1964,9 +1964,10 @@
       pendingQuestSubmissions.add(key);
       questButton.disabled = true;
       questButton.setAttribute('aria-busy','true');
+      questButton.setAttribute('aria-label',`Skickar…: ${quest.title}`);
       if (questButton.closest('.quest-row-compact')) {
-        questButton.setAttribute('aria-label','Skickar…');
         questButton.title = 'Skickar…';
+        questButton.innerHTML = window.questSubmitIndicatorMarkup?.() || '';
       } else questButton.textContent = 'Skickar…';
       try {
         await call(client.rpc('submit_chore', { p_chore_id: choreId }));

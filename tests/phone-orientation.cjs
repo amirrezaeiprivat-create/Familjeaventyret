@@ -86,6 +86,15 @@ const mockClient = `
           width:el.ownerDocument.defaultView.innerWidth, height:el.ownerDocument.defaultView.innerHeight
         }));
         assert.deepEqual(original,{width:w,height:h});
+        const toastFit=await game.locator('#toast').evaluate(el=>{
+          el.ownerDocument.defaultView.showToast('Kunde inte skicka in sysslan. Försök igen.');
+          const toast=el.getBoundingClientRect();
+          const nav=el.ownerDocument.querySelector('.mobile-nav').getBoundingClientRect();
+          return {bottom:toast.bottom,navTop:nav.top,left:toast.left,right:toast.right};
+        });
+        assert.ok(toastFit.bottom<=toastFit.navTop-6,`${name}: feedback does not cover the bottom menu (${JSON.stringify(toastFit)})`);
+        assert.ok(toastFit.left>=10 && toastFit.right<=w-10,`${name}: feedback fits within the viewport`);
+
         await game.locator('.mobile-nav [data-view="uppdrag"]').tap();
         await game.locator('.quests-page-head').waitFor({timeout:5000});
         assert.match(await game.locator('.curse-banner .curse-task small').innerText(),/Deadline: 6 dec[^\d]*00:15/);

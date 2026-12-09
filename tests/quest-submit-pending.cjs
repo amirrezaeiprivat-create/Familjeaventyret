@@ -51,22 +51,44 @@ const shim = `window.supabase={createClient(){
    return r.fulfill({path:path.join(__dirname,'..',name)});
   });
   const button=page.locator('[data-quest=task]'), otherButton=page.locator('[data-quest=other]');
+  const assertFeedbackVisible = async text => {
+   const toast=page.locator('#toast.show').filter({hasText:text});
+   await toast.waitFor();
+   const box=await toast.boundingBox();
+   assert.ok(box && box.x>=0 && box.x+box.width<=width,'submission feedback fits the viewport');
+   if(width<761){
+    const nav=await page.locator('.mobile-nav').boundingBox();
+    assert.ok(nav && box.y+box.height<=nav.y-6,'submission feedback leaves the bottom menu clear');
+   }
+  };
+
   await page.goto(origin);
   await page.locator('body.supabase-active').waitFor();
+  await page.getByRole('button',{name:'Markera som klar: Töm diskmaskinen',exact:true}).waitFor({timeout:3000});
+  await page.getByRole('button',{name:'Markera som klar: Duka bordet',exact:true}).waitFor({timeout:3000});
   await button.click();
   await first;
   try{
    assert.equal(await button.isDisabled(),true);
+   assert.equal(await button.getAttribute('aria-label'),'Skickar…: Töm diskmaskinen');
+   assert.equal(await button.locator('.quest-submit-indicator').isVisible(),true,'Home visibly switches to a sending icon');
+   assert.equal(await button.locator('img').count(),0,'sending does not still look like the mark-as-done checkmark');
+   assert.equal(await otherButton.locator('.quest-submit-indicator').count(),0);
+
    await page.locator(`${width<761?'.mobile-nav':'.main-nav'} [data-view="uppdrag"]`).click();
    assert.equal(await button.isDisabled(),true,'pending action stays disabled across navigation');
    assert.equal(await button.innerText(),'Skickar…');
+   assert.equal(await button.getAttribute('aria-label'),'Skickar…: Töm diskmaskinen');
+   await page.locator(`${width<761?'.mobile-nav':'.main-nav'} [data-view="hem"]`).click();
+   assert.equal(await button.locator('.quest-submit-indicator').isVisible(),true,'Home retains the sending icon after a rerender');
+   await page.locator(`${width<761?'.mobile-nav':'.main-nav'} [data-view="uppdrag"]`).click();
    assert.equal(await otherButton.isEnabled(),true);
    assert.deepEqual(calls,['task']);
   } finally {release();}
-  await page.getByText('Kunde inte skicka in sysslan. Försök igen.',{exact:true}).waitFor();
+  await assertFeedbackVisible('Kunde inte skicka in sysslan. Försök igen.');
   assert.equal(await button.isEnabled(),true);
-  await button.click();
-  await page.getByText('Uppgiften väntar nu på en vuxens klartecken.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Markera som klar: Töm diskmaskinen',exact:true}).click();
+  await assertFeedbackVisible('Uppgiften väntar nu på en vuxens klartecken.');
   assert.equal(await button.count(),0);
   assert.deepEqual(calls,['task','task']);
   await page.locator('[data-quest-group="pending"]').click();
