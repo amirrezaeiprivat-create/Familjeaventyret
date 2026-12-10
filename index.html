@@ -94,10 +94,10 @@
 @media (prefers-reduced-motion:reduce) {
   .startup-screen :is(.startup-chest,.startup-twinkle,.startup-shadow,.startup-path-light,.startup-caption,.startup-caption-dots i) {animation:none}
 }</style>
-  <link id="game-styles" rel="stylesheet" href="styles.css?v=dec10-first-paint-1" media="print"
+  <link id="game-styles" rel="stylesheet" href="styles.css?v=dec10-centered-nav-1" media="print"
     onload="this.media='all';this.dataset.ready='true'"
     onerror="this.dataset.failed='true'" />
-  <noscript><link rel="stylesheet" href="styles.css?v=dec10-first-paint-1"></noscript>
+  <noscript><link rel="stylesheet" href="styles.css?v=dec10-centered-nav-1"></noscript>
 </head>
 <body>
   <section id="startup-screen" class="startup-screen" aria-label="Familjeäventyret startar">
@@ -119,6 +119,7 @@
       if (isPhone) {
         const host = new URL('./mobile.html', location.href);
         host.search = location.search;
+        host.searchParams.set("_layout","centered-nav-1");
         host.hash = location.hash;
         location.replace(host);
         return;

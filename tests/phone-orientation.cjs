@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
-const { writeFile } = require('node:fs/promises');
+const { readFile, writeFile } = require('node:fs/promises');
 const origin = 'http://127.0.0.1:8809';
 
 const mockClient = `
@@ -47,6 +47,63 @@ const mockClient = `
     }
     assert.ok(ready);
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || undefined, args: ['--no-sandbox'] });
+    for (const [role, inset] of [['admin',34],['member',34],['member',0]]) {
+      const page = await browser.newPage({...devices['iPhone 13'],deviceScaleFactor:1});
+      const errors = [];
+      page.on('pageerror', err => errors.push(String(err)));
+      await page.clock.setFixedTime(new Date('2026-12-05T16:30:00Z'));
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin === origin && url.pathname === '/mobile.html') {
+          const markup = await readFile(path.join(__dirname,'..','mobile.html'),'utf8');
+          return route.fulfill({contentType:'text/html',body:markup.replace('</head>',
+            '<style>html{--phone-safe-top:47px;--phone-safe-bottom:'+inset+'px}</style></head>')});
+        }
+        if (url.origin === origin) return route.continue();
+        if (url.hostname === 'cdn.jsdelivr.net') return route.fulfill({contentType:'text/javascript',
+          body:mockClient.replace("role:'member'","role:'"+role+"'")});
+        return route.abort();
+      });
+      await page.goto(origin);
+      const game = page.frameLocator('#phone-app');
+      await game.locator('body.supabase-active').waitFor();
+      const menu = game.getByRole('navigation',{name:'Mobilmeny'});
+      const bounds = await menu.evaluate(nav => {
+        const bar = nav.getBoundingClientRect();
+        const buttons = [...nav.querySelectorAll('button')].filter(el=>!el.hidden);
+        return {height:bar.height,bg:getComputedStyle(nav).backgroundColor,bottom:bar.bottom,
+          viewport:window.innerHeight,count:buttons.length,items:buttons.map(button=>{
+            const icon=button.querySelector('.mobile-nav-icon').getBoundingClientRect();
+            const text=button.querySelector('small').getBoundingClientRect();
+            return {above:icon.top-bar.top,below:bar.bottom-text.bottom,
+              hitHeight:button.getBoundingClientRect().height};
+          })};
+      });
+      assert.equal(bounds.bg,'rgb(255, 255, 255)');
+      assert.equal(bounds.count,5);
+      assert.equal(bounds.bottom,bounds.viewport);
+      assert.equal(bounds.height,64+inset);
+      for(const item of bounds.items) {
+        assert.ok(Math.abs(item.above-item.below)<=2, JSON.stringify(item));
+        assert.ok(item.hitHeight>=44);
+        assert.ok(item.below>=inset/2);
+      }
+      if(role==='admin') {
+        const trigger=menu.getByRole('button',{name:'Lägg till syssla',exact:true});
+        await trigger.tap();
+        const shortcuts=game.locator('#admin-quick-actions');
+        await shortcuts.waitFor();
+        const [bar,overlay]=await Promise.all([menu.boundingBox(),shortcuts.boundingBox()]);
+        assert.ok(Math.abs(bar.y-overlay.y-overlay.height)<=1,'overlay ends at the menu border');
+        await trigger.tap();
+        await shortcuts.waitFor({state:'hidden'});
+      }
+      await menu.getByRole('button',{name:'Ranking'}).tap();
+      await game.locator('.ranking-card').waitFor();
+      assert.deepEqual(errors,[]);
+      await page.close();
+      console.log('Centered phone navigation: '+role+' / '+inset+'px inset');
+    }
     for (const [name,device] of [['iPhone',devices['iPhone 13']],['Android',devices['Pixel 7']],['dator',{viewport:{width:1280,height:800}}],['surfplatta',devices['iPad Pro 11']]]) {
       const phone = ['iPhone','Android'].includes(name);
       const page = await browser.newPage({...device, timezoneId:'America/New_York'});

@@ -66,7 +66,8 @@ const mock=`window.supabase={createClient(){return {
      assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)');
      const bounds=await frame.boundingBox();
      assert.equal(bounds.y,47);
-     assert.equal(bounds.y+bounds.height,await page.evaluate(()=>innerHeight)-34);
+     assert.equal(bounds.y+bounds.height,await page.evaluate(()=>innerHeight));
+     assert.equal(await game.locator('html').evaluate(el=>el.style.getPropertyValue('--phone-nav-inset')),'34px');
    }
    await game.locator('#auth-form').waitFor();
    assert.deepEqual(errors,[]);

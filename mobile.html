@@ -23,6 +23,8 @@
     html[data-phone-phase="ready"],html[data-phone-phase="ready"] body{background:#fff}
     html:not([data-phone-phase]) #phone-app{visibility:hidden}
     .phone-window{position:fixed;inset:var(--phone-safe-top,env(safe-area-inset-top)) env(safe-area-inset-right) var(--phone-safe-bottom,env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow:hidden}
+    html:not([data-phone-turn]) .phone-window{overflow:visible}
+    html:not([data-phone-turn]) #phone-app{height:calc(100% + var(--phone-safe-bottom,env(safe-area-inset-bottom)))}
     #phone-app{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
     [data-phone-turn] #phone-app{inset:auto;left:50%;top:50%;width:var(--portrait-width);height:var(--portrait-height);transform:translate(-50%,-50%) rotate(var(--phone-turn)) scale(var(--portrait-scale))}
     [data-phone-turn="right"]{--phone-turn:90deg}
@@ -127,6 +129,6 @@
     })();
   </script>
   <div class="phone-window"><iframe id="phone-app" title="Familjeäventyret"></iframe></div>
-  <script src="phone-orientation.js?v=sideways-4"></script>
+  <script src="phone-orientation.js?v=sideways-5"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@
   const game = new URL('./index.html', location.href);
   game.search = location.search;
   game.hash = location.hash;
+  game.searchParams.set("_layout","centered-nav-1");
   if (!isPhone) {
     location.replace(game);
     return;
@@ -32,11 +33,25 @@
     if (event.origin !== location.origin || event.source !== frame.contentWindow ||
         event.data?.type !== 'familje-startup' || !['ready','error'].includes(event.data.phase)) return;
     root.dataset.phonePhase = event.data.phase;
-    if (event.data.phase === 'ready') document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+    if (event.data.phase === 'ready') {
+      syncNavInset();
+      document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+    }
     document.getElementById('startup-screen').hidden = true;
   });
-  frame.src = game.href;
   const stage = frame.parentElement;
+  let navInset = 0;
+  let insetDocument;
+  let appliedInset;
+  const syncNavInset = () => {
+    const doc = frame.contentDocument?.documentElement;
+    if (!doc || (doc === insetDocument && navInset === appliedInset)) return;
+    doc.style.setProperty('--phone-nav-inset', navInset + 'px');
+    insetDocument = doc;
+    appliedInset = navInset;
+  };
+  frame.addEventListener('load', syncNavInset);
+  frame.src = game.href;
   let portrait;
   let pendingUpdate = 0;
   const update = () => {
@@ -48,10 +63,12 @@
     const screenAngle = typeof window.orientation === 'number' ? window.orientation : screen.orientation?.angle;
     const sideways = (screenAngle == null || Math.abs(screenAngle % 180) === 90) && isLandscape;
     if (!sideways) {
+      navInset = parseFloat(getComputedStyle(stage).bottom) || 0;
+      syncNavInset();
       // A keyboard or other transient UI can shorten the portrait viewport.
       // Keep the largest known height at this width for the next turn.
       if (!isLandscape && availableHeight > availableWidth) {
-        const height = portrait?.width === availableWidth ? Math.max(portrait.height, availableHeight) : availableHeight;
+        const height = portrait?.width === availableWidth ? Math.max(portrait.height, availableHeight + navInset) : availableHeight + navInset;
         portrait = { width: availableWidth, height };
       }
       root.removeAttribute('data-phone-turn');
