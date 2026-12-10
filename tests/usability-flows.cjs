@@ -205,6 +205,12 @@ const fixture = (mode,width) => {
         await lockedChores.first().waitFor();
         assert.equal(await page.locator('.home-schedule .home-next-tag').count(),0,'a locked chore is never promoted as the next action');
         assert.equal(await lockedChores.locator('.quest-action').count(),0,'locked Home chores do not expose a submit button');
+        const review=page.locator('[data-home-admin-review]');
+        assert.ok((await review.boundingBox()).height>=44);
+        await review.press('Enter');
+        await page.locator('.admin-inbox').waitFor();
+        await page.locator('[data-admin-quick-back]').click();
+        assert.equal(await review.evaluate(el=>el===document.activeElement),true);
       }
       const verifyPendingApproval=async row=>{
         const unrelated=page.locator('.admin-inbox [data-approval-key="quest:oldOtherp"] [data-quest-decision="approved"]');
@@ -493,6 +499,7 @@ const fixture = (mode,width) => {
         await page.evaluate(()=>{window.remoteFamily.member.role='player';window.gameState.role='player';window.renderGame();});
         assert.deepEqual(await page.locator('.mobile-nav > button:visible small').allInnerTexts(),['Hem','Uppdrag','Varelser','Ranking','Profil']);
         assert.equal(await trigger.isVisible(),false);
+        assert.equal(await page.locator('[data-home-admin-review]').count(),0,'players never get an admin approval shortcut');
         await trigger.evaluate(el=>el.click());
         assert.equal(await shortcuts.isVisible(),false);
         await navigate('profil');
@@ -751,12 +758,13 @@ const fixture = (mode,width) => {
       assert.equal(await difficulty.evaluate(el=>el===document.activeElement),true);
       assert.equal(await page.locator('.quests-intro p').count(),0);
       assert.equal(await open.getByText('Inte påbörjad',{exact:true}).count(),0);
-      assert.deepEqual(await open.locator('.quest-info b').allInnerTexts(), ['Torka bordet','Sortera tvätten','tömma diskmaskinen · lördag']);
+      assert.deepEqual(await open.locator('.quest-info b').allInnerTexts(), ['Torka bordet','Sortera tvätten']);
       assert.match(await open.locator('.quest-due-label').first().innerText(),/Senast idag kl. 19:00/);
       assert.equal(await open.locator('[data-quest-status]').first().locator('.schedule-hint').count(),0);
       assert.match(await open.locator('.quest-due-label').nth(1).innerText(),/sön 6 dec.*10:00/);
       assert.match(await page.locator('.quest-expired-list').textContent(),/Vika filtar/);
-      const returned=open.locator('[data-quest-status="rejected"]');
+      const returned=page.locator('.quest-results [data-quest-status="rejected"]');
+      await page.locator('[data-quest-group="returned"]').click();
       assert.equal(await returned.count(),1);
       assert.match(await returned.locator('.quest-revision').innerText(),/Skickad tillbaka.*Glöm inte bestickkorgen/s);
       assert.equal(await returned.getByRole('button',{name:'Skicka in igen'}).isEnabled(),true);
@@ -781,7 +789,7 @@ const fixture = (mode,width) => {
       assert.match(await page.locator('#current-date').innerText(),/5 december/i);
       const hero=page.locator('.adventure-banner-home');
       assert.equal(await hero.getByRole('heading',{level:1}).count(),1);
-      const landscape=hero.locator('.adventure-scene');
+      const landscape=page.locator('.home-game-strip .adventure-scene');
       assert.equal(await landscape.getAttribute('aria-hidden'),'true','decorative art stays out of the accessibility tree');
       assert.equal(await landscape.evaluate(el=>getComputedStyle(el).pointerEvents),'none','decorative art cannot block interactions');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the redesigned Home does not overflow');
@@ -934,8 +942,19 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'0');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
       await page.locator('[data-quest-group="open"]').click();
+      assert.equal(await results.locator('[data-quest-status="rejected"]').count(),0);
+      const bankShortcut=page.locator('.quest-bank-shortcut');
+      assert.ok((await bankShortcut.boundingBox()).height>=44);
+      await bankShortcut.press('Enter');
+      assert.equal(await page.locator('#sysselbanken').evaluate(e=>e===document.activeElement),true);
+      const returnedFilter=page.locator('[data-quest-group="returned"]');
+      await returnedFilter.click();
+      assert.equal(await returnedFilter.getAttribute('aria-pressed'),'true');
+      assert.equal(await results.locator('[data-quest-status="rejected"]').count(),1);
+      assert.match(await results.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
       await page.getByRole('button',{name:/^Skicka in igen: tömma +diskmaskinen · lördag$/i}).click();
       await page.getByText('Uppgiften väntar nu på en vuxens klartecken.',{exact:true}).waitFor();
+      assert.equal(await returnedFilter.locator('b').innerText(),'0');
       assert.equal(rpc.filter(name=>name==='submit_chore').length,1);
       await page.locator('[data-quest-group="pending"]').click();
       assert.match(await results.innerText(),/tömma diskmaskinen · lördag/i);

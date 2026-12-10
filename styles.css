@@ -1811,3 +1811,85 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   background:var(--pale);box-shadow:0 2px 0 var(--ui-accent-line);
 }
 #view-root .quest-results .quest-action:not(:disabled):active {box-shadow:none}
+
+/* Audit starter: put the job first; decoration and game balance support it. */
+:root {--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--action-copy:#304655}
+#view-root .action-home-intro {
+  display:block;margin:0;padding:0;min-height:0;
+  color:var(--ink);background:var(--bg);
+}
+#view-root .action-home-intro h1 {
+  margin:0;font-size:clamp(1.5rem,5vw,2.25rem);line-height:1.15;
+}
+#view-root .action-home-intro .home-date {color:var(--action-copy);font-size:.875rem;line-height:1.45;margin-bottom:var(--space-1)}
+#view-root .action-home-intro + .home-dashboard {margin-top:var(--space-3);gap:var(--space-3)}
+#view-root .home-dashboard .journey-section {padding:var(--space-4)}
+#view-root .home-dashboard .home-schedule .journey-heading {margin-bottom:var(--space-2)}
+#view-root .home-dashboard :is(.left-col,.right-col) {gap:var(--space-3)}
+.home-game-strip {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;min-height:56px;
+  padding:var(--space-2) var(--space-4);
+  border:1px solid var(--line);border-radius:16px;background:var(--card);
+}
+.home-game-strip .adventure-scene {
+  right:0;opacity:.5;width:104px;
+  color:var(--journey-top);mask-image:linear-gradient(to right,transparent,black 55%);
+}
+#view-root .home-game-strip .home-balances {gap:var(--space-2);margin:0;flex-wrap:wrap}
+#view-root .home-game-strip .home-balance {
+  display:inline-flex;align-items:center;gap:4px;margin:0;padding:4px 8px;
+  color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:100px;box-shadow:none;
+}
+#view-root .home-game-strip .home-balance small {display:inline;font-size:.875rem;color:var(--action-copy)}
+#view-root .home-game-strip .home-balance b {font-size:.9375rem}
+#view-root .home-schedule :is(.home-schedule-meta,.quest-info > span:not(.home-next-tag),.home-schedule-summary small),
+#view-root .quest-results :is(.quest-info > span,.quest-info > small,.quest-reward),
+#view-root :is(.chest-risk,.chest-shortfall,.creature-empty,.bank-v2-booking,.chore-bank-heading p,.ranking-period-note) {
+  font-size:.875rem;line-height:1.5;color:var(--action-copy);
+}
+#view-root :is(.quest-row .quest-info,.home-schedule-summary) .quest-revision > :is(strong,span,small) {
+  font-size:.875rem;line-height:1.5;
+}
+#view-root .home-schedule .is-next .home-next-tag {font-size:.875rem;line-height:1.4}
+#view-root .ranking-page .ranking-period-tabs button:not([aria-pressed=true]) {
+  color:var(--action-copy);
+}
+#view-root .quest-status-filter:not([aria-pressed=true]) {color:var(--action-copy)}
+#view-root .quest-status-filter[data-quest-group="returned"]:not([aria-pressed=true]) {
+  color:#713c25;
+}
+#view-root .quest-status-filter[data-quest-group="returned"] b {background:#fff0df;color:#713c25}
+#view-root .quests-page-head {
+  display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;justify-content:space-between;
+}
+.quest-bank-shortcut {
+  display:inline-flex;align-items:center;gap:var(--space-2);min-height:44px;
+  padding-inline:var(--space-3);border:1px solid var(--line);border-radius:12px;
+  background:var(--card);color:var(--action-copy);font-size:.875rem;font-weight:850;text-decoration:none;
+}
+.quest-bank-shortcut .ui-icon {width:18px;height:18px;flex:none}
+.quest-bank-shortcut:focus-visible {outline:2px solid var(--journey-top);outline-offset:3px}
+#sysselbanken {scroll-margin-top:var(--space-4)}
+#sysselbanken .bank-v2-quest-link {min-height:44px}
+#view-root :is(.chest .buy-button,.quest-results .quest-action,.quest-status-filter,.ranking-period-tabs button) {min-height:44px}
+#view-root .home-schedule .quest-action {scroll-margin-bottom:96px}
+#view-root .quest-status-filters {grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px) {
+  #view-root:has(> .action-home-intro) {padding-top:var(--space-3)}
+  #view-root .quest-status-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-root .quest-status-filter[data-quest-group="returned"] {grid-column:1/-1}
+}
+@media(min-width:761px) and (max-width:1180px) {
+  #view-root .quest-status-filters {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#view-root .action-home-intro {
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:var(--space-2);
+}
+.home-admin-review {
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);flex:none;
+  min-height:44px;padding-inline:var(--space-2);background:var(--card);color:var(--action-copy);
+  border:1px solid var(--line);border-radius:12px;font:inherit;font-weight:800;font-size:.875rem;
+}
+.home-admin-review b {min-width:24px;padding:2px 4px;background:var(--pale);border-radius:24px}
+.home-admin-review:focus-visible {outline:2px solid currentColor;outline-offset:3px}

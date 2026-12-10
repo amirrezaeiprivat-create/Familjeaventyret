@@ -171,7 +171,7 @@ function homeSchedule(){
  ];
  return `<section class="journey-section home-schedule" aria-labelledby="journey-title">
   <header class="journey-heading"><h2 id="journey-title">Idag</h2><a class="home-view-all" href="#uppdrag" data-view="uppdrag" data-home-all>Alla uppdrag <span aria-hidden="true">›</span></a></header>
-  <div class="home-schedule-group">${groups.today.length?list(groups.today.slice(0,3),'today'):'<p class="home-schedule-empty">Du har inga sysslor att göra idag.</p>'}
+  <div class="home-schedule-group">${groups.today.length?list(groups.today.slice(0,3),'today'):'<p class="home-schedule-empty">Du har inget att göra just nu.</p>'}
   ${extra.length?`<details class="home-today-more" data-player-disclosure="home-today-more"><summary>${extra.length} till idag</summary>${list(extra,'today')}</details>`:''}</div>
   ${statusLinks.length?`<div class="home-status-links">${statusLinks.join('')}</div>`:''}
   ${groups.closed.length?`<details class="home-schedule-history" data-player-disclosure="home-expired"><summary>Tiden gick ut (${groups.closed.length})</summary>${list(groups.closed,'closed')}</details>`:''}
@@ -187,10 +187,12 @@ function home(){
  const name=window.remoteFamily?.member?.display_name||'Alex';
  const hour=window.familyCalendar.hour();
  const greeting=hour<5?'Hej':hour<11?'God morgon':hour<17?'God dag':'God kväll';
- return `<header class="welcome-row home-intro adventure-banner adventure-banner-home">${adventureScene()}<div class="adventure-banner-copy"><div class="home-date" id="current-date">Idag</div><h1>${greeting}, ${esc(name)}!</h1></div><div class="welcome-right home-balances" aria-label="XP och mynt"><div class="currency home-balance home-balance-xp">${uiIcon('xp-bolt')}<b>${esc(state.xp)}</b><small>XP</small></div><div class="currency home-balance home-balance-coins">${uiIcon('reward-coin')}<b>${esc(demoCoinText())}</b><small>mynt</small></div></div></header>
+ const waitingForAdmin=notificationActions().length;
+ return `<header class="welcome-row home-intro adventure-banner-home action-home-intro"><div class="adventure-banner-copy"><div class="home-date" id="current-date">Idag</div><h1>${greeting}, ${esc(name)}!</h1></div>${waitingForAdmin?`<button type="button" class="home-admin-review" data-home-admin-review aria-label="Granska godkännanden, ${waitingForAdmin} behöver svar"><span>Granska</span><b>${waitingForAdmin}</b></button>`:''}</header>
  <div class="grid-main home-dashboard">
   <div class="left-col">${window.curseBanner(state)}${homeSchedule()}</div>
   <div class="right-col">
+   <section class="home-game-strip" aria-label="Ditt saldo">${adventureScene()}<div class="welcome-right home-balances" aria-label="XP och mynt"><div class="currency home-balance home-balance-xp">${uiIcon('xp-bolt')}<b>${esc(state.xp)}</b><small>XP</small></div><div class="currency home-balance home-balance-coins">${uiIcon('reward-coin')}<b>${esc(demoCoinText())}</b><small>mynt</small></div></div></section>
    <details class="card home-extras" data-player-disclosure="home-family-progress">
     <summary><span>Familj &amp; framsteg</span></summary>
     <div class="home-extras-content">
@@ -225,7 +227,8 @@ function ownBankQuestGroup(quest,today=questDayKey()){
  return state.completed.includes(quest.id)||status==='approved'?'approved'
   :status==='pending_approval'?'pending'
   :questDeadlineState(quest).expired?'expired'
-  :quest.scheduledFor&&quest.scheduledFor>today?'planned':'open';
+  :quest.scheduledFor&&quest.scheduledFor>today?'planned'
+  :status==='rejected'?'returned':'open';
 }
 let bankQuestFocus='';
 function focusBankQuest(id){
@@ -279,7 +282,7 @@ function choreBankCard(){
   return `<article class="chore-bank-offer"${mine&&!full?' data-bank-reserved':''}><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${mine&&!full?'Din plats är reserverad':places}</strong>${mine&&!full?`<span>${places}</span>`:''}`}</p></div>${action}</article>`;
  };
  const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group" aria-label="${title}"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
- return `<section class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>Ta en extrasyssla eller reservera en plats i gruppen.</p></div></div>
+ return `<section id="sysselbanken" class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>Boka en extrasyssla. Vid gruppuppdrag får du den när alla platser är fyllda.</p></div></div>
  ${assigned.length?`<section class="bank-v2-group"><h3>Tilldelat till mig</h3><div class="chore-bank-list">${assigned.map(quest=>{
   const date=quest.scheduledFor?`Bokningsdag: ${bankDisplayDate(quest.scheduledFor)}`:'Ingen fast bokningsdag';
   return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(quest.title)}</b><p class="bank-v2-booking"><span>${esc(date)}</span><strong>Tilldelad</strong></p></div><a class="filter-tab bank-v2-quest-link" href="#quest-${encodeURIComponent(quest.id)}" data-bank-quest-link="${esc(quest.id)}" aria-label="Visa uppdrag: ${esc(quest.title)}">Visa uppdrag</a></article>`;
@@ -294,7 +297,8 @@ const questStatusOptions = [
   { id: 'open', label: 'Att göra', empty: 'Inga uppdrag att göra just nu.' },
   { id: 'pending', label: 'Väntar', empty: 'Inga uppdrag väntar på godkännande.' },
   { id: 'planned', label: 'Planerade', empty: 'Inga fler sysslor planerade den här veckan.' },
-  { id: 'approved', label: 'Klart', empty: 'Inga godkända uppdrag än.' },
+  { id: 'approved', label: 'Klart', empty: 'Dina godkända sysslor visas här.' },
+  { id: 'returned', label: 'Gör om', empty: 'Ingen syssla behöver göras om.' },
 ];
 const questDifficulties = ['Alla', 'Lätt', 'Mellan', 'Svår'];
 function questDayKey() { return window.familyCalendar.dayKey(); }
@@ -332,7 +336,7 @@ function displayQuestDue(due,today){
   : `Senast ${questDateTimeLabel.format(due)}`;
 }
 function questsView() {
-  const groups = { open: [], pending: [], planned: [], approved: [], expired: [] };
+  const groups = { open: [], pending: [], planned: [], approved: [], returned: [], expired: [] };
   const today = questDayKey(), all=allQuests();
   for (const quest of all) {
     const status = latestQuestSubmission(quest.id)?.status;
@@ -340,12 +344,12 @@ function questsView() {
       : status === 'pending_approval' ? 'pending'
       : questDeadlineState(quest).expired ? 'expired'
       : quest.scheduledFor && quest.scheduledFor > today ? 'planned'
-      : 'open';
+      : status === 'rejected' ? 'returned' : 'open';
     if(group!=='planned') groups[group].push(quest);
   }
   const now=Date.now();
-  const dueByQuest = new Map(groups.open.map(quest=>[quest.id,actionableQuestDue(quest,now)]));
-  groups.open.sort((a,b)=>(dueByQuest.get(a.id)-dueByQuest.get(b.id))||a.title.localeCompare(b.title,'sv',{numeric:true}));
+  const dueByQuest = new Map([...groups.open,...groups.returned].map(quest=>[quest.id,actionableQuestDue(quest,now)]));
+  for (const list of [groups.open,groups.returned]) list.sort((a,b)=>(dueByQuest.get(a.id)-dueByQuest.get(b.id))||a.title.localeCompare(b.title,'sv',{numeric:true}));
   groups.pending.sort((a,b)=>(latestQuestSubmission(b.id)?.submittedAt||0)-(latestQuestSubmission(a.id)?.submittedAt||0));
   groups.approved.sort((a,b)=>(latestQuestSubmission(b.id)?.decidedAt||0)-(latestQuestSubmission(a.id)?.decidedAt||0));
   groups.planned=upcomingChores(today).map(entry=>entry.q||entry);
@@ -355,7 +359,8 @@ function questsView() {
     open:'<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 9.5h.01M8 14.5h.01M11.5 9.5H16m-4.5 5H16"/>',
     pending:'<path d="M7 4h10M7 20h10M8 4v3.2c0 1.8 1.4 3.2 4 4.8 2.6-1.6 4-3 4-4.8V4m-8 16v-3.2c0-1.8 1.4-3.2 4-4.8 2.6 1.6 4 3 4 4.8V20"/>',
     planned:'<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v4m8-4v4M4 10h16"/><rect x="10.5" y="13" width="3" height="3" rx=".7" fill="currentColor" stroke="none"/>',
-    approved:'<circle cx="12" cy="12" r="8"/><path d="m8.6 12 2.3 2.4 4.7-5"/>'
+    approved:'<circle cx="12" cy="12" r="8"/><path d="m8.6 12 2.3 2.4 4.7-5"/>',
+    returned:'<path d="M5 10V5m0 5h5m-5 0 2.3-2.3A7 7 0 1 1 6 16"/>'
   };
   const items = groups[selected.id];
   const visible = questFilter === 'Alla' ? items : items.filter(quest => quest.difficulty === questFilter);
@@ -372,6 +377,7 @@ function questsView() {
    ?`<div class="bank-v2-quest-target" tabindex="-1" data-bank-quest-target="${esc(quest.id)}">${content}</div>`:content;
   return `<header class="quests-page-head quests-intro">
     <h1>Uppdrag</h1>
+    ${window.remoteFamily?.familyId||window.demoSandbox?.active?`<a href="#sysselbanken" class="quest-bank-shortcut" data-jump-bank>${uiIcon('basket')} <span>Sysselbanken</span></a>`:''}
   </header>
   ${window.curseBanner(state)}
   <div class="quest-toolbar">
@@ -390,7 +396,7 @@ function questsView() {
   ${focus&&!focusInList&&!focusInExpired?`<section class="card all-quests bank-v2-quest-preview" aria-label="Tilldelat uppdrag"><header class="quest-results-head"><h2>Tilldelat uppdrag</h2><button type="button" class="filter-tab" data-bank-quest-close>Stäng</button></header>${focusRow(focus,questRow(focus))}</section>`:''}
   <section class="card all-quests quest-results" aria-labelledby="quest-results-title">
     <header class="quest-results-head"><h2 id="quest-results-title">${selected.label}</h2><span>${total} uppdrag</span></header>
-    ${visible.length ? visible.map(item=>focusRow(item,selected.id==='planned'?plannedRow(item):questRow(selected.id==='open'?{...item,dueLabel:displayQuestDue(dueByQuest.get(item.id),today)}:item))).join('') : total?'':`<div class="quest-empty">
+    ${visible.length ? visible.map(item=>focusRow(item,selected.id==='planned'?plannedRow(item):questRow(['open','returned'].includes(selected.id)?{...item,dueLabel:displayQuestDue(dueByQuest.get(item.id),today)}:item))).join('') : total?'':`<div class="quest-empty">
       <span aria-hidden="true">${uiIcon('sparkle')}</span><p>${empty}</p>
       ${filteredOut ? '<button type="button" class="filter-tab" data-filter="Alla" data-clear-quest-filter>Visa alla svårighetsgrader</button>' : ''}
     </div>`}
@@ -424,7 +430,7 @@ function creaturesView(){
  return `<header class="app-section-heading adventure-banner adventure-banner-creatures">${adventureScene('creatures')}<div class="adventure-banner-copy"><p class="adventure-kicker">${esc(window.activeSeason.name)}</p><h1 class="page-title">Varelser</h1></div></header>
   <nav class="creature-quick-links" aria-label="Genvägar i Varelser"><button type="button" data-creature-section="kistor">${uiIcon('chest')} <span>Kistor</span><span class="shortcut-arrow" aria-hidden="true">›</span></button><button type="button" data-creature-section="bibliotek">${uiIcon('search')} <span>Varelsebibliotek</span><span class="shortcut-arrow" aria-hidden="true">›</span></button></nav>
   <div class="section-head section-block creature-section-title"><h2>Dina följeslagare</h2><span class="creature-collection-count" aria-label="${state.creatures.length} följeslagare">${state.creatures.length}</span></div>
-  <div class="full-grid companions-grid">${state.creatures.length?state.creatures.map(companionCardMarkup).join(''):'<div class="empty-note creature-empty">Du har inga följeslagare än.</div>'}</div>
+  <div class="full-grid companions-grid">${state.creatures.length?state.creatures.map(companionCardMarkup).join(''):'<div class="empty-note creature-empty">Öppna en kista för att hitta din första följeslagare.</div>'}</div>
   ${window.creatureLibraryMarkup()}${chestShopMarkup()}`;
 }
 const shopChests = [
@@ -1123,6 +1129,19 @@ document.addEventListener('click',e=>{
   return;
  }
  if(e.target.closest('[data-view],[data-quest-group],[data-filter]'))bankQuestFocus='';
+ if(e.target.closest('[data-home-admin-review]')){
+  openAdminApprovals({returnFocus:'[data-home-admin-review]'});
+  return;
+ }
+ const bankJump=e.target.closest('[data-jump-bank]');
+ if(bankJump){
+  e.preventDefault();
+  const bank=document.getElementById('sysselbanken');
+  bank?.setAttribute('tabindex','-1');
+  bank?.focus({preventScroll:true});
+  bank?.scrollIntoView({block:'start'});
+  return;
+ }
  const creatureJump=e.target.closest('[data-creature-section]');
  if(creatureJump&&currentView==='varelser'){
   const library=creatureJump.dataset.creatureSection==='bibliotek'?document.querySelector('.creature-library'):null;
