@@ -27,9 +27,16 @@
   if (game.searchParams.has('code') || ['access_token', 'refresh_token', 'error'].some(key => hashParams.has(key))) {
     history.replaceState(history.state, '', location.pathname);
   }
+  const root = document.documentElement;
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== frame.contentWindow ||
+        event.data?.type !== 'familje-startup' || !['ready','error'].includes(event.data.phase)) return;
+    root.dataset.phonePhase = event.data.phase;
+    if (event.data.phase === 'ready') document.querySelector('meta[name="theme-color"]').content = '#ffffff';
+    document.getElementById('startup-screen').hidden = true;
+  });
   frame.src = game.href;
   const stage = frame.parentElement;
-  const root = document.documentElement;
   let portrait;
   let pendingUpdate = 0;
   const update = () => {

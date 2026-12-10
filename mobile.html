@@ -3,20 +3,130 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f7f8f3" />
+  <meta name="theme-color" content="#edf0ff" />
   <title>Familjeäventyret</title>
   <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-375x667-2x.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-375x812-3x.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-390x844-3x.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-393x852-3x.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-402x874-3x.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-414x896-2x.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-414x896-3x.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-428x926-3x.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-430x932-3x.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="assets/startup/iphone-440x956-3x.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
   <style>
-    html,body{height:100%;margin:0;overflow:hidden;background:#f7f8f3}
-    .phone-window{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
+    html,body{height:100%;margin:0;overflow:hidden;background:#edf0ff}
+    html[data-phone-phase="ready"],html[data-phone-phase="ready"] body{background:#fff}
+    html:not([data-phone-phase]) #phone-app{visibility:hidden}
+    .phone-window{position:fixed;inset:var(--phone-safe-top,env(safe-area-inset-top)) env(safe-area-inset-right) var(--phone-safe-bottom,env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow:hidden}
     #phone-app{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
     [data-phone-turn] #phone-app{inset:auto;left:50%;top:50%;width:var(--portrait-width);height:var(--portrait-height);transform:translate(-50%,-50%) rotate(var(--phone-turn)) scale(var(--portrait-scale))}
     [data-phone-turn="right"]{--phone-turn:90deg}
     [data-phone-turn="left"]{--phone-turn:-90deg}
   </style>
+  <style id="startup-critical">html{background:#edf0ff}.app-shell[hidden]{display:none!important}
+/* Startup is visible before auth scripts finish, and never needs a minimum display time. */
+.startup-screen {
+  position:fixed;inset:0;z-index:120;display:grid;align-content:center;justify-items:center;
+  gap:4px;overflow:auto;overscroll-behavior:contain;
+  background:#edf0ff;color:#425184;
+}
+.startup-screen[hidden],.startup-retry[hidden] {display:none!important}
+.startup-art {display:block;width:min(64vw,224px);height:auto;overflow:visible}
+.startup-screen {--startup-cycle:1.8s}
+.startup-path {fill:#5066a0}
+.startup-path circle {opacity:.36}
+.startup-path-light {
+  transform-box:fill-box;transform-origin:center;
+  animation:startup-path-step var(--startup-cycle) ease-out infinite;
+  animation-delay:var(--step-delay);
+}
+@keyframes startup-path-step {
+  0%,35%,100% {opacity:.36;transform:scale(1)}
+  9% {opacity:.86;transform:scale(1.34)}
+}
+
+.startup-chest {
+  transform-box:fill-box;transform-origin:center bottom;
+  animation:startup-chest-travel var(--startup-cycle) linear infinite;
+}
+.startup-shadow {animation:startup-shadow-travel var(--startup-cycle) linear infinite}
+.startup-twinkle {transform-box:fill-box;transform-origin:center;animation:startup-glint 1.35s ease-in-out infinite alternate}
+.startup-footer {
+  position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));
+  left:16px;right:16px;display:grid;justify-items:center;gap:8px;
+  padding-bottom:0;text-align:center;
+}
+.startup-footer p {margin:0;font:750 .8125rem/1.45 var(--font-app,system-ui,sans-serif);color:#435276}
+.startup-retry {min-height:44px;padding:8px 16px;border:1px solid #9faed4;border-radius:12px;background:#fff;color:#2d416c;font:800 .875rem var(--font-app,system-ui,sans-serif)}
+.startup-retry:focus-visible {outline:2px solid #305080;outline-offset:3px}
+.startup-screen[data-failed] :is(.startup-chest,.startup-twinkle,.startup-shadow,.startup-path-light) {animation:none}
+.startup-caption {display:inline-flex;align-items:baseline;animation:startup-caption-in 250ms ease-out both}
+.startup-caption-dots {display:inline-flex;align-items:end;gap:2px;margin-inline-start:2px}
+.startup-caption-dots i {
+  width:3px;height:3px;border-radius:50%;background:currentColor;
+  animation:startup-caption-dot var(--startup-cycle) ease-in-out infinite;
+}
+.startup-caption-dots i:nth-child(2) {animation-delay:.12s}
+.startup-caption-dots i:nth-child(3) {animation-delay:.24s}
+@keyframes startup-caption-in {from{opacity:.86;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@keyframes startup-caption-dot {0%,75%,100%{opacity:.38;transform:translateY(0)}25%{opacity:1;transform:translateY(-2px)}}
+
+.startup-no-script {margin:8px;text-align:center;font-size:.875rem}
+@keyframes startup-chest-travel {
+  0% {transform:translate(-45px,5px);opacity:0}
+  5% {opacity:1}
+  12% {transform:translate(-34px,-12px) rotate(-5deg);animation-timing-function:ease-in}
+  26% {transform:translate(-22px,3px) scale(1.05,.95);animation-timing-function:ease-out}
+  38% {transform:translate(-9px,-15px) rotate(-4deg);animation-timing-function:ease-in}
+  51% {transform:translate(5px,-2px) scale(1.04,.96);animation-timing-function:ease-out}
+  64% {transform:translate(20px,-20px) rotate(-4deg);animation-timing-function:ease-in}
+  77% {transform:translate(34px,-8px) scale(1.02,.98);animation-timing-function:ease-out}
+  91% {transform:translate(45px,-12px);opacity:1}
+  100% {transform:translate(45px,-12px);opacity:0}
+}
+@keyframes startup-shadow-travel {
+  0% {transform:translate(-45px,4px);opacity:0}
+  5% {opacity:.55}
+  26% {transform:translate(-22px,2px);opacity:.85}
+  51% {transform:translate(5px,-3px);opacity:.85}
+  77% {transform:translate(34px,-9px);opacity:.85}
+  91% {transform:translate(45px,-12px);opacity:.55}
+  100% {transform:translate(45px,-12px);opacity:0}
+}
+@keyframes startup-glint {from{opacity:.55;transform:scale(.88)}to{opacity:1;transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce) {
+  .startup-screen :is(.startup-chest,.startup-twinkle,.startup-shadow,.startup-path-light,.startup-caption,.startup-caption-dots i) {animation:none}
+}</style>
 </head>
 <body>
+  <section id="startup-screen" class="startup-screen" aria-label="Familjeäventyret startar">
+    <svg class="startup-art" viewBox="0 0 224 200" aria-hidden="true"><g class="startup-path"><circle cx="16" cy="178" r="2"/><circle cx="30" cy="177" r="2"/><circle cx="44" cy="176" r="2"/><circle cx="58" cy="175" r="2" class="startup-path-light" style="--step-delay:0.005s"/><circle cx="72" cy="174" r="2" class="startup-path-light" style="--step-delay:0.205s"/><circle cx="86" cy="172" r="2" class="startup-path-light" style="--step-delay:0.405s"/><circle cx="100" cy="170" r="2" class="startup-path-light" style="--step-delay:0.605s"/><circle cx="114" cy="168" r="2" class="startup-path-light" style="--step-delay:0.805s"/><circle cx="128" cy="166" r="2" class="startup-path-light" style="--step-delay:1.005s"/><circle cx="142" cy="164" r="2" class="startup-path-light" style="--step-delay:1.205s"/><circle cx="156" cy="162" r="2"/><circle cx="170" cy="160" r="2"/><circle cx="184" cy="158" r="2"/><circle cx="198" cy="156" r="2"/><circle cx="212" cy="154" r="2"/></g>
+<ellipse class="startup-shadow" cx="110" cy="172" rx="32" ry="6" fill="#b9c5e1"/><g class="startup-chest"><g transform="rotate(-6 110 118)"><path d="M62 115c0-27 16-43 42-43h15c26 0 42 17 42 43v6H62Z" fill="#406eaa"/><path d="M64 114c5-21 18-34 42-34h7c18 0 33 7 41 22-19-9-68-8-90 12Z" fill="#71a5d6"/><path d="M62 113h99v42c0 9-6 14-15 14H78c-9 0-16-5-16-14Z" fill="#305080"/><path d="M63 113h97v32c0 8-6 12-13 12H76c-8 0-13-5-13-12Z" fill="#4d7da9"/><path d="M63 115h97" stroke="#bce3f7" stroke-width="7" stroke-linecap="round"/><path d="M79 88v61m64-61v61" stroke="#a8d7f0" stroke-width="9" stroke-linecap="round"/><rect x="101" y="108" width="23" height="24" rx="7" fill="#ffe5a7"/><circle cx="112.5" cy="119" r="3.3" fill="#9e6435"/></g>
+<g class="startup-stars"><path class="startup-twinkle" fill="#657fca" d="M162 32c0 10 4 14 14 14-10 0-14 4-14 14 0-10-4-14-14-14 10 0 14-4 14-14Z"/><path fill="#fff" d="M58 64c0 7 3 10 10 10-7 0-10 3-10 10 0-7-3-10-10-10 7 0 10-3 10-10Z"/></g></g></svg>
+    <div class="startup-footer">
+      <p data-startup-status role="status"><span class="startup-caption">Laddar familjens äventyr<span class="startup-caption-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></p>
+      <button type="button" class="startup-retry" data-startup-retry hidden>Försök igen</button>
+    </div>
+    <noscript><p class="startup-no-script">Aktivera JavaScript för att öppna Familjeäventyret.</p></noscript>
+  </section>
+  <script>
+    (() => {
+      const retry = document.querySelector('[data-startup-retry]');
+      const status = document.querySelector('[data-startup-status]');
+      setTimeout(() => {
+        if (document.getElementById('startup-screen').hidden) return;
+        status.textContent = 'Det tar lite längre tid än vanligt.';
+        retry.hidden = false;
+      },10000);
+      retry.addEventListener('click', () => location.reload());
+    })();
+  </script>
   <div class="phone-window"><iframe id="phone-app" title="Familjeäventyret"></iframe></div>
-  <script src="phone-orientation.js?v=sideways-3"></script>
+  <script src="phone-orientation.js?v=sideways-4"></script>
 </body>
 </html>
