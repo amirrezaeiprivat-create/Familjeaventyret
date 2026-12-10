@@ -3,7 +3,10 @@
   const client = window.supabaseClient;
   if (!client) {
     document.querySelector('.app-shell').hidden = true;
-    document.getElementById('modal-root').innerHTML = '<div class="auth-screen"><section class="auth-card"><h1>Supabase kunde inte starta</h1><p>Kontrollera internetanslutningen och att Supabase-klienten laddas.</p></section></div>';
+    window.familyStartup?.fail();
+    if (!window.familyStartup) {
+      document.getElementById('modal-root').innerHTML = '<div class="auth-screen"><section class="auth-card"><h1>Kunde inte öppna äventyret</h1><p>Kontrollera internetanslutningen och ladda om sidan.</p></section></div>';
+    }
     return;
   }
 
@@ -311,6 +314,7 @@
   }
 
   function showGate(content) {
+    window.familyStartup?.hide();
     root.innerHTML = `<div class="auth-screen"><section class="auth-card"><a class="brand auth-brand" href="#hem"><span class="brand-mark">✦</span><span>familje<span class="brand-light">äventyret</span></span></a>${content}<p class="auth-error" aria-live="polite"></p></section></div>`;
   }
   function abilityErrorText(error) {
@@ -348,13 +352,19 @@
   const bankCooldownDays = (item) => item.cooldown_days == null ? 7 : Number(item.cooldown_days);
   async function bootFamily() {
     if (window.demoSandbox.active) return;
-    const user = (await call(client.auth.getUser())).user;
+    const epoch = authEpoch;
+    const { data: result, error } = await client.auth.getUser();
+    if (epoch !== authEpoch) return;
+    if (error && error.name !== 'AuthSessionMissingError' && error.code !== 'session_not_found') throw error;
+    const user = error ? null : result?.user;
     if (!user) return loginForm();
     const memberships = await call(client.from('family_members').select('family_id,user_id,display_name,role,xp,tokens,streak,is_active').eq('user_id', user.id).eq('is_active', true));
+    if (epoch !== authEpoch) return;
     if (!memberships.length) return familyGate(user.user_metadata?.display_name || '');
     data.member = memberships[0];
     data.familyId = data.member.family_id;
     await loadFamilyData();
+    if (epoch !== authEpoch) return;
     document.querySelector('.app-shell').hidden = false;
     document.body.classList.add('supabase-active');
     root.innerHTML = '';
@@ -369,6 +379,7 @@
     window.gameState.streak = data.member.streak;
     window.renderGame?.();
     decorateAdminForm();
+    window.familyStartup?.hide();
     queueWeeklyChestNotice();
     if (realtimeChannel) client.removeChannel(realtimeChannel);
     realtimeChannel = client.channel(`family-${data.familyId}`)
@@ -2432,12 +2443,16 @@
       window.showToast?.(message);
     } finally { if (button) button.disabled = false; }
   }, true);
+  let authEpoch = 0;
+  let checkingInitialSession = true;
   client.auth.onAuthStateChange((event, session) => {
     if (window.demoSandbox.active) return;
-    if (!session) { adminDrafts.clear(); restoreDraftFocus=null; data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
+    if (!session && event === 'INITIAL_SESSION' && checkingInitialSession) return;
+    if (!session) { authEpoch += 1; adminDrafts.clear(); restoreDraftFocus=null; data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
     else if (event === 'SIGNED_IN' && !data.familyId) setTimeout(() => { if (!data.familyId) bootstrapFamily().catch(errorMessage); }, 0);
   });
   document.querySelector('.app-shell').hidden = true;
-  loginForm();
-  bootstrapFamily().catch(errorMessage);
+  bootstrapFamily().catch(() => {
+    if (!document.getElementById('startup-screen')?.hidden) window.familyStartup?.fail();
+  }).finally(() => { checkingInitialSession = false; });
 })();

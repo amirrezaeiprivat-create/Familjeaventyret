@@ -8,11 +8,22 @@
   <link rel="preload" href="assets/fonts/Nunito-Latin-Variable.woff2" as="font" type="font/woff2" crossorigin />
   <title>Familjeäventyret — Små uppdrag, stora äventyr</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=dec10-ux-1" />
+  <link rel="stylesheet" href="styles.css?v=dec10-startup-5" />
   <script src="phone-orientation.js?v=sideways-3"></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section id="startup-screen" class="startup-screen" aria-label="Familjeäventyret startar">
+    <svg class="startup-art" viewBox="0 0 224 200" aria-hidden="true"><g class="startup-path"><circle cx="16" cy="178" r="2"/><circle cx="30" cy="177" r="2"/><circle cx="44" cy="176" r="2"/><circle cx="58" cy="175" r="2" class="startup-path-light" style="--step-delay:0.005s"/><circle cx="72" cy="174" r="2" class="startup-path-light" style="--step-delay:0.205s"/><circle cx="86" cy="172" r="2" class="startup-path-light" style="--step-delay:0.405s"/><circle cx="100" cy="170" r="2" class="startup-path-light" style="--step-delay:0.605s"/><circle cx="114" cy="168" r="2" class="startup-path-light" style="--step-delay:0.805s"/><circle cx="128" cy="166" r="2" class="startup-path-light" style="--step-delay:1.005s"/><circle cx="142" cy="164" r="2" class="startup-path-light" style="--step-delay:1.205s"/><circle cx="156" cy="162" r="2"/><circle cx="170" cy="160" r="2"/><circle cx="184" cy="158" r="2"/><circle cx="198" cy="156" r="2"/><circle cx="212" cy="154" r="2"/></g>
+<ellipse class="startup-shadow" cx="110" cy="172" rx="32" ry="6" fill="#b9c5e1"/><g class="startup-chest"><g transform="rotate(-6 110 118)"><path d="M62 115c0-27 16-43 42-43h15c26 0 42 17 42 43v6H62Z" fill="#406eaa"/><path d="M64 114c5-21 18-34 42-34h7c18 0 33 7 41 22-19-9-68-8-90 12Z" fill="#71a5d6"/><path d="M62 113h99v42c0 9-6 14-15 14H78c-9 0-16-5-16-14Z" fill="#305080"/><path d="M63 113h97v32c0 8-6 12-13 12H76c-8 0-13-5-13-12Z" fill="#4d7da9"/><path d="M63 115h97" stroke="#bce3f7" stroke-width="7" stroke-linecap="round"/><path d="M79 88v61m64-61v61" stroke="#a8d7f0" stroke-width="9" stroke-linecap="round"/><rect x="101" y="108" width="23" height="24" rx="7" fill="#ffe5a7"/><circle cx="112.5" cy="119" r="3.3" fill="#9e6435"/></g>
+<g class="startup-stars"><path class="startup-twinkle" fill="#657fca" d="M162 32c0 10 4 14 14 14-10 0-14 4-14 14 0-10-4-14-14-14 10 0 14-4 14-14Z"/><path fill="#fff" d="M58 64c0 7 3 10 10 10-7 0-10 3-10 10 0-7-3-10-10-10 7 0 10-3 10-10Z"/></g></g></svg>
+    <div class="startup-footer">
+      <p data-startup-status role="status"><span class="startup-caption">Laddar familjens äventyr<span class="startup-caption-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></p>
+      <button type="button" class="startup-retry" data-startup-retry hidden>Försök igen</button>
+    </div>
+    <noscript><p class="startup-no-script">Aktivera JavaScript för att öppna Familjeäventyret.</p></noscript>
+  </section>
+  <script src="startup.js?v=dec10-chest-1"></script>
+  <div class="app-shell" hidden>
     <aside class="sidebar">
       <a class="brand" href="#hem" aria-label="Familjeäventyret startsida"><span class="brand-mark brand-mark--trail" aria-hidden="true"><img src="assets/adventure-mark.svg" width="21" height="21" alt=""></span><span>familje<span class="brand-light">äventyret</span></span></a>
       <div class="family-switch"><div class="family-crest">⌂</div><div><b data-family-name>Familjen</b><small>Vår äventyrsvärld</small></div><span class="chevron">⌄</span></div>
@@ -71,6 +82,6 @@
   <script src="curse-ui.js?v=stockholm-deadline-1"></script>
   <script src="player-avatars.js?v=player-characters-3"></script>
   <script src="app.js?v=dec10-ux-1"></script>
-  <script src="supabase-app.js?v=dec9-admin-decision-feedback-3"></script>
+  <script src="supabase-app.js?v=dec10-startup-1"></script>
 </body>
 </html>
