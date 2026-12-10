@@ -8,7 +8,7 @@ const origin = 'http://127.0.0.1:8794';
 
 const fixture = (mode,width) => {
   const members = ['a', 'p', 'alex'].map((user_id) => ({
-    user_id, family_id: 'family', role: user_id === 'a' ? 'admin' : 'player', display_name: user_id === 'a' ? 'Testadmin' : user_id === 'alex' ? 'Alex' : 'Testspelare', is_active: true, xp: 0, tokens: user_id === 'a' ? 70 : 0
+    user_id, family_id: 'family', role: user_id === 'a' ? 'admin' : 'player', display_name: user_id === 'a' ? 'Testadmin' : user_id === 'alex' ? 'Alex' : 'Testspelare', is_active: true, streak: user_id === 'a' ? 1 : 0, xp: 0, tokens: user_id === 'a' ? 70 : 0
   }));
   const current = { id: 'current', week_start: '2026-11-30', status: mode === 'closed' ? 'closed' : 'open', auto_close_due_at: '2026-12-06T22:59:00Z' };
   const entry = (id, users, kind = 'weekly', plan_id = 'current') => ({
@@ -714,28 +714,36 @@ const fixture = (mode,width) => {
       const chosenPrize='Välj nästa familjeutflykt';
       assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
       const tabs=page.getByRole('group',{name:'Välj rankingperiod'});
-      assert.ok((await seasonPrize.boundingBox()).y < (await tabs.boundingBox()).y);
-      assert.equal(await page.locator('.ranking-short-prize').count(),0);
-      assert.equal(await page.locator('.prize-card').count(),0);
+      assert.ok((await seasonPrize.boundingBox()).y > (await tabs.boundingBox()).y);
+      assert.ok((await seasonPrize.boundingBox()).y < (await page.locator('.ranking-card').boundingBox()).y);
+      assert.equal(await page.locator('.ranking-prize-spotlight').count(),1);
       if(process.env.RANKING_SCREENSHOTS&&width!==320){
-        await page.evaluate(()=>window.scrollTo(0,0));
+        await page.evaluate(()=>{window.scrollTo(0,0);document.querySelector('.toast')?.classList.remove('show');});
         await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Ranking-'+width+'.png'});
       }
-      for(const [period,short] of [['Dag','Dagens pris: Välj kvällens musik'],['Vecka','Veckans pris: Bestäm lördagens film']]){
+      const periodPrizes=[['Dag','Dagens pris','Välj kvällens musik','day_prize'],['Vecka','Veckans pris','Bestäm lördagens film','week_prize'],['Säsong','Säsongspriset',chosenPrize,'season_prize']];
+      for(const [period,label,value,key] of periodPrizes){
         await tabs.getByRole('button',{name:period,exact:true}).click();
-        assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
+        const activePrize=page.getByRole('region',{name:label,exact:true});
+        assert.equal(await activePrize.locator('p').innerText(),value);
+        assert.equal(await page.locator('.ranking-prize-spotlight').count(),1);
         assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
-        assert.equal((await page.locator('.ranking-short-prize').innerText()).replace(/\s+/g,' '),short);
+        for(const [otherPeriod,otherLabel,otherValue] of periodPrizes){
+          if(otherPeriod===period)continue;
+          assert.equal(await page.getByRole('region',{name:otherLabel,exact:true}).count(),0);
+          assert.equal(await page.getByText(otherValue,{exact:true}).count(),0);
+        }
+        await page.evaluate(([field,value])=>{window.remoteFamily.prizes[field]=value;window.renderGame();},[key,key==='week_prize'?'':' Inget pris. ']);
+        assert.equal(await activePrize.locator('p').innerText(),'Inget pris valt för den här perioden');
+        assert.equal(await tabs.getByRole('button',{name:period,exact:true}).evaluate(el=>el===document.activeElement),true);
+        await page.evaluate(([field,value])=>{window.remoteFamily.prizes[field]=value;window.renderGame();},[key,value]);
       }
       const special='Familjens <sommarpris> & '+('Långttävlingspris'.repeat(7));
       await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},special);
       assert.equal(await seasonPrize.locator('p').innerText(),special);
       assert.equal(await seasonPrize.locator('sommarpris').count(),0);
       assert.ok(await seasonPrize.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-      await page.evaluate(()=>{window.remoteFamily.prizes.season_prize=' Inget pris ';window.renderGame();});
-      assert.equal(await seasonPrize.count(),0);
-      await tabs.getByRole('button',{name:'Säsong',exact:true}).click();
-      assert.match(await seasonPrize.innerText(),/Familjen har inte valt något pris än/);
+      await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},chosenPrize);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
       if(width!==320 && process.env.POLISH_SHOTS){
@@ -874,6 +882,15 @@ const fixture = (mode,width) => {
       });
       assert.equal(await notices.isVisible(),true);
       const oldNotice=notices.getByRole('button',{name:/Plocka in skorna/});
+      const meta=oldNotice.locator('.notice-meta');
+      assert.equal(await meta.locator('.notice-sender').innerText(),'Testspelare');
+      assert.equal(await meta.locator('time').getAttribute('datetime'),'2026-11-29T20:30:00.000Z');
+      assert.ok(await meta.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=14));
+      assert.ok(await meta.evaluate(el=>Math.abs(el.getBoundingClientRect().left-el.previousElementSibling.getBoundingClientRect().left)<1));
+      if(width===390&&process.env.RANKING_SCREENSHOTS){
+        await page.evaluate(()=>document.querySelector('.toast')?.classList.remove('show'));
+        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Aviseringar-390.png',animations:'disabled'});
+      }
       await oldNotice.focus();
       await page.evaluate(()=>window.renderGame());
       assert.equal(await oldNotice.evaluate(el=>el===document.activeElement),true);
@@ -888,9 +905,30 @@ const fixture = (mode,width) => {
       await page.getByRole('button',{name:'Veckoplan',exact:true}).click();
       await page.getByRole('button',{name:'Denna vecka',exact:true}).click();
       const planner=page.locator('#admin-create-quest');
-      const plannerDetails=page.locator('details.admin-add-quest:has(#admin-create-quest)');
-      if(!await plannerDetails.evaluate(el=>el.open)) await plannerDetails.locator(':scope > summary').click();
+      const addWeekly=page.locator('[data-admin-add-weekly]');
+      assert.equal(await addWeekly.getAttribute('aria-controls'),'admin-create-quest');
+      assert.equal(await page.locator('#view-root').getByText(/^(denna vecka)$/i).filter({visible:true}).count(),1);
+      const addBounds=await addWeekly.boundingBox();
+      const thisWeekBounds=await page.locator('[data-admin-section="week"]').boundingBox();
+      assert.ok(addBounds.width>=44&&addBounds.height>=44);
+      assert.ok(Math.abs(addBounds.y-thisWeekBounds.y)<=1 && addBounds.x>thisWeekBounds.x, 'Add action aligns beside the week selector');
+      if(await addWeekly.getAttribute('aria-expanded')==='true') await addWeekly.click();
+      assert.equal(await planner.isVisible(),false);
+      await page.getByRole('button',{name:'Nästa vecka',exact:true}).click();
+      assert.equal(await addWeekly.getAttribute('aria-controls'),'admin-next-week-quest');
+      const nextPlanner=page.locator('#admin-next-week-quest');
+      if(await addWeekly.getAttribute('aria-expanded')==='true') await addWeekly.click();
+      await addWeekly.click();
+      assert.equal(await nextPlanner.isVisible(),true);
+      assert.equal(await nextPlanner.locator('[name="title"]').evaluate(el=>el===document.activeElement),true);
+      assert.equal(await planner.isVisible(),false);
+      await addWeekly.click();
+      assert.equal(await nextPlanner.isVisible(),false);
+      await page.getByRole('button',{name:'Denna vecka',exact:true}).click();
+      assert.equal(await addWeekly.getAttribute('aria-expanded'),'false');
+      await addWeekly.click();
       const title=planner.locator('[name="title"]');
+      assert.equal(await title.evaluate(el=>el===document.activeElement),true);
       await title.fill('Utkast för veckan');
       await planner.locator('.admin-form-options > summary').click();
       await planner.locator('[name="scheduleMode"][value="days"]').check();
@@ -962,11 +1000,23 @@ const fixture = (mode,width) => {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), true);
       await page.locator('[data-quest-group="open"]').click();
       assert.equal(await results.locator('[data-quest-status="rejected"]').count(),0);
-      const bankShortcut=page.locator('.quest-bank-shortcut');
+      const bankShortcut=page.locator('[data-quest-workspace="bank"]');
+      const mineTab=page.locator('[data-quest-workspace="mine"]');
       assert.ok((await bankShortcut.boundingBox()).height>=44);
-      await bankShortcut.press('Enter');
-      assert.equal(await page.locator('#sysselbanken').evaluate(e=>e===document.activeElement),true);
       const returnedFilter=page.locator('[data-quest-group="returned"]');
+      assert.equal(await returnedFilter.isVisible(),true);
+      assert.ok(await returnedFilter.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('.quest-toolbar'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+      assert.equal(await page.locator('#sysselbanken').count(),0);
+      await bankShortcut.press('Enter');
+      await page.locator('#sysselbanken').waitFor();
+      assert.equal(await bankShortcut.evaluate(e=>e===document.activeElement),true);
+      assert.equal(await bankShortcut.getAttribute('aria-pressed'),'true');
+      assert.equal(await results.count(),0);
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await bankShortcut.getAttribute('aria-pressed'),'true');
+      await mineTab.press('Enter');
+      assert.equal(await page.locator('[data-quest-group="open"]').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('#sysselbanken').count(),0);
       await returnedFilter.click();
       assert.equal(await returnedFilter.getAttribute('aria-pressed'),'true');
       assert.equal(await results.locator('[data-quest-status="rejected"]').count(),1);
@@ -986,6 +1036,21 @@ const fixture = (mode,width) => {
       assert.match(await page.locator('.ranking-card .level-chip').innerText(),/6 december/);
       await page.locator(width<=760?'.top-avatar':'.sidebar-player').click();
       const picker=page.locator('.profile-avatar-picker');
+      const avatarSummary=picker.locator('summary');
+      assert.ok(await avatarSummary.evaluate(summary=>{
+        const avatar=summary.closest('.profile-card').querySelector('.profile-big-avatar');
+        const label=summary.getBoundingClientRect();
+        const image=avatar.getBoundingClientRect();
+        return label.height>=44&&label.top-image.bottom<85;
+      }));
+      assert.ok(await avatarSummary.evaluate(el=>el.closest('.profile-card').querySelector('.xp-label').getBoundingClientRect().top>el.getBoundingClientRect().bottom));
+      await avatarSummary.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await avatarSummary.evaluate(el=>el===document.activeElement),true);
+      if(width===390&&process.env.RANKING_SCREENSHOTS){
+        await page.evaluate(()=>document.querySelector('.toast')?.classList.remove('show'));
+        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Profil-390.png',animations:'disabled'});
+      }
       await picker.getByText('Byt avatar',{exact:true}).click();
       const categories=picker.getByRole('group',{name:'Karaktärskategori'});
       assert.equal(await picker.locator('.profile-avatar-option').count(),24);

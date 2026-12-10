@@ -1383,8 +1383,10 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 .breadcrumbs [data-family-name] {margin:0;color:inherit}
 
 /* Original portraits scale from the picker to the leaderboard and profile chip. */
-.profile-avatar-picker{margin-top:16px;border-top:1px solid var(--line);text-align:left}
-.profile-avatar-picker > summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:850;cursor:pointer;list-style:none;color:var(--deep)}
+.profile-avatar-picker{margin-top:4px;text-align:left}
+.profile-avatar-picker > summary{display:flex;align-items:center;justify-content:center;gap:8px;width:fit-content;max-width:100%;margin-inline:auto;padding-inline:12px;min-height:44px;font-size:.875rem;font-weight:800;cursor:pointer;list-style:none;color:var(--journey-top,var(--ink));border-radius:8px}
+.profile-avatar-picker > summary:hover{background:var(--pale)}
+.profile-avatar-picker form{margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
 .profile-avatar-picker > summary::-webkit-details-marker{display:none}
 .profile-avatar-picker > summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:5px}
 .profile-avatar-picker[open] > summary::after{transform:rotate(225deg)}
@@ -1424,41 +1426,34 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 }
 .profile-big-avatar[data-avatar-preview] .player-avatar-glyph{outline:2px solid color-mix(in srgb,var(--deep) 55%,white);outline-offset:3px;border-radius:20px}
 
-/* Ranking: put the family's chosen prize above the tabs, not in a second column. */
+/* Keep the period control stable and show one prize above its results. */
 .ranking-page{max-width:740px;margin-inline:auto;min-width:0}
-.ranking-season-spotlight{
-  display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:14px;
-  margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;
-  background:linear-gradient(112deg,var(--card),var(--pale));box-shadow:0 2px 0 var(--line)
+.ranking-prize-spotlight{
+  display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:12px;
+  min-height:64px;margin:0 0 12px;padding:12px 16px;
+  border:1px solid var(--line);border-radius:16px;background:var(--card)
 }
 .ranking-spotlight-icon{
-  display:grid;place-items:center;width:52px;height:52px;border-radius:15px;
-  color:var(--deep);background:var(--card);border:1px solid var(--line);box-shadow:0 2px 0 var(--line)
+  display:grid;place-items:center;width:36px;height:36px;border-radius:12px;
+  color:var(--journey-top,var(--ink));background:var(--pale)
 }
-.ranking-spotlight-icon .ui-icon{width:26px;height:26px}
-.ranking-season-spotlight h2{margin:0 0 3px;color:var(--deep);font-size:.77rem;line-height:1.35;font-weight:800}
-.ranking-season-spotlight p{
-  margin:0;color:var(--ink);font-size:clamp(1rem,3.8vw,1.3rem);
-  font-weight:800;line-height:1.24;white-space:pre-line;overflow-wrap:anywhere
+.ranking-spotlight-icon .ui-icon{width:20px;height:20px}
+.ranking-prize-spotlight h2{margin:0;color:var(--ui-readable,var(--ink));font-size:.875rem;line-height:1.4;font-weight:750}
+.ranking-prize-spotlight p{
+  margin:2px 0 0;color:var(--ink);font-size:1.04rem;
+  font-weight:800;line-height:1.35;white-space:pre-line;overflow-wrap:anywhere
 }
-.ranking-season-spotlight.is-unset{background:var(--card);box-shadow:none}
-.ranking-season-spotlight.is-unset p{font-size:.875rem;font-weight:600;color:var(--muted)}
+.ranking-prize-spotlight.is-unset p{font-size:.875rem;font-weight:650;color:var(--ui-readable,var(--ink))}
 .ranking-page .ranking-period-tabs{margin:16px 0 12px}
 .ranking-page .ranking-period-tabs button{min-height:44px}
 .ranking-layout.ranking-layout-compact{grid-template-columns:minmax(0,1fr);margin-top:0}
-.ranking-short-prize,.ranking-layout-compact .ranking-period-note{
+.ranking-layout-compact .ranking-period-note{
   display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;
   overflow-wrap:anywhere;color:var(--muted);font-size:.8rem
 }
-.ranking-short-prize{background:var(--pale);border-radius:12px;padding:8px 10px;margin:0 0 6px}
-.ranking-prize-text{min-width:0;white-space:pre-line}
 .ranking-leader{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}
 .ranking-leader b{min-width:0;overflow-wrap:anywhere}
 .ranking-layout-compact .ranking-period-note{margin-top:9px;padding:8px 0 0;background:none;border-top:1px solid var(--line);border-radius:0}
-@media(max-width:350px){
-  .ranking-season-spotlight{grid-template-columns:44px minmax(0,1fr);gap:10px;padding:12px}
-  .ranking-spotlight-icon{width:44px;height:44px}
-}
 
 /* Personal reservations come first without making unavailable chores look bookable. */
 .bank-v2 [data-bank-reserved]{border-color:var(--line);background:var(--pale)}
@@ -1527,8 +1522,10 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 .notice-inbox .notice-row>span:first-child { width:32px; height:32px; flex:none; color:var(--deep); background:var(--pale); }
 .notice-inbox .notice-row[data-unread]>span:first-child { background:var(--card); }
 .notice-inbox .notice-row b { font-size:.88rem; line-height:1.3; }
-.notice-inbox .notice-row small { color:var(--ink); opacity:.75; font-size:.73rem; }
-.notice-inbox .notice-row .notice-action-text { display:block; text-align:left; width:auto; height:auto; background:none; color:inherit; }
+.notice-inbox .notice-row .notice-meta { color:var(--ui-readable,var(--ink)); font-size:.875rem; line-height:1.4; margin-top:4px; }
+.notice-meta :is(.notice-sender,.notice-unread-label) {font-weight:750}
+.notice-meta time {white-space:nowrap; font-variant-numeric:tabular-nums}
+.notice-inbox .notice-row .notice-action-text { display:grid; justify-items:start; text-align:start; width:auto; height:auto; background:none; color:inherit; }
 .notice-inbox .notice-row .notice-action-link { width:auto; height:auto; font-size:1.45rem; line-height:1; background:none; color:var(--deep); }
 .notice-inbox .notice-action:hover { border-color:var(--deep); }
 .notice-news-heading { display:flex; justify-content:space-between; align-items:center; gap:6px; text-align:left; min-height:44px; }
@@ -1765,20 +1762,7 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
 }
 .creature-quick-links button span {overflow-wrap:anywhere}
 .shortcut-arrow {font-size:1.25rem;line-height:1;color:var(--deep)}
-#view-root .adventure-banner-ranking {min-height:148px}
-#view-root .adventure-banner-ranking .ranking-season-spotlight {
-  width:fit-content;max-width:100%;margin:12px 0 0;padding:7px 10px;gap:8px;
-  grid-template-columns:31px minmax(0,1fr);
-  border-radius:12px;border-color:#ffffff35;background:#152a40db;box-shadow:none;
-}
-.adventure-banner-ranking .ranking-spotlight-icon,
-.adventure-banner-ranking .ranking-season-spotlight:not(.is-unset) .ranking-spotlight-icon {
-  width:31px;height:31px;border:0;border-radius:9px;background:#ffffff19;color:var(--journey-accent);box-shadow:none;
-}
-.adventure-banner-ranking .ranking-spotlight-icon .ui-icon {width:18px;height:18px}
-.adventure-banner-ranking .ranking-season-spotlight h2 {color:var(--journey-accent)}
-.adventure-banner-ranking .ranking-season-spotlight p {color:#fff;font-size:clamp(.94rem,4vw,1.14rem)}
-.adventure-banner-ranking .ranking-season-spotlight.is-unset p {color:#fff}
+#view-root .adventure-banner-ranking {min-height:120px}
 #view-root .ranking-page .ranking-period-tabs {
   gap:3px;padding:4px;background:var(--pale);border-radius:13px;margin:12px 0;
 }
@@ -2001,3 +1985,65 @@ body:has(#view-root > .action-home-intro),#view-root > .action-home-intro {backg
 #view-root .home-folds > .activity-card:has(details[open]) {padding-bottom:12px}
 @media(min-width:761px){#view-root:has(> .action-home-intro) {--home-gutter:32px}}
 @media(max-width:359px){#view-root .action-home-intro h1 {font-size:1.5rem}}
+
+/* Separate player workspaces. */
+#view-root .quest-workspace-tabs {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  padding:4px;margin:0 0 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);
+}
+#view-root .quest-workspace-tab {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+  min-width:0;padding:4px 8px;border:1px solid transparent;border-radius:10px;background:transparent;
+  color:var(--deep);font:inherit;font-weight:800;font-size:.875rem;box-shadow:none;
+}
+#view-root .quest-workspace-tab[aria-pressed=true] {background:var(--journey-top);color:white}
+#view-root .quest-workspace-tab:focus-visible {outline:2px solid var(--journey-top);outline-offset:2px}
+#view-root .quest-workspace-tab .ui-icon {width:18px;height:18px;flex:none}
+#view-root .quest-redo-filter {
+  display:flex;justify-content:space-between;width:100%;margin:0 0 8px;padding:8px 12px;
+  color:#713c25;background:#fff7ef;border-color:#ecd1b9;border-radius:12px;
+}
+#view-root .quest-redo-filter[aria-pressed=true] {background:#fff0df;color:#713c25;border-color:#ad704d;box-shadow:none}
+#view-root .quest-bank-back {margin:0 0 8px}
+#view-root .quest-bank-back button {min-height:44px}
+#view-root .quest-status-filters {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){#view-root .quest-status-filters {grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Weekly planning: a single selection and action, separate from approvals. */
+#view-root .admin-heading:not(.admin-quick-heading):has(+ .admin-workspace) {
+ margin:0 0 12px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+#view-root .admin-heading:not(.admin-quick-heading):has(+ .admin-workspace)::after { display:none; }
+#view-root .admin-workspace[data-group="planner"] ~ :is(.admin-weekly-chores,.admin-next-week-card,.admin-week-current-composer) {
+ background:var(--card);border-color:var(--line);box-shadow:none;
+}
+.admin-workspace .admin-main-nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.admin-workspace .admin-week-toolbar { display:none; }
+.admin-workspace[data-group="planner"] .admin-week-toolbar {
+ display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;
+ align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
+}
+.admin-workspace .admin-week-nav { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px; }
+.admin-workspace .admin-week-nav:has(> button:only-child) { grid-template-columns:minmax(0,1fr); }
+.admin-workspace .admin-week-nav button { line-height:1.15; }
+.admin-workspace .admin-week-add {
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;padding-inline:8px;
+ background:var(--home-action,var(--deep));color:#fff;line-height:1.15;text-align:center;
+}
+.admin-workspace .admin-week-add > span { min-height:0;padding:0;font:inherit;line-height:inherit; }
+.admin-workspace .admin-week-add[hidden] { display:none; }
+.admin-workspace .admin-week-add:hover:not(:disabled) { background:var(--ink); }
+.admin-workspace .admin-week-add:disabled { background:var(--pale);color:var(--muted);cursor:default; }
+.admin-week-add-icon { position:relative;width:12px;height:12px;flex:none; }
+.admin-week-add-icon::before,.admin-week-add-icon::after {
+ position:absolute;inset:5px 0;content:"";border-radius:1px;background:currentColor;
+}
+.admin-week-add-icon::after { transform:rotate(90deg); }
+.admin-week-add:is([aria-expanded="true"],:disabled) .admin-week-add-icon::after { display:none; }
+.admin-week-add:disabled .admin-week-add-icon { display:none; }
+#view-root .admin-week-current-composer:has(> .admin-add-quest:not([open])) { display:none; }
+.admin-week-current-composer > :is(.section-head,.admin-quest-list),
+:is(.admin-week-current-composer,.admin-week-next-composer) > .admin-add-quest > summary { display:none; }
+@media (max-width:380px) {
+ .admin-workspace[data-group="planner"] .admin-week-toolbar { gap:4px; }
+ .admin-workspace .admin-week-add { padding-inline:6px;max-width:116px; }
+}

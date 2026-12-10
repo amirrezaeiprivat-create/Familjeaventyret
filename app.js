@@ -230,10 +230,22 @@ function ownBankQuestGroup(quest,today=questDayKey()){
   :status==='rejected'?'returned':'open';
 }
 let bankQuestFocus='';
+let questWorkspace='mine';
+function questWorkspaceAvailable(){
+ return Boolean(window.remoteFamily?.familyId||window.demoSandbox?.active);
+}
+function changeQuestWorkspace(section){
+ questWorkspace=section==='bank'&&questWorkspaceAvailable()?'bank':'mine';
+ bankQuestFocus='';
+ render();
+ document.querySelector('[data-quest-workspace][aria-pressed="true"]')?.focus({preventScroll:true});
+ window.scrollTo({top:0,left:0,behavior:'instant'});
+}
 function focusBankQuest(id){
  const quest=ownBankQuests().find(entry=>String(entry.id)===id);
  if(!quest){toast('Sysslan är inte längre tilldelad till dig.');return}
  currentView='uppdrag';
+ questWorkspace='mine';
  bankQuestFocus=id;
  const group=ownBankQuestGroup(quest);
  questStatusFilter=group==='expired'?'open':group;
@@ -281,7 +293,7 @@ function choreBankCard(){
   return `<article class="chore-bank-offer"${mine&&!full?' data-bank-reserved':''}><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${mine&&!full?'Din plats är reserverad':places}</strong>${mine&&!full?`<span>${places}</span>`:''}`}</p></div>${action}</article>`;
  };
  const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group" aria-label="${title}"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
- return `<section id="sysselbanken" class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>Boka en extrasyssla. Vid gruppuppdrag får du den när alla platser är fyllda.</p></div></div>
+ return `<section id="sysselbanken" class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>Välj en extrasyssla. Gruppuppdrag delas ut när alla platser är fyllda.</p></div></div>
  ${assigned.length?`<section class="bank-v2-group"><h3>Tilldelat till mig</h3><div class="chore-bank-list">${assigned.map(quest=>{
   const date=quest.scheduledFor?`Bokningsdag: ${bankDisplayDate(quest.scheduledFor)}`:'Ingen fast bokningsdag';
   return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(quest.title)}</b><p class="bank-v2-booking"><span>${esc(date)}</span><strong>Tilldelad</strong></p></div><a class="filter-tab bank-v2-quest-link" href="#quest-${encodeURIComponent(quest.id)}" data-bank-quest-link="${esc(quest.id)}" aria-label="Visa uppdrag: ${esc(quest.title)}">Visa uppdrag</a></article>`;
@@ -335,6 +347,14 @@ function displayQuestDue(due,today){
   : `Senast ${questDateTimeLabel.format(due)}`;
 }
 function questsView() {
+  const hasBank=questWorkspaceAvailable();
+  const bankActive=hasBank&&questWorkspace==='bank';
+  const pageHeader=`<header class="quests-page-head quests-intro"><h1>Uppdrag</h1></header>
+   ${hasBank?`<div class="quest-workspace-tabs" role="group" aria-label="Välj uppdragsvy">
+    <button type="button" class="quest-workspace-tab" data-quest-workspace="mine" aria-pressed="${!bankActive}"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 9.5h.01M8 14.5h.01M11.5 9.5H16m-4.5 5H16"/></svg><span>Mina sysslor</span></button>
+    <button type="button" class="quest-workspace-tab quest-bank-shortcut" data-quest-workspace="bank" aria-pressed="${bankActive}">${uiIcon('basket')}<span>Sysselbanken</span></button>
+   </div>`:''}`;
+  if(bankActive)return `${pageHeader}${window.curseBanner(state)}${choreBankCard()}`;
   const groups = { open: [], pending: [], planned: [], approved: [], returned: [], expired: [] };
   const today = questDayKey(), all=allQuests();
   for (const quest of all) {
@@ -374,16 +394,16 @@ function questsView() {
   const focusInExpired=focus&&groups.expired.some(quest=>String(quest.id)===bankQuestFocus);
   const focusRow=(quest,content)=>focus&&String(quest.id)===bankQuestFocus
    ?`<div class="bank-v2-quest-target" tabindex="-1" data-bank-quest-target="${esc(quest.id)}">${content}</div>`:content;
-  return `<header class="quests-page-head quests-intro">
-    <h1>Uppdrag</h1>
-    ${window.remoteFamily?.familyId||window.demoSandbox?.active?`<a href="#sysselbanken" class="quest-bank-shortcut" data-jump-bank>${uiIcon('basket')} <span>Sysselbanken</span></a>`:''}
-  </header>
+  const statusButton=(option,attention=false)=>`<button type="button" class="quest-status-filter${attention?' quest-redo-filter':''}" data-quest-group="${option.id}" aria-pressed="${option.id===selected.id}">
+    <span class="quest-filter-label"><svg class="quest-filter-icon" data-status-icon="${option.id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${statusIcons[option.id]}</svg><span>${option.label}</span></span><b>${groups[option.id].length+(option.id==='pending'?previous.length:0)}</b>
+  </button>`;
+  return `${pageHeader}
   ${window.curseBanner(state)}
+  ${focus?`<div class="quest-bank-back"><button type="button" class="filter-tab" data-bank-quest-close>Tillbaka till Sysselbanken</button></div>`:''}
+  ${groups.returned.length||selected.id==='returned'?statusButton(questStatusOptions.at(-1),true):''}
   <div class="quest-toolbar">
     <div class="quest-status-filters" role="group" aria-label="Filtrera efter status">
-      ${questStatusOptions.map(option => `<button type="button" class="quest-status-filter" data-quest-group="${option.id}" aria-pressed="${option.id === selected.id}">
-        <span class="quest-filter-label"><svg class="quest-filter-icon" data-status-icon="${option.id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${statusIcons[option.id]}</svg><span>${option.label}</span></span><b>${groups[option.id].length+(option.id==='pending'?previous.length:0)}</b>
-      </button>`).join('')}
+      ${questStatusOptions.filter(option=>option.id!=='returned').map(option=>statusButton(option)).join('')}
     </div>
     <details class="quest-difficulty-tools" data-player-disclosure="quest-difficulty"${questFilter!=='Alla'?' open':''}>
       <summary><span>Svårighetsgrad</span>${questFilter!=='Alla'?`<strong>${esc(questFilter)}</strong>`:''}<span class="polish-chevron" aria-hidden="true">${uiIcon('chevron-down')}</span></summary>
@@ -392,7 +412,7 @@ function questsView() {
       </div>
     </details>
   </div>
-  ${focus&&!focusInList&&!focusInExpired?`<section class="card all-quests bank-v2-quest-preview" aria-label="Tilldelat uppdrag"><header class="quest-results-head"><h2>Tilldelat uppdrag</h2><button type="button" class="filter-tab" data-bank-quest-close>Stäng</button></header>${focusRow(focus,questRow(focus))}</section>`:''}
+  ${focus&&!focusInList&&!focusInExpired?`<section class="card all-quests bank-v2-quest-preview" aria-label="Tilldelat uppdrag"><header class="quest-results-head"><h2>Tilldelat uppdrag</h2></header>${focusRow(focus,questRow(focus))}</section>`:''}
   <section class="card all-quests quest-results" aria-labelledby="quest-results-title">
     <header class="quest-results-head"><h2 id="quest-results-title">${selected.label}</h2><span>${total} uppdrag</span></header>
     ${visible.length ? visible.map(item=>focusRow(item,selected.id==='planned'?plannedRow(item):questRow(['open','returned'].includes(selected.id)?{...item,dueLabel:displayQuestDue(dueByQuest.get(item.id),today)}:item))).join('') : total?'':`<div class="quest-empty">
@@ -405,7 +425,6 @@ function questsView() {
     </section>`:''}
   </section>
   ${groups.expired.length?`<details class="card quest-expired-list home-schedule-history" data-player-disclosure="quest-expired"><summary>Förfallna sysslor (${groups.expired.length})</summary><div>${groups.expired.map(quest=>focusRow(quest,`<div class="home-schedule-summary"><div><b>${esc(quest.title)}</b><small>Tiden för inlämning har gått ut</small>${latestQuestSubmission(quest.id)?.status==='rejected'?questRevisionNotice(latestQuestSubmission(quest.id),{expired:true}):''}</div></div>`)).join('')}</div></details>`:''}
-  ${window.remoteFamily?.familyId || window.demoSandbox?.active ? choreBankCard() : ''}
   ${weeklyFamilyChallenge()}`}
 
 const creatureCatalog=creatureDefinitions;
@@ -611,11 +630,18 @@ function rankingWinners(){
  return [{icon:'sun',label:'Gårdagens vinnare',name:winner(today-1,today)},{icon:'calendar',label:'Förra veckans vinnare',name:winner(weekStart-7,weekStart)},{icon:'trophy',label:'Förra säsongens vinnare',name:winner(previousSeasonStart,seasonStart)}];
 }
 function winnersMarkup(winners){return `<section class="ranking-winners" aria-label="Vinnare"><h2>Vinnare</h2><div>${winners.map(w=>`<article class="card"><span class="icon-tile" data-tone="${w.icon}">${uiIcon(w.icon)}</span><small>${esc(w.label)}</small><b>${esc(w.name)}</b></article>`).join('')}</div></section>`}
-function rankingSeasonSpotlight(prize,showEmpty){
- if(!prize&&!showEmpty)return '';
- return `<section class="ranking-season-spotlight ${prize?'':'is-unset'}" aria-labelledby="ranking-season-prize">
-   <span class="ranking-spotlight-icon" aria-hidden="true">${uiIcon('trophy')}</span>
-   <div><h2 id="ranking-season-prize">Säsongspriset</h2><p>${prize?esc(prize):'Familjen har inte valt något pris än.'}</p></div>
+const rankingPrizePeriods={
+ day:{field:'day_prize',label:'Dagens pris',icon:'sun'},
+ week:{field:'week_prize',label:'Veckans pris',icon:'calendar'},
+ season:{field:'season_prize',label:'Säsongspriset',icon:'trophy'}
+};
+function rankingPrizeSpotlight(prizes,period){
+ const {field,label,icon}=rankingPrizePeriods[period]||rankingPrizePeriods.season;
+ const text=String(prizes[field]??'').trim();
+ const prize=/^inget pris[.]?$/i.test(text)?'':text;
+ return `<section class="ranking-prize-spotlight ${prize?'':'is-unset'}" aria-labelledby="ranking-active-prize">
+   <span class="ranking-spotlight-icon" aria-hidden="true">${uiIcon(icon)}</span>
+   <div><h2 id="ranking-active-prize">${label}</h2><p>${prize?esc(prize):'Inget pris valt för den här perioden'}</p></div>
  </section>`;
 }
 function rankingView(){
@@ -628,20 +654,15 @@ function rankingView(){
  const leaderText=top.length>1?`Delad ledning: ${names}`:`${names} leder just nu`;
  const prizes=window.remoteFamily?.prizes||state.rankingPrizes||{};
  const winners=rankingWinners().filter(w=>w.name);
- const season=currentRankingPeriod==='season';
- const day=currentRankingPeriod==='day';
- const prizeText=value=>{const text=String(value??'').trim();return /^inget pris[.]?$/i.test(text)?'':text;};
- const seasonPrize=prizeText(prizes.season_prize);
- const shortPrize=prizeText(day?prizes.day_prize:prizes.week_prize);
  const periods=[['day','Dag'],['week','Vecka'],['season','Säsong']];
  const leader=!ctx.empty?`<span class="ranking-leader"><span aria-hidden="true">${uiIcon('medal')}</span><b>${esc(leaderText)}</b></span>`:'';
  return `<div class="ranking-page">
-   <header class="adventure-banner adventure-banner-ranking">${adventureScene('ranking')}<div class="adventure-banner-copy"><p class="adventure-kicker">${esc(window.activeSeason.name)}</p><h1 class="page-title">Familjeranking</h1>${rankingSeasonSpotlight(seasonPrize,season)}</div></header>
+   <header class="adventure-banner adventure-banner-ranking">${adventureScene('ranking')}<div class="adventure-banner-copy"><p class="adventure-kicker">${esc(window.activeSeason.name)}</p><h1 class="page-title">Familjeranking</h1></div></header>
    <div class="ranking-period-tabs" role="group" aria-label="Välj rankingperiod">${periods.map(([key,label])=>`<button type="button" class="filter-tab ${currentRankingPeriod===key?'active':''}" aria-pressed="${currentRankingPeriod===key}" data-ranking-period="${key}">${label}</button>`).join('')}</div>
+   ${rankingPrizeSpotlight(prizes,currentRankingPeriod)}
    <div class="ranking-layout ranking-layout-compact">
      <section class="card ranking-card">
        <div class="section-head"><h2>${ctx.title}</h2><span class="level-chip">${esc(ctx.label)}</span></div>
-       ${!season&&shortPrize?`<p class="ranking-short-prize"><span aria-hidden="true">${uiIcon(day?'sun':'calendar')}</span><span class="ranking-prize-text"><strong>${day?'Dagens pris':'Veckans pris'}:</strong> ${esc(shortPrize)}</span></p>`:''}
        ${podium.length?`<div class="podium">${podium.map(index=>{const m=scoring[index];return `<div class="podium-person" data-rank="${m.rank}"><div class="podium-face">${m.avatar}</div><div class="podium-step">${m.rank}</div><small>${esc(m.name)}</small></div>`;}).join('')}</div>`:''}
        ${ctx.empty?`<div class="ranking-empty-panel"><span class="icon-tile">${uiIcon('medal')}</span><div><h3>Ingen leder ännu</h3><p>Det första godkända uppdraget ger en plats på listan.</p></div></div>`:`${ctx.members.map(m=>`<div class="ranking-row"><span class="rank-number">${m.rank??'–'}</span><span class="rank-avatar">${m.avatar}</span><div class="rank-info"><b>${esc(m.name)} ${m.userId===ctx.selfId?'<small class="ranking-self">Du</small>':''}</b>${m.rank===null?'<small>Inga poäng än</small>':''}</div><div class="rank-score">${m.score.toLocaleString('sv-SE')} <small>XP</small></div></div>`).join('')}`}
        <div class="ranking-period-note">${leader}<span>XP räknas när uppdraget godkänns, inte när du skickar in det.</span>${ctx.reset?`<span>${esc(ctx.reset)}</span>`:''}</div>
@@ -667,6 +688,15 @@ function profileAwardsCard() {
 }
 const noticeDate = new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'});
 const dateForNotice = (time) => Number.isFinite(time) ? noticeDate.format(time) : '';
+function noticeMetadata(time,tag='',unread=false){
+ const visibleTime=dateForNotice(time);
+ const datetime=visibleTime?new Date(time).toISOString():'';
+ const sender=tag?`<span class="notice-sender">${esc(tag)}</span>`:'';
+ const status=unread?'<span class="notice-unread-label">Oläst</span>':'';
+ const date=datetime?`<time datetime="${datetime}">${esc(visibleTime)}</time>`:'';
+ const pieces=[sender,status,date].filter(Boolean);
+ return pieces.length?`<small class="notice-meta">${pieces.join(' <span aria-hidden="true">·</span> ')}</small>`:'';
+}
 function notificationActions(){
  if(state.role!=='admin') return [];
  const live=window.remoteFamily?.familyId&&!window.demoSandbox?.active;
@@ -746,8 +776,8 @@ function showNotifications({ existingOnly=false }={}){
  const body=dialog.querySelector('.notice-inbox-body');
  const empty=(icon,title,detail)=>`<div class="notice-empty"><span aria-hidden="true">${uiIcon(icon)}</span><b>${title}</b><p>${detail}</p></div>`;
  const markup=view==='actions'
-  ? `<section class="notice-inbox-section" aria-label="Behöver svar">${actions.length?actions.map(a=>`<button class="notice-row notice-action" type="button" data-notification-action="${esc(a.kind)}" data-action-id="${esc(a.id)}"><span aria-hidden="true">${uiIcon(a.kind==='ability'?'sparkle':'check')}</span><span class="notice-action-text"><b>${esc(a.title||'Uppdrag')}</b><small>${esc([a.by,dateForNotice(a.at)].filter(Boolean).join(' · '))}</small></span><span class="notice-action-link" aria-hidden="true">›</span></button>`).join(''):empty('check','Allt är ikapp','Inget behöver svar just nu.')}</section>`
-  : `<section class="notice-inbox-section" aria-labelledby="latest-news-title"><div class="notice-news-heading"><h3 id="latest-news-title" tabindex="-1">Senaste nytt</h3>${unread?'<button type="button" class="notice-mark-read" data-mark-notifications-read>Markera som läst</button>':''}</div>${notices.length?notices.map(n=>`<div class="notice-row"${n.readAt?'':' data-unread'}><span aria-hidden="true">${uiIcon('sparkle')}</span><div><b>${esc(n.message)}</b><small>${n.readAt?'':'Oläst · '}${esc(dateForNotice(n.createdAt))}</small></div></div>`).join(''):empty('sparkle','Inga nyheter ännu','Nya händelser i familjen visas här.')}</section>`;
+  ? `<section class="notice-inbox-section" aria-label="Behöver svar">${actions.length?actions.map(a=>`<button class="notice-row notice-action" type="button" data-notification-action="${esc(a.kind)}" data-action-id="${esc(a.id)}"><span aria-hidden="true">${uiIcon(a.kind==='ability'?'sparkle':'check')}</span><span class="notice-action-text"><b>${esc(a.title||'Uppdrag')}</b>${noticeMetadata(a.at,a.by)}</span><span class="notice-action-link" aria-hidden="true">›</span></button>`).join(''):empty('check','Allt är ikapp','Inget behöver svar just nu.')}</section>`
+  : `<section class="notice-inbox-section" aria-labelledby="latest-news-title"><div class="notice-news-heading"><h3 id="latest-news-title" tabindex="-1">Senaste nytt</h3>${unread?'<button type="button" class="notice-mark-read" data-mark-notifications-read>Markera som läst</button>':''}</div>${notices.length?notices.map(n=>`<div class="notice-row"${n.readAt?'':' data-unread'}><span aria-hidden="true">${uiIcon('sparkle')}</span><div><b>${esc(n.message)}</b>${noticeMetadata(n.createdAt,'',!n.readAt)}</div></div>`).join(''):empty('sparkle','Inga nyheter ännu','Nya händelser i familjen visas här.')}</section>`;
  // Keep the open view and keyboard position when live data updates.
  if(body._noticeMarkup!==markup){
   const active=body.contains(document.activeElement)?document.activeElement:null;
@@ -794,7 +824,7 @@ document.addEventListener('click',event=>{
 });
 window.updateNotificationBell=updateNotificationBell;
 window.showNotifications=showNotifications;
-function profileView(){return `<header class="app-section-heading"><h1 class="page-title">Min profil</h1></header><div class="profile-layout"><section class="card profile-card"><div class="profile-big-avatar">${playerAvatar(currentPlayerAvatar())}</div><h2>Alex Lind</h2><p>Nyfiken upptäckare</p><div style="margin:12px auto 0" class="level-chip">NIVÅ 8 · ÄVENTYRARE</div><div class="xp-label" style="margin-top:18px"><span>Nästa nivå</span><b>${state.xp} / ${state.xpNext} XP</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="profile-stats"><div><b>${state.completed.length}</b><small>Uppdrag klara</small></div><div><b>${state.streak}</b><small>Dagars svit</small></div><div><b>${state.creatures.length}</b><small>Vänner</small></div></div>${profileAvatarPicker()}</section>${profileAwardsCard()}</div><section class="card family-card admin-profile-link" style="margin-top:14px"><div class="section-head"><h2>Dina behörigheter</h2><span class="admin-role-chip">ADMINISTRATÖR</span></div><p style="font-size:10px;color:#899189">Du har full administratörsåtkomst i den lokala förhandsvisningen.</p><button class="primary-button" data-view="admin">Öppna adminpanelen →</button></section><section class="card family-card" style="margin-top:14px"><div class="section-head"><h2>Om den här appen</h2><span class="level-chip">SPARAS PÅ ENHETEN</span></div><p style="font-size:10px;color:#899189;line-height:1.6;margin-bottom:12px">Dina uppdrag, mynt och varelser sparas lokalt i den här webbläsaren. Familjeäventyret är en spelbar prototyp utan inloggning eller anslutning till externa tjänster.</p><button class="filter-tab" id="reset-game">Börja om äventyret</button></section>`}
+function profileView(){return `<header class="app-section-heading"><h1 class="page-title">Min profil</h1></header><div class="profile-layout"><section class="card profile-card"><div class="profile-big-avatar">${playerAvatar(currentPlayerAvatar())}</div><h2>Alex Lind</h2><p>Nyfiken upptäckare</p>${profileAvatarPicker()}<div style="margin:12px auto 0" class="level-chip">NIVÅ 8 · ÄVENTYRARE</div><div class="xp-label" style="margin-top:18px"><span>Nästa nivå</span><b>${state.xp} / ${state.xpNext} XP</b></div><div class="progress"><span style="width:${xpPercent()}%"></span></div><div class="profile-stats"><div><b>${state.completed.length}</b><small>Uppdrag klara</small></div><div><b>${state.streak}</b><small>Dagars svit</small></div><div><b>${state.creatures.length}</b><small>Vänner</small></div></div></section>${profileAwardsCard()}</div><section class="card family-card admin-profile-link" style="margin-top:14px"><div class="section-head"><h2>Dina behörigheter</h2><span class="admin-role-chip">ADMINISTRATÖR</span></div><p style="font-size:10px;color:#899189">Du har full administratörsåtkomst i den lokala förhandsvisningen.</p><button class="primary-button" data-view="admin">Öppna adminpanelen →</button></section><section class="card family-card" style="margin-top:14px"><div class="section-head"><h2>Om den här appen</h2><span class="level-chip">SPARAS PÅ ENHETEN</span></div><p style="font-size:10px;color:#899189;line-height:1.6;margin-bottom:12px">Dina uppdrag, mynt och varelser sparas lokalt i den här webbläsaren. Familjeäventyret är en spelbar prototyp utan inloggning eller anslutning till externa tjänster.</p><button class="filter-tab" id="reset-game">Börja om äventyret</button></section>`}
 function localApproverOptions(){return ['Robin','Sam'].map(name=>`<option value="${esc(name)}">${esc(name)} · admin</option>`).join('')}
 let adminQuickReturn=null, adminQuickMode='', adminQuickBank=false;
 window.setAdminQuickBank=on=>{
@@ -817,7 +847,10 @@ function adminSectionPicker(){
  const more=[...(live?[['family','Familjen'],['prizes','Rankingpriser']]:[]),['creatures','Varelser'],['tools','Verktyg']];
  return `<nav class="admin-picker admin-workspace" aria-label="Adminpanelens delar" data-section="${selectedAdminSection}" data-group="${group}">
   <div class="admin-main-nav" role="group" aria-label="Huvuddel">${tabs.map(([key,label])=>button(key,label,'data-admin-group',key===group)).join('')}</div>
-  <div class="admin-subnav admin-week-nav" role="group" aria-label="Välj vecka">${weeks.map(([key,label])=>button(key,label,'data-admin-section',key===selectedAdminSection)).join('')}</div>
+  <div class="admin-week-toolbar">
+   <div class="admin-week-nav" role="group" aria-label="Välj vecka">${weeks.map(([key,label])=>button(key,label,'data-admin-section',key===selectedAdminSection)).join('')}</div>
+   <button type="button" class="admin-week-add" data-admin-add-weekly aria-expanded="false" hidden><span class="admin-week-add-icon" aria-hidden="true"></span><span data-admin-add-label>Lägg till syssla</span></button>
+  </div>
   <div class="admin-subnav admin-more-nav" role="group" aria-label="Fler adminverktyg">${more.map(([key,label])=>button(key,label,'data-admin-section',key===selectedAdminSection)).join('')}</div>
  </nav>`;
 }
@@ -852,6 +885,7 @@ document.addEventListener('click',event=>{
   nav.dataset.section=section;nav.dataset.group=adminSectionGroups[section];
   nav.querySelectorAll('[data-admin-group]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.adminGroup===nav.dataset.group)));
   nav.querySelectorAll('[data-admin-section]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.adminSection===section)));
+  window.syncAdminWeeklyToolbar?.(nav);
   return;
  }
  const button=event.target.closest('[data-open-rejection],[data-cancel-rejection]');
@@ -889,7 +923,7 @@ function adminView(){
   <section class="card admin-section admin-inbox" aria-labelledby="admin-inbox-title">
    <div class="section-head"><h2 id="admin-inbox-title" tabindex="-1">Sysslor</h2><span class="level-chip">${count} väntar</span></div>
    ${queue||'<p class="admin-muted">Inget väntar på godkännande just nu.</p>'}
-  </section><section class="card admin-section admin-self-coins"><div class="section-head"><div><h2>Ge mig mynt</h2><p class="admin-muted">Lägg till mynt på ditt eget administratörskonto.</p></div><span class="level-chip">EGET KONTO</span></div><form id="admin-self-token-form" class="admin-token-form"><label>Antal mynt<input name="amount" type="number" min="1" max="1000" value="10" required></label><button class="primary-button" type="submit">Lägg till mynt</button></form></section><section class="card admin-section"><div class="section-head"><h2>Skapa ett familjeuppdrag</h2><span class="level-chip">${window.remoteFamily?.familyId&&!window.demoSandbox?.active?'DENNA VECKA':'LOKALT'}</span></div><form id="admin-create-quest" class="admin-quest-form"><label>Uppdragets namn<input name="title" required maxlength="70" placeholder="Till exempel: Torka av köksbordet"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Kök · cirka 10 min"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><button class="primary-button" type="submit">+ Skapa uppdrag</button></form><div class="admin-quest-list">${custom.length?custom.map(q=>`<div class="admin-list-row"><span class="quest-icon green">${choreIcon(q.icon)}</span><b>${esc(q.title)}</b><span>+${q.xp} XP · ${q.tokens} mynt</span></div>`).join(''):'<p class="admin-muted">Egna uppdrag som skapas här visas i uppdragslistan.</p>'}</div></section><section class="card admin-section admin-creature-section"><div class="section-head"><h2>Förbannelser att hantera</h2><span class="level-chip">${active.length} AKTIVA / PAUSADE</span></div>${active.length?active.map(c=>`<div class="admin-list-row"><div class="admin-curse-orb">${uiIcon('curse')}</div><div class="admin-list-copy"><b>${esc(c.name)} · ${esc(c.task)}</b><small>${c.status==='paused'?'Pausad':'Aktiv'} · deadline ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(c.deadlineAt))}</small></div><button class="filter-tab" data-curse-pause="${c.id}">${c.status==='paused'?'Återuppta':'Pausa'}</button><button class="filter-tab admin-remove" data-curse-remove="${c.id}">Ta bort</button></div>`).join(''):'<p class="admin-muted">Inga aktiva förbannelser.</p>'}<p class="admin-muted">Pausade förbannelser slutar tillfälligt att låsa vanliga uppgifter. Borttagning sparas i den lokala historiken.</p></section><section class="card admin-section admin-creature-section"><div class="section-head"><h2>Varelsebibliotek</h2><span class="level-chip">50 VANLIGA · 6 FÖRBANNADE</span></div><p class="admin-muted">Se familjens samling och bibliotekets tillgängliga varelser.</p><button class="filter-tab" data-view="varelser">Öppna varelsebiblioteket →</button></section>`}function creatureLibrarySnapshot(root){
+  </section><section class="card admin-section admin-self-coins"><div class="section-head"><div><h2>Ge mig mynt</h2><p class="admin-muted">Lägg till mynt på ditt eget administratörskonto.</p></div><span class="level-chip">EGET KONTO</span></div><form id="admin-self-token-form" class="admin-token-form"><label>Antal mynt<input name="amount" type="number" min="1" max="1000" value="10" required></label><button class="primary-button" type="submit">Lägg till mynt</button></form></section><section class="card admin-section"><div class="section-head"><h2>Skapa ett familjeuppdrag</h2>${window.remoteFamily?.familyId&&!window.demoSandbox?.active?'':'<span class="level-chip">LOKALT</span>'}</div><form id="admin-create-quest" class="admin-quest-form"><label>Uppdragets namn<input name="title" required maxlength="70" placeholder="Till exempel: Torka av köksbordet"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Kök · cirka 10 min"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><button class="primary-button" type="submit">+ Skapa uppdrag</button></form><div class="admin-quest-list">${custom.length?custom.map(q=>`<div class="admin-list-row"><span class="quest-icon green">${choreIcon(q.icon)}</span><b>${esc(q.title)}</b><span>+${q.xp} XP · ${q.tokens} mynt</span></div>`).join(''):'<p class="admin-muted">Egna uppdrag som skapas här visas i uppdragslistan.</p>'}</div></section><section class="card admin-section admin-creature-section"><div class="section-head"><h2>Förbannelser att hantera</h2><span class="level-chip">${active.length} AKTIVA / PAUSADE</span></div>${active.length?active.map(c=>`<div class="admin-list-row"><div class="admin-curse-orb">${uiIcon('curse')}</div><div class="admin-list-copy"><b>${esc(c.name)} · ${esc(c.task)}</b><small>${c.status==='paused'?'Pausad':'Aktiv'} · deadline ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(c.deadlineAt))}</small></div><button class="filter-tab" data-curse-pause="${c.id}">${c.status==='paused'?'Återuppta':'Pausa'}</button><button class="filter-tab admin-remove" data-curse-remove="${c.id}">Ta bort</button></div>`).join(''):'<p class="admin-muted">Inga aktiva förbannelser.</p>'}<p class="admin-muted">Pausade förbannelser slutar tillfälligt att låsa vanliga uppgifter. Borttagning sparas i den lokala historiken.</p></section><section class="card admin-section admin-creature-section"><div class="section-head"><h2>Varelsebibliotek</h2><span class="level-chip">50 VANLIGA · 6 FÖRBANNADE</span></div><p class="admin-muted">Se familjens samling och bibliotekets tillgängliga varelser.</p><button class="filter-tab" data-view="varelser">Öppna varelsebiblioteket →</button></section>`}function creatureLibrarySnapshot(root){
  const details=root.querySelector('.creature-library');
  if(!details) return null;
  const input=details.querySelector('[data-library-search]');
@@ -928,10 +962,10 @@ function restorePlayerDisclosures(root,snapshot){
   if(saved.focus)details.querySelector(':scope > summary')?.focus({preventScroll:true});
  }
 }
-const playerFilterKeys=['data-ranking-period','data-quest-group','data-filter'];
+const playerFilterKeys=['data-ranking-period','data-quest-group','data-filter','data-quest-workspace'];
 function capturePlayerFilterFocus(root){
  const active=document.activeElement;
- if(!root.contains(active)||!active.matches('.ranking-period-tabs button,.quest-status-filters button,.quest-difficulty-filters button'))return null;
+ if(!root.contains(active)||!active.matches('.ranking-period-tabs button,.quest-status-filter,.quest-difficulty-filters button,.quest-workspace-tab'))return null;
  const key=playerFilterKeys.find(attribute=>active.hasAttribute(attribute));
  return key?[key,active.getAttribute(key)]:null;
 }
@@ -1123,8 +1157,10 @@ document.addEventListener('click',e=>{
  const bankLink=e.target.closest('[data-bank-quest-link]');
  if(bankLink){e.preventDefault();focusBankQuest(bankLink.dataset.bankQuestLink);return}
  if(e.target.closest('[data-bank-quest-close]')){
-  const id=bankQuestFocus;bankQuestFocus='';render();
-  [...document.querySelectorAll('[data-bank-quest-link]')].find(row=>row.dataset.bankQuestLink===id)?.focus();
+  const id=bankQuestFocus;
+  changeQuestWorkspace('bank');
+  const link=[...document.querySelectorAll('[data-bank-quest-link]')].find(row=>row.dataset.bankQuestLink===id);
+  link?.focus();
   return;
  }
  if(e.target.closest('[data-view],[data-quest-group],[data-filter]'))bankQuestFocus='';
@@ -1132,13 +1168,9 @@ document.addEventListener('click',e=>{
   openAdminApprovals({returnFocus:'[data-home-admin-review]'});
   return;
  }
- const bankJump=e.target.closest('[data-jump-bank]');
- if(bankJump){
-  e.preventDefault();
-  const bank=document.getElementById('sysselbanken');
-  bank?.setAttribute('tabindex','-1');
-  bank?.focus({preventScroll:true});
-  bank?.scrollIntoView({block:'start'});
+ const questViewTab=e.target.closest('[data-quest-workspace]');
+ if(questViewTab){
+  if(questViewTab.dataset.questWorkspace!==questWorkspace)changeQuestWorkspace(questViewTab.dataset.questWorkspace);
   return;
  }
  const creatureJump=e.target.closest('[data-creature-section]');
@@ -1177,9 +1209,10 @@ document.addEventListener('click',e=>{
   adminQuickMode='';adminQuickReturn=null;
   setAdminQuickExpanded(false);
   currentView=nextView;
+  if(nextView==='uppdrag')questWorkspace=view.hasAttribute('data-home-bank')?'bank':'mine';
   if(view.hasAttribute('data-home-season-ranking'))currentRankingPeriod='season';
   if(enteringAdmin)selectedAdminSection='week';
-  if(view.hasAttribute('data-home-bank')||view.hasAttribute('data-home-all')||view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){
+  if(view.hasAttribute('data-home-all')||view.hasAttribute('data-home-planned')||view.hasAttribute('data-home-pending')){
    questStatusFilter=view.hasAttribute('data-home-planned')?'planned':view.hasAttribute('data-home-pending')?'pending':'open';
    questFilter='Alla';
   }
@@ -1201,11 +1234,11 @@ document.addEventListener('click',e=>{
    const bank=document.querySelector('.chore-bank-card');
    bank?.setAttribute('tabindex','-1');
    bank?.focus({preventScroll:true});
-   bank?.scrollIntoView({block:'start'});
+   window.scrollTo({top:0,left:0,behavior:'instant'});
   }
   return;
  }
- const libraryTab=e.target.closest('[data-library-category]');if(libraryTab){window.filterCreatureLibrary(libraryTab.closest('.library-browser'),libraryTab.dataset.libraryCategory);return}const libraryCreature=e.target.closest('[data-library-creature]');if(libraryCreature){showCreatureDetails(libraryCreature.dataset.libraryCreature);return}const period=e.target.closest('[data-ranking-period]');if(period){currentRankingPeriod=period.dataset.rankingPeriod;render();document.querySelector('.ranking-period-tabs [aria-pressed="true"]')?.focus({preventScroll:true});return}const group=e.target.closest('[data-quest-group]');if(group){questStatusFilter=group.dataset.questGroup;render();document.querySelector('.quest-status-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const f=e.target.closest('[data-filter]');if(f){questFilter=f.dataset.filter;render();document.querySelector('.quest-difficulty-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const q=e.target.closest('[data-quest]');if(q){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const id=q.dataset.quest,latest=latestQuestSubmission(id);if(latest?.status==='pending_approval'){toast('Uppgiften väntar på klartecken.');return}if(state.started.some(startedId=>String(startedId)===id)||latest?.status==='rejected'){submitQuest(id)}else{state.started.push(id);save();render();toast('Uppdraget är påbörjat. När du är klar trycker du på Markera som klar.')}return}const chest=e.target.closest('[data-chest]');if(chest){chestOpen(chest.dataset.chest,Number(chest.dataset.price));return}const ability=e.target.closest('[data-ability]');if(ability){if(window.remoteFamily?.familyId)return;const c=state.creatures.find(x=>x.id===ability.dataset.ability);if(!c||c.ready===false||c.isCursed)return;const definition=creatureDefinition(c.name);const cooldown=definition?.cooldownHours??24;c.ready=false;if(cooldown===0){state.creatures=state.creatures.filter(x=>x.id!==c.id);toast(`${c.name} har använt sin engångskraft!`)}else{c.cooldownUntil=Date.now()+cooldown*3600000;toast(`${c.name}: ${definition?.abilityDescription||c.ability} · vilar i ${cooldown} timmar.`)}save();render();return}const curseSubmit=e.target.closest('[data-curse-submit]');if(curseSubmit){submitCurseForApproval(curseSubmit.dataset.curseSubmit);return}const questDecision=e.target.closest('[data-quest-decision]');if(questDecision){const row=questDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideQuestSubmission(questDecision.dataset.submission,approver,questDecision.dataset.questDecision,questDecision.dataset.questDecision==='rejected'?reason:'');return}const curseDecision=e.target.closest('[data-curse-decision]');if(curseDecision){const row=curseDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideCurse(curseDecision.dataset.curseId,approver,curseDecision.dataset.curseDecision,curseDecision.dataset.curseDecision==='rejected'?reason:'');return}const pause=e.target.closest('[data-curse-pause]');if(pause&&state.role==='admin'){const curse=state.curses.find(c=>c.id===pause.dataset.cursePause&&(c.status==='active'||c.status==='paused'));if(curse){curse.status=curse.status==='paused'?'active':'paused';save();render();toast(curse.status==='paused'?'Förbannelsen är pausad.':'Förbannelsen är återupptagen.')}return}const remove=e.target.closest('[data-curse-remove]');if(remove&&state.role==='admin'){const curse=state.curses.find(c=>c.id===remove.dataset.curseRemove&&(c.status==='active'||c.status==='paused'));if(curse){curse.status='removed';curse.removedAt=Date.now();state.creatures=state.creatures.filter(c=>c.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,action:'removed',at:curse.removedAt});save();render();toast('Förbannelsen har tagits bort av administratör.')}return}if(e.target.closest('.notification-button')){showNotifications();return}const modalClose=e.target.closest('.modal [data-close]');if(modalClose||e.target.classList.contains('modal-backdrop')){closeAppModal();return}if(e.target.closest('#reset-game')){state=defaultState();save();currentView='hem';render();toast('Äventyret har börjat om!') }});
+ const libraryTab=e.target.closest('[data-library-category]');if(libraryTab){window.filterCreatureLibrary(libraryTab.closest('.library-browser'),libraryTab.dataset.libraryCategory);return}const libraryCreature=e.target.closest('[data-library-creature]');if(libraryCreature){showCreatureDetails(libraryCreature.dataset.libraryCreature);return}const period=e.target.closest('[data-ranking-period]');if(period){currentRankingPeriod=period.dataset.rankingPeriod;render();document.querySelector('.ranking-period-tabs [aria-pressed="true"]')?.focus({preventScroll:true});return}const group=e.target.closest('[data-quest-group]');if(group){questStatusFilter=group.dataset.questGroup;render();document.querySelector('#view-root [data-quest-group][aria-pressed="true"]')?.focus({preventScroll:true});return}const f=e.target.closest('[data-filter]');if(f){questFilter=f.dataset.filter;render();document.querySelector('.quest-difficulty-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const q=e.target.closest('[data-quest]');if(q){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const id=q.dataset.quest,latest=latestQuestSubmission(id);if(latest?.status==='pending_approval'){toast('Uppgiften väntar på klartecken.');return}if(state.started.some(startedId=>String(startedId)===id)||latest?.status==='rejected'){submitQuest(id)}else{state.started.push(id);save();render();toast('Uppdraget är påbörjat. När du är klar trycker du på Markera som klar.')}return}const chest=e.target.closest('[data-chest]');if(chest){chestOpen(chest.dataset.chest,Number(chest.dataset.price));return}const ability=e.target.closest('[data-ability]');if(ability){if(window.remoteFamily?.familyId)return;const c=state.creatures.find(x=>x.id===ability.dataset.ability);if(!c||c.ready===false||c.isCursed)return;const definition=creatureDefinition(c.name);const cooldown=definition?.cooldownHours??24;c.ready=false;if(cooldown===0){state.creatures=state.creatures.filter(x=>x.id!==c.id);toast(`${c.name} har använt sin engångskraft!`)}else{c.cooldownUntil=Date.now()+cooldown*3600000;toast(`${c.name}: ${definition?.abilityDescription||c.ability} · vilar i ${cooldown} timmar.`)}save();render();return}const curseSubmit=e.target.closest('[data-curse-submit]');if(curseSubmit){submitCurseForApproval(curseSubmit.dataset.curseSubmit);return}const questDecision=e.target.closest('[data-quest-decision]');if(questDecision){const row=questDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideQuestSubmission(questDecision.dataset.submission,approver,questDecision.dataset.questDecision,questDecision.dataset.questDecision==='rejected'?reason:'');return}const curseDecision=e.target.closest('[data-curse-decision]');if(curseDecision){const row=curseDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideCurse(curseDecision.dataset.curseId,approver,curseDecision.dataset.curseDecision,curseDecision.dataset.curseDecision==='rejected'?reason:'');return}const pause=e.target.closest('[data-curse-pause]');if(pause&&state.role==='admin'){const curse=state.curses.find(c=>c.id===pause.dataset.cursePause&&(c.status==='active'||c.status==='paused'));if(curse){curse.status=curse.status==='paused'?'active':'paused';save();render();toast(curse.status==='paused'?'Förbannelsen är pausad.':'Förbannelsen är återupptagen.')}return}const remove=e.target.closest('[data-curse-remove]');if(remove&&state.role==='admin'){const curse=state.curses.find(c=>c.id===remove.dataset.curseRemove&&(c.status==='active'||c.status==='paused'));if(curse){curse.status='removed';curse.removedAt=Date.now();state.creatures=state.creatures.filter(c=>c.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,action:'removed',at:curse.removedAt});save();render();toast('Förbannelsen har tagits bort av administratör.')}return}if(e.target.closest('.notification-button')){showNotifications();return}const modalClose=e.target.closest('.modal [data-close]');if(modalClose||e.target.classList.contains('modal-backdrop')){closeAppModal();return}if(e.target.closest('#reset-game')){state=defaultState();save();currentView='hem';render();toast('Äventyret har börjat om!') }});
 document.addEventListener('submit',e=>{const coinForm=e.target.closest('#admin-self-token-form');if(coinForm){e.preventDefault();if(state.role!=='admin')return;const amount=Math.floor(Number(new FormData(coinForm).get('amount')));if(!Number.isInteger(amount)||amount<1||amount>1000){toast('Ange mellan 1 och 1 000 mynt.');return}state.tokens+=amount;save();render();toast(`${amount} mynt lades till på ditt konto.`);return}const form=e.target.closest('#admin-create-quest');if(!form)return;e.preventDefault();if(state.role!=='admin')return;const data=new FormData(form);const title=String(data.get('title')||'').trim();if(!title)return;const difficulty=String(data.get('difficulty')||'Lätt');const reward=window.choreDifficultyRewards[difficulty]||window.choreDifficultyRewards.Lätt;state.customQuests.push({id:Date.now(),title,detail:String(data.get('detail')||'Familjeuppdrag').trim(),icon:'dish',color:'green',difficulty,xp:reward.xp,tokens:reward.tokens});save();render();toast('Nytt familjeuppdrag skapat!')});
 
 render();

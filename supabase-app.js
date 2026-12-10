@@ -733,7 +733,7 @@
     const allWeekChores = [...(state.demoWeeklyChores || [])];
     for (const chore of state.customQuests || []) if (!allWeekChores.some((entry) => String(entry.id) === String(chore.id))) allWeekChores.push(chore);
     const chores = allWeekChores;
-    const weekMarkup = `<div class="section-head"><div><h2>Denna vecka</h2><p class="admin-muted">Redigera veckans uppgifter i en isolerad kopia. Inget sparas på familjekontot.</p></div><span class="level-chip">${chores.length} SYSSLOR</span></div>${chores.map((chore) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(chore.title)}</b><small>${escHtml(chore.assignedTo || 'Familjeuppgift')}</small><small>${escHtml(chore.difficulty || 'Lätt')} · ${Number(chore.xp) || 0} XP · ${Number(chore.tokens) || 0} mynt</small></div><button type="button" class="filter-tab" data-edit-demo-weekly="${escHtml(chore.id)}">Redigera</button></div>`).join('') || '<p class="admin-muted">Inga veckosysslor finns i den här demoläget än.</p>'}`;
+    const weekMarkup = `<div class="section-head"><div><h2>Veckans uppgifter</h2><p class="admin-muted">Redigera veckans uppgifter i en isolerad kopia. Inget sparas på familjekontot.</p></div><span class="level-chip">${chores.length} SYSSLOR</span></div>${chores.map((chore) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(chore.title)}</b><small>${escHtml(chore.assignedTo || 'Familjeuppgift')}</small><small>${escHtml(chore.difficulty || 'Lätt')} · ${Number(chore.xp) || 0} XP · ${Number(chore.tokens) || 0} mynt</small></div><button type="button" class="filter-tab" data-edit-demo-weekly="${escHtml(chore.id)}">Redigera</button></div>`).join('') || '<p class="admin-muted">Inga veckosysslor finns i den här demoläget än.</p>'}`;
     if (weekCard.innerHTML !== weekMarkup) weekCard.innerHTML = weekMarkup;
   }
 
@@ -808,6 +808,40 @@
     button.textContent='Spara syssla';
     if(plan.status!=='open') button.disabled=true;
   }
+  // Keep the existing details and forms mounted while the selected week changes.
+  function weeklyToolbarState(nav) {
+    const next = nav?.dataset.section === 'next';
+    const form = nav?.dataset.group === 'planner' ? document.getElementById(next ? 'admin-next-week-quest' : 'admin-create-quest') : null;
+    return { form, disclosure: form?.closest('details.admin-add-quest'), plan: next ? data.nextPlan : data.plan };
+  }
+  window.syncAdminWeeklyToolbar = (nav = document.querySelector('#view-root .admin-workspace')) => {
+    const button = nav?.querySelector('[data-admin-add-weekly]');
+    if (!button) return;
+    const { form, disclosure, plan } = weeklyToolbarState(nav);
+    button.hidden = !disclosure;
+    if (!disclosure) return;
+    const expanded = disclosure.open;
+    const unavailable = plan?.status !== 'open';
+    button.disabled = unavailable;
+    button.setAttribute('aria-controls', form.id);
+    button.setAttribute('aria-expanded', String(expanded));
+    const label = unavailable ? 'Veckan är stängd' : expanded ? 'Stäng formuläret' : 'Lägg till syssla';
+    const caption = button.querySelector('[data-admin-add-label]');
+    if (caption.textContent !== label) caption.textContent = label;
+  };
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-admin-add-weekly]');
+    if (!button || button.disabled) return;
+    const nav = button.closest('.admin-workspace');
+    const { form, disclosure, plan } = weeklyToolbarState(nav);
+    if (!disclosure || plan?.status !== 'open') return;
+    disclosure.open = !disclosure.open;
+    window.syncAdminWeeklyToolbar(nav);
+    if (disclosure.open) form.elements.title?.focus();
+  });
+  document.addEventListener('toggle', event => {
+    if (event.target.matches?.('details.admin-add-quest')) window.syncAdminWeeklyToolbar();
+  }, true);
   function syncWeeklyMode(form) {
     const mode=form.querySelector('[name="scheduleMode"]:checked')?.value;
     for(const [selector,visible] of [['[data-quick-choice]',mode==='quick'],['[data-frequency-choice]',mode==='count'],['[data-weekday-choice]',mode==='days'],['[data-count-assignees]',mode==='count']]){
@@ -1219,7 +1253,7 @@
         return `<div class="admin-list-row planned-chore-group"><div class="admin-list-copy"><b>${escHtml(group.title)}</b><small class="planned-chore-schedule">${escHtml(scheduleSummary)}</small><small>${occurrences.length} tillfällen · ${escHtml(sample.difficulty || 'Lätt')} · ${sample.xp_reward} XP · ${sample.token_reward} mynt${hasSubmission ? ' · Inskickad och låst för redigering' : ''}</small></div><div class="planned-chore-group-actions"><label class="repeat-weekly-control"><input type="checkbox" data-repeat-weekly-group="${escHtml(occurrences.map((item) => item.id).join(','))}" ${occurrences.every((item) => item.repeat_weekly) ? 'checked' : ''} ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled' : ''}> Upprepa varje vecka</label><button class="filter-tab" type="button" data-edit-weekly-group="${escHtml(occurrences[0].id)}" ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled title="En inskickad syssla kan inte redigeras."' : ''}>Redigera</button><button class="filter-tab admin-remove" type="button" data-delete-weekly-group="${escHtml(occurrences[0].id)}" ${hasApproved || data.nextPlan?.status !== 'open' ? 'disabled title="En godkänd syssla kan inte tas bort."' : ''}>Ta bort</button></div></div>`;
       }).join('');
 
-      nextWeekCard.innerHTML = `<div class="section-head"><div><h2>Planera nästa vecka</h2><p class="admin-muted"><span class="next-plan-help">Välj om sysslan görs tillsammans eller skapa ett schema med en ansvarig person per dag. </span>${data.nextPlan?.week_start ? `Veckan börjar ${escHtml(nextPlanLabel)}.` : 'Veckoplanen är inte tillgänglig.'}</p></div><span class="level-chip">${data.nextPlan?.status === 'closed' ? 'STÄNGD' : 'NÄSTA VECKA'}</span></div><form id="admin-next-week-quest" class="admin-quest-form next-week-quest-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Töm diskmaskinen"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Påminnelse eller instruktion"></label><label>XP per tillfälle<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Mynt per tillfälle<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><fieldset class="next-week-assignees" data-count-assignees><legend>Gör sysslan tillsammans</legend><p class="schedule-help">Alla valda personer får samma uppgift och kan samarbeta.</p>${data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" checked> ${escHtml(member.display_name)}</label>`).join('')}</fieldset><label class="repeat-weekly-control next-week-repeat"><input type="checkbox" name="repeatWeekly"> Upprepa varje vecka</label><fieldset class="next-week-schedule"><legend>Hur ska sysslan fördelas?</legend><label><input type="radio" name="scheduleMode" value="count" checked> Gemensam syssla · antal gånger</label><label><input type="radio" name="scheduleMode" value="days"> En ansvarig per veckodag</label><label class="frequency-choice" data-frequency-choice>Antal tillfällen<select name="frequency">${Array.from({length:7},(_,index)=>`<option value="${index+1}">${index+1} ${index===0?'gång':'gånger'} i veckan</option>`).join('')}</select></label><div class="weekday-assignment-list" data-weekday-choice hidden><p class="schedule-help">Välj dag och ansvarig. Du kan fördela till exempel sex dagar jämnt mellan tre personer.</p>${days.map((day,index)=>`<div class="weekday-assignment" data-weekday-row><label class="weekday-assignment-day"><input type="checkbox" name="weekdays" value="${index+1}"><b>${day}</b></label><select name="weekdayAssignee" aria-label="Ansvarig för ${day}" disabled>${memberOptions}</select></div>`).join('')}<output class="weekday-assignment-summary" data-schedule-summary>Välj vilka dagar sysslan ska göras.</output></div></fieldset><button class="primary-button" type="submit" ${data.nextPlan?.status === 'closed' ? 'disabled' : ''}>+ Lägg till nästa vecka</button></form><div class="admin-list-row next-week-list-heading"><b>Planerade sysslor</b><span>${nextWeekGroups.length} ${nextWeekGroups.length===1 ? 'syssla' : 'sysslor'} · ${weeklyCount(data.nextWeekChores.length)}</span></div><div class="admin-next-week-list">${plannedGroupsHtml || '<p class="admin-muted">Inga sysslor planerade ännu.</p>'}</div>`;
+      nextWeekCard.innerHTML = `<div class="section-head"><div><h2>Planerade sysslor</h2><p class="admin-muted">${data.nextPlan?.week_start ? `Veckan börjar ${escHtml(nextPlanLabel)}.` : 'Veckoplanen är inte tillgänglig.'}</p></div>${data.nextPlan?.status === 'closed' ? '<span class="level-chip">Stängd</span>' : ''}</div><form id="admin-next-week-quest" class="admin-quest-form next-week-quest-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Töm diskmaskinen"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Påminnelse eller instruktion"></label><label>XP per tillfälle<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Mynt per tillfälle<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><fieldset class="next-week-assignees" data-count-assignees><legend>Gör sysslan tillsammans</legend><p class="schedule-help">Alla valda personer får samma uppgift och kan samarbeta.</p>${data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" checked> ${escHtml(member.display_name)}</label>`).join('')}</fieldset><label class="repeat-weekly-control next-week-repeat"><input type="checkbox" name="repeatWeekly"> Upprepa varje vecka</label><fieldset class="next-week-schedule"><legend>Hur ska sysslan fördelas?</legend><label><input type="radio" name="scheduleMode" value="count" checked> Gemensam syssla · antal gånger</label><label><input type="radio" name="scheduleMode" value="days"> En ansvarig per veckodag</label><label class="frequency-choice" data-frequency-choice>Antal tillfällen<select name="frequency">${Array.from({length:7},(_,index)=>`<option value="${index+1}">${index+1} ${index===0?'gång':'gånger'} i veckan</option>`).join('')}</select></label><div class="weekday-assignment-list" data-weekday-choice hidden><p class="schedule-help">Välj dag och ansvarig. Du kan fördela till exempel sex dagar jämnt mellan tre personer.</p>${days.map((day,index)=>`<div class="weekday-assignment" data-weekday-row><label class="weekday-assignment-day"><input type="checkbox" name="weekdays" value="${index+1}"><b>${day}</b></label><select name="weekdayAssignee" aria-label="Ansvarig för ${day}" disabled>${memberOptions}</select></div>`).join('')}<output class="weekday-assignment-summary" data-schedule-summary>Välj vilka dagar sysslan ska göras.</output></div></fieldset><button class="primary-button" type="submit" ${data.nextPlan?.status === 'closed' ? 'disabled' : ''}>+ Lägg till nästa vecka</button></form><div class="admin-list-row next-week-list-heading"><span>${nextWeekGroups.length} ${nextWeekGroups.length===1 ? 'syssla' : 'sysslor'} · ${weeklyCount(data.nextWeekChores.length)}</span></div><div class="admin-next-week-list">${plannedGroupsHtml || '<p class="admin-muted">Inga sysslor planerade ännu.</p>'}</div>`;
       nextWeekCard.dataset.memberSignature = nextWeekSignature;
       document.getElementById('weekly-plan-card')?.after(nextWeekCard);
     }
@@ -1275,8 +1309,6 @@
     const weeklyCard=document.getElementById('weekly-plan-card');
     if(currentComposer.nextElementSibling!==choreManager) currentComposer.after(choreManager);
     if(choreManager.nextElementSibling!==weeklyCard) choreManager.after(weeklyCard);
-    const formTitle=currentComposer.querySelector('h2');
-    if(formTitle&&formTitle.textContent!=='Denna vecka') formTitle.textContent='Denna vecka';
     if (!form.querySelector('[data-repeat-weekly-field]')) { const repeat = document.createElement('label'); repeat.className = 'repeat-weekly-control'; repeat.dataset.repeatWeeklyField = 'true'; repeat.innerHTML = '<input type="checkbox" name="repeatWeekly"> Upprepa varje vecka'; form.insertBefore(repeat, form.querySelector('button[type="submit"]')); }
     let picker = form.querySelector('[data-assignee-picker]');
     if (!picker) {
@@ -1307,6 +1339,9 @@
     decorateQuickBankAssignment(form,bankForm);
     adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
     const shortcutMode = document.querySelector('#view-root .admin-quick-heading')?.dataset.adminQuickMode;
+    currentComposer.classList.toggle('admin-week-current-composer', !shortcutMode && Boolean(form.closest('details.admin-add-quest')));
+    nextWeekCard?.classList.toggle('admin-week-next-composer', !shortcutMode && Boolean(nextWeekCard.querySelector('details.admin-add-quest')));
+    window.syncAdminWeeklyToolbar();
     if (shortcutMode==='create'||shortcutMode==='next') {
       const shortcutForm = shortcutMode==='create' ? form : nextWeekCard?.querySelector('#admin-next-week-quest');
       const disclosure = shortcutForm?.closest('details.admin-add-quest');
