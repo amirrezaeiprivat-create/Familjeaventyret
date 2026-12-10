@@ -525,7 +525,7 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('.player-card').isVisible(),false);
       assert.equal(await page.locator('.companion-card').isVisible(),false);
       assert.equal(await page.locator('.hero-card').count(),0);
-      assert.equal(await page.getByRole('heading',{name:'Idag',exact:true}).isVisible(),true);
+      assert.equal(await page.getByRole('heading',{name:'Dina sysslor',exact:true}).isVisible(),true);
       if(process.env.CALM_HOME_SHOTS&&width!==320){
         await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
         await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
@@ -551,7 +551,7 @@ const fixture = (mode,width) => {
       assert.equal(await latestDecision.locator('time').getAttribute('datetime'),'2026-12-05T16:20:00.000Z');
       const feedOrder=await feed.locator('.activity-line').allInnerTexts();
       assert.ok(feedOrder.findIndex(row=>row.includes('vinterjackorna'))<feedOrder.findIndex(row=>row.includes('Duka bordet')));
-      assert.match(await page.locator('.welcome-row h1').innerText(),/^God kväll/);
+      assert.match(await page.locator('.welcome-row h1').innerText(),/^Dagens äventyr$/);
       await feedToggle.evaluate(toggle=>{
         toggle.closest('details').open=false;
         window.renderGame();
@@ -794,6 +794,25 @@ const fixture = (mode,width) => {
       assert.equal(await landscape.evaluate(el=>getComputedStyle(el).pointerEvents),'none','decorative art cannot block interactions');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the redesigned Home does not overflow');
       const nextChore=page.locator('.home-schedule .is-next');
+      assert.equal(await page.locator('.action-home-intro h1').innerText(),'Dagens äventyr');
+      assert.equal(await page.locator('.home-folds > .home-extras, .home-folds > .activity-card').count(),2);
+      const seasonalContrast=await page.locator('.home-schedule .is-next .quest-action').evaluate(button=>{
+        const root=document.documentElement;
+        const season=root.dataset.season;
+        const luminance=rgb=>rgb.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number)
+          .map(c=>c/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+          .reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+        const ratios=['winter','spring','summer','autumn','christmas'].map(theme=>{
+          root.dataset.season=theme;
+          const style=getComputedStyle(button);
+          const light=luminance(style.color);
+          const dark=luminance(style.backgroundColor);
+          return (Math.max(light,dark)+.05)/(Math.min(light,dark)+.05);
+        });
+        if(season)root.dataset.season=season;else delete root.dataset.season;
+        return ratios;
+      });
+      assert.ok(seasonalContrast.every(ratio=>ratio>=4.5),JSON.stringify(seasonalContrast));
       assert.equal(await nextChore.getByText('Nästa syssla',{exact:true}).isVisible(),true);
       const target=await nextChore.locator('.quest-action').boundingBox();
       assert.ok(target.width>=44 && target.height>=44,'the primary action has a full touch target');

@@ -1904,3 +1904,100 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   :root[data-season] .topbar--adventure,
   :root[data-season] .mobile-nav--adventure { background:#fff; }
 }
+
+/* Unslop-inspired Home polish (Damir Sokolovsky, heydamir/unslop).
+   A quiet trail journal; direction comes from Familjeäventyret's seasonal world. */
+:root {
+  --home-paper:#f6f7f8;
+  --home-hairline:#dce1e6;
+  --home-muted:#52616d;
+  --home-next-surface:#f1f4f6;
+  --home-action:var(--journey-top);
+}
+:root[data-season="winter"] {--home-action:#234b6e}
+#view-root:has(> .action-home-intro) {
+  --home-gutter:16px;
+  padding-inline:max(var(--home-gutter),env(safe-area-inset-left)) max(var(--home-gutter),env(safe-area-inset-right));
+}
+body:has(#view-root > .action-home-intro),#view-root > .action-home-intro {background:var(--home-paper)}
+#view-root .action-home-intro {
+  display:flex;flex-wrap:wrap;column-gap:12px;row-gap:8px;
+}
+#view-root .action-home-intro h1 {
+  font-size:clamp(1.625rem,4.2vw,2.25rem);font-weight:750;
+  letter-spacing:-.03em;line-height:1.15;
+}
+#view-root .action-home-intro .home-date {font-weight:650;color:var(--home-muted)}
+#view-root .action-home-intro .home-admin-review {border-color:var(--home-hairline);border-radius:8px;font-weight:700}
+#view-root .home-dashboard .journey-section {padding:16px;border:1px solid var(--home-hairline);border-radius:16px}
+#view-root .home-dashboard .home-schedule .journey-heading {gap:8px}
+#view-root .home-dashboard .home-schedule .journey-heading h2 {
+  font-weight:750;line-height:1.25;font-size:1.125rem;
+}
+#view-root .home-dashboard :is(.home-view-all,.home-status-links a,.home-schedule-history > summary) {
+  font-weight:700;color:var(--home-muted);letter-spacing:normal;
+}
+#view-root .home-dashboard .home-status-links a > b {
+  background:transparent;font-size:.875rem;padding:0;
+  color:var(--ink);font-variant-numeric:tabular-nums;
+}
+#view-root .home-dashboard .home-schedule .quest-path {gap:4px}
+#view-root .home-dashboard .home-schedule .quest-row-compact {
+  grid-template-columns:24px minmax(0,1fr) auto;gap:8px;
+  padding:8px;min-height:56px;border-radius:8px;
+}
+#view-root .home-dashboard .home-schedule .quest-row-compact > .quest-icon {
+  width:24px;height:24px;background:transparent;
+  border:0;border-radius:0;color:var(--home-muted);box-shadow:none;filter:none;
+}
+#view-root .home-dashboard .home-schedule .quest-icon > svg {
+  width:18px;height:18px;
+}
+#view-root .home-dashboard .home-schedule .quest-row-compact .quest-info b {
+  font-weight:750;line-height:1.35;overflow-wrap:anywhere;
+}
+#view-root .home-dashboard .home-schedule :is(.home-schedule-meta,.home-next-tag) {
+  font-weight:650;color:var(--home-muted);
+}
+#view-root .home-dashboard .home-schedule .is-next .quest-row-compact {
+  padding:12px 8px;min-height:76px;
+  border:1px solid var(--home-hairline);background:var(--home-next-surface);
+}
+#view-root .home-dashboard .quest-action {box-shadow:none;border-radius:8px}
+#view-root .home-dashboard .is-next .quest-action:not(:disabled) {
+  background:var(--home-action);border-color:var(--home-action);color:white;
+  box-shadow:none;
+}
+#view-root .home-dashboard .quest-revision {border-radius:8px}
+#view-root .home-game-strip {
+  min-height:64px;border-color:var(--home-hairline);background:var(--card);border-radius:16px;
+}
+#view-root .home-game-strip .home-balances {gap:12px;z-index:1}
+#view-root .home-game-strip .home-balance {
+  padding:0;gap:4px;border:0;border-radius:0;background:transparent;
+  font-variant-numeric:tabular-nums;
+}
+#view-root .home-game-strip .home-balance b {font-weight:750}
+#view-root .home-game-strip .home-balance small {color:var(--home-muted)}
+#view-root .home-game-strip .home-balance svg {filter:none}
+#view-root .home-game-strip .adventure-scene {
+  right:0;width:clamp(92px,34vw,172px);color:var(--home-action);opacity:.88;
+  mask-image:linear-gradient(to right,transparent 6%,black 46%);
+}
+#view-root .home-game-strip .adventure-scene .scene-halo,
+#view-root .home-game-strip .adventure-scene .scene-stars {display:none}
+#view-root .home-game-strip .adventure-scene .scene-trail {stroke-dasharray:3 5}
+#view-root .home-folds {
+  border:1px solid var(--home-hairline);border-radius:16px;background:var(--card);min-width:0;
+}
+#view-root .home-folds > :is(.home-extras,.activity-card) {
+  margin:0;padding:0 16px;box-shadow:none;background:transparent;border:0;border-radius:0;
+}
+#view-root .home-folds > :is(.home-extras,.activity-card) + :is(.home-extras,.activity-card) {border-top:1px solid var(--home-hairline)}
+#view-root .home-folds :is(.home-extras,.home-activity) > summary {
+  min-height:48px;font-weight:750;color:var(--ink);
+}
+#view-root .home-folds .home-activity > summary > small {font-weight:650;color:var(--home-muted)}
+#view-root .home-folds > .activity-card:has(details[open]) {padding-bottom:12px}
+@media(min-width:761px){#view-root:has(> .action-home-intro) {--home-gutter:32px}}
+@media(max-width:359px){#view-root .action-home-intro h1 {font-size:1.5rem}}

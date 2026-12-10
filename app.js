@@ -170,7 +170,7 @@ function homeSchedule(){
   ...(pendingCount?[`<a href="#uppdrag" data-view="uppdrag" data-home-pending aria-label="Visa väntande inskick (${pendingCount})"><span>Väntar på klartecken</span><b>${pendingCount}</b><span aria-hidden="true">›</span></a>`]:[])
  ];
  return `<section class="journey-section home-schedule" aria-labelledby="journey-title">
-  <header class="journey-heading"><h2 id="journey-title">Idag</h2><a class="home-view-all" href="#uppdrag" data-view="uppdrag" data-home-all>Alla uppdrag <span aria-hidden="true">›</span></a></header>
+  <header class="journey-heading"><h2 id="journey-title">Dina sysslor</h2><a class="home-view-all" href="#uppdrag" data-view="uppdrag" data-home-all>Alla uppdrag <span aria-hidden="true">›</span></a></header>
   <div class="home-schedule-group">${groups.today.length?list(groups.today.slice(0,3),'today'):'<p class="home-schedule-empty">Du har inget att göra just nu.</p>'}
   ${extra.length?`<details class="home-today-more" data-player-disclosure="home-today-more"><summary>${extra.length} till idag</summary>${list(extra,'today')}</details>`:''}</div>
   ${statusLinks.length?`<div class="home-status-links">${statusLinks.join('')}</div>`:''}
@@ -184,15 +184,13 @@ function adventureScene(kind='trail'){
  return `<svg class="adventure-scene" viewBox="0 0 320 180" aria-hidden="true" focusable="false">${back}${accents}<path class="scene-line scene-stars" d="M165 42v12m-6-6h12m102 7v14m-7-7h14m-31-40v9m-4.5-4.5h9"/><circle class="scene-snow" cx="192" cy="27" r="2"/><circle class="scene-snow" cx="287" cy="89" r="2"/></svg>`;
 }
 function home(){
- const name=window.remoteFamily?.member?.display_name||'Alex';
- const hour=window.familyCalendar.hour();
- const greeting=hour<5?'Hej':hour<11?'God morgon':hour<17?'God dag':'God kväll';
  const waitingForAdmin=notificationActions().length;
- return `<header class="welcome-row home-intro adventure-banner-home action-home-intro"><div class="adventure-banner-copy"><div class="home-date" id="current-date">Idag</div><h1>${greeting}, ${esc(name)}!</h1></div>${waitingForAdmin?`<button type="button" class="home-admin-review" data-home-admin-review aria-label="Granska godkännanden, ${waitingForAdmin} behöver svar"><span>Granska</span><b>${waitingForAdmin}</b></button>`:''}</header>
+ return `<header class="welcome-row home-intro adventure-banner-home action-home-intro"><div class="adventure-banner-copy"><div class="home-date" id="current-date">Idag</div><h1>Dagens äventyr</h1></div>${waitingForAdmin?`<button type="button" class="home-admin-review" data-home-admin-review aria-label="Granska godkännanden, ${waitingForAdmin} behöver svar"><span>Granska</span><b>${waitingForAdmin}</b></button>`:''}</header>
  <div class="grid-main home-dashboard">
   <div class="left-col">${window.curseBanner(state)}${homeSchedule()}</div>
   <div class="right-col">
    <section class="home-game-strip" aria-label="Ditt saldo">${adventureScene()}<div class="welcome-right home-balances" aria-label="XP och mynt"><div class="currency home-balance home-balance-xp">${uiIcon('xp-bolt')}<b>${esc(state.xp)}</b><small>XP</small></div><div class="currency home-balance home-balance-coins">${uiIcon('reward-coin')}<b>${esc(demoCoinText())}</b><small>mynt</small></div></div></section>
+   <div class="home-folds">
    <details class="card home-extras" data-player-disclosure="home-family-progress">
     <summary><span>Familj &amp; framsteg</span></summary>
     <div class="home-extras-content">
@@ -204,6 +202,7 @@ function home(){
     </div>
    </details>
    <section class="card activity-card"><details class="home-activity" data-player-disclosure="home-demo-feed"><summary><span>Senaste nytt</span></summary><div class="activity-line"><div class="activity-face">👧🏽</div><div class="activity-text"><b>Ella</b> klarade uppdraget Bädda sängen<small>För 12 minuter sedan · +10 XP</small></div></div><div class="activity-line"><div class="activity-face">${uiIcon('sparkle')}</div><div class="activity-text"><b>Sam</b> hittade en ny varelse!<small>För 1 timme sedan · Glimra</small></div></div></details></section>
+   </div>
   </div>
  </div>`;
 }

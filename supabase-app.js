@@ -1361,8 +1361,6 @@
       if(avatar.innerHTML!==avatarMarkup)avatar.innerHTML=avatarMarkup;
     }
     document.querySelectorAll('.admin-nav-label,.admin-nav-item,.admin-mobile-item').forEach((el) => { el.hidden = data.member.role !== 'admin'; });
-    const greet = document.querySelector('.welcome-row h1');
-    if (greet && !greet.textContent.includes(name)) greet.innerHTML = `God morgon, ${escHtml(name)}! <span>☀️</span>`;
     const profileName = document.querySelector('.profile-card h2');
     if (profileName && profileName.textContent !== name) profileName.textContent = name;
     const profileDescription = document.querySelector('.profile-card>p');
