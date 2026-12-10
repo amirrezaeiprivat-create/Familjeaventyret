@@ -38,6 +38,6 @@
     if (days) days.textContent = `${remainingDays()} dagar kvar`;
     if (heroDays) heroDays.textContent = remainingDays();
     if (hero) hero.innerHTML = `${uiIcon(active.icon)} ${active.label}`;
-    if (dateLabel) dateLabel.textContent = new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).format(date).toLocaleUpperCase('sv-SE');
+    if (dateLabel) dateLabel.textContent = new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
   };
 })();

@@ -1573,3 +1573,241 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   }
   .creature-library .library-tab.active { color:white; }
 }
+
+/* A clear next action, with quieter supporting surfaces. */
+.home-intro .home-date {
+  color:var(--ui-readable);
+  font-size:.875rem;
+  font-weight:750;
+  line-height:1.35;
+}
+.home-date::first-letter {text-transform:uppercase}
+#view-root .home-intro h1 {margin-block:3px 0}
+#view-root .home-schedule .quest-row-compact {
+  background:var(--card);
+  border-color:transparent;
+  box-shadow:none;
+  grid-template-columns:32px minmax(0,1fr) auto;
+  padding:10px;
+}
+#view-root .home-schedule .quest-path-step + .quest-path-step:not(.is-next) {
+  border-top:1px solid var(--line);
+}
+#view-root .home-schedule .quest-path-step.is-next .quest-row-compact {
+  align-items:center;
+  padding:14px 11px;
+  border:1px solid var(--ui-accent-line);
+  border-inline-start:4px solid var(--deep);
+  background:var(--pale);
+  border-radius:15px;
+}
+#view-root .home-schedule .is-next .home-next-tag {
+  display:block;
+  color:var(--deep);
+  font-size:.75rem;
+  line-height:1.25;
+  font-weight:850;
+  margin-bottom:3px;
+}
+#view-root .home-schedule .quest-info b {
+  font-size:clamp(.875rem,3.8vw,1.05rem);
+  line-height:1.25;
+}
+#view-root .home-schedule .is-next .quest-action {
+  border-color:var(--ui-accent-line);
+  box-shadow:0 2px 0 var(--ui-accent-line);
+}
+#view-root .home-schedule .is-next .quest-action:active {box-shadow:none}
+.home-dashboard :is(details,.home-status-links) {min-width:0}
+.home-dashboard :is(.home-extras,.home-activity,.home-today-more,.home-schedule-history) > summary {
+  font-size:.9rem;
+  min-height:46px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .home-dashboard :is(.home-extras,.home-activity,.home-today-more,.home-schedule-history) > summary::after {
+    transition:transform 150ms ease-out;
+  }
+}
+.ranking-season-spotlight:not(.is-unset) {
+  background:var(--pale);
+  border-color:var(--ui-accent-line);
+  box-shadow:none;
+  border-radius:18px;
+}
+.ranking-season-spotlight:not(.is-unset) .ranking-spotlight-icon {
+  color:var(--deep);
+  border-color:var(--ui-accent-line);
+  box-shadow:none;
+}
+.ranking-season-spotlight:not(.is-unset) p {
+  font-size:clamp(1.125rem,5vw,1.5rem);
+}
+@media(max-width:350px) {
+  #view-root .home-schedule .quest-row-compact {gap:6px}
+}
+
+/* Expedition: an illustrated seasonal header with quiet, utilitarian content below. */
+:root {
+  --journey-top: #233d54;
+  --journey-bottom: #13293e;
+  --journey-accent: #bae2ff;
+}
+:root[data-season="spring"] {--journey-top:#4e5627;--journey-bottom:#273718;--journey-accent:#f5e59b}
+:root[data-season="summer"] {--journey-top:#1d565b;--journey-bottom:#10363a;--journey-accent:#a8eee6}
+:root[data-season="autumn"] {--journey-top:#694028;--journey-bottom:#422a20;--journey-accent:#ffd2a5}
+:root[data-season="christmas"] {--journey-top:#743640;--journey-bottom:#43222d;--journey-accent:#ffcccf}
+.adventure-banner {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  align-items:flex-start;
+  flex-direction:column;
+  justify-content:center;
+  gap:15px;
+  min-height:156px;
+  min-width:0;
+  padding:clamp(17px,4.7vw,32px);
+  border-radius:24px;
+  color:#fff;
+  background:linear-gradient(112deg,var(--journey-bottom),var(--journey-top));
+}
+.adventure-banner-copy {position:relative;z-index:1;min-width:0;max-width:100%}
+.adventure-scene {
+  position:absolute;z-index:-1;pointer-events:none;
+  width:clamp(178px,50%,355px);height:auto;right:-10px;bottom:0;
+  color:var(--journey-accent);opacity:.88;
+  mask-image:linear-gradient(to right,transparent 1%,black 36%);
+}
+.scene-halo {fill:currentColor;opacity:.13}
+.scene-moon {fill:currentColor;opacity:.48}
+.scene-back {fill:currentColor;opacity:.28}
+.scene-mid {fill:currentColor;opacity:.37}
+.scene-front {fill:var(--journey-bottom);opacity:.52}
+.scene-snow {fill:currentColor;opacity:.83}
+.scene-line,.scene-trail {fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.scene-trail {stroke-dasharray:3 7}
+.scene-stars {stroke-width:1.75}
+#view-root .adventure-banner :is(h1,.page-title) {
+  color:inherit;
+  font-size:clamp(1.7rem,6.6vw,2.65rem);
+  line-height:1.06;
+  letter-spacing:-.043em;
+  margin:0;
+  max-width:22ch;
+  overflow-wrap:anywhere;
+}
+#view-root .adventure-banner-home .home-date,.adventure-kicker {
+  color:var(--journey-accent);
+  margin:0 0 7px;
+  font-size:.84rem;
+  font-weight:800;
+}
+.adventure-banner-home .home-balances {position:relative;z-index:1}
+:root .adventure-banner-home .home-balance {
+  border-color:#ffffff32;background:#ffffff16;color:#fff;box-shadow:none;
+}
+.adventure-banner-home .home-balance small,.adventure-banner-home .home-balance-xp svg {color:var(--journey-accent)}
+.adventure-banner-home .home-balance-coins svg {color:#ffd47d}
+#view-root .home-dashboard .journey-section {
+  background:var(--card);border-color:var(--line);
+  padding:clamp(14px,4vw,25px);border-radius:22px;box-shadow:none;
+}
+#view-root .home-dashboard .is-next .quest-row-compact {
+  background:color-mix(in srgb,var(--pale) 80%,var(--card));
+  border-inline-start-width:1px;
+  min-height:78px;
+}
+#view-root .home-dashboard .is-next .quest-action {
+  background:var(--journey-top);
+  color:#fff;
+  border-color:var(--journey-top);
+  border-radius:13px;
+  box-shadow:0 3px 0 var(--journey-bottom);
+}
+#view-root .home-dashboard .is-next .quest-action img {filter:brightness(0) invert(1)}
+#view-root .home-dashboard .is-next .quest-action:active {box-shadow:none}
+#view-root .home-dashboard .is-next .quest-action:focus-visible {outline:2px solid var(--journey-top);outline-offset:3px}
+#view-root .home-dashboard .is-next .quest-action:disabled {background:var(--card);color:var(--deep);box-shadow:none}
+#view-root .home-dashboard .home-extras,#view-root .home-dashboard .activity-card {border-radius:15px}
+#view-root .home-dashboard .home-view-all {font-weight:850}
+#view-root .quest-toolbar {
+  background:var(--card);border:1px solid var(--line);border-radius:17px;
+  padding:7px;margin:12px 0 15px;
+}
+#view-root .quest-status-filters {gap:4px;padding:4px;background:var(--bg);border-radius:12px}
+#view-root .quest-status-filter {
+  gap:2px 6px;min-height:44px;background:transparent;
+  border-color:transparent;border-radius:9px;padding:5px 8px;white-space:normal;
+}
+#view-root .quest-status-filter[aria-pressed=true] {
+  background:var(--card);color:var(--journey-top);border-color:var(--ui-accent-line);
+  box-shadow:0 1px 3px #162b3e13;
+}
+.quest-filter-label {display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.quest-filter-icon {width:19px;height:19px;flex:none}
+#view-root .quest-difficulty-tools {margin:3px 0 0}
+#view-root .quest-difficulty-tools > summary {min-height:44px}
+#view-root .quest-results {box-shadow:none;border-radius:17px}
+#view-root .adventure-banner-creatures {min-height:132px;margin-bottom:12px}
+#view-root .adventure-banner-creatures .page-title {margin:0}
+#view-root .creature-quick-links {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+#view-root .creature-quick-links button {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;text-align:left;
+  min-height:54px;padding:8px 10px;border-radius:14px;min-width:0;
+}
+.creature-quick-links button span {overflow-wrap:anywhere}
+.shortcut-arrow {font-size:1.25rem;line-height:1;color:var(--deep)}
+#view-root .adventure-banner-ranking {min-height:148px}
+#view-root .adventure-banner-ranking .ranking-season-spotlight {
+  width:fit-content;max-width:100%;margin:12px 0 0;padding:7px 10px;gap:8px;
+  grid-template-columns:31px minmax(0,1fr);
+  border-radius:12px;border-color:#ffffff35;background:#152a40db;box-shadow:none;
+}
+.adventure-banner-ranking .ranking-spotlight-icon,
+.adventure-banner-ranking .ranking-season-spotlight:not(.is-unset) .ranking-spotlight-icon {
+  width:31px;height:31px;border:0;border-radius:9px;background:#ffffff19;color:var(--journey-accent);box-shadow:none;
+}
+.adventure-banner-ranking .ranking-spotlight-icon .ui-icon {width:18px;height:18px}
+.adventure-banner-ranking .ranking-season-spotlight h2 {color:var(--journey-accent)}
+.adventure-banner-ranking .ranking-season-spotlight p {color:#fff;font-size:clamp(.94rem,4vw,1.14rem)}
+.adventure-banner-ranking .ranking-season-spotlight.is-unset p {color:#fff}
+#view-root .ranking-page .ranking-period-tabs {
+  gap:3px;padding:4px;background:var(--pale);border-radius:13px;margin:12px 0;
+}
+#view-root .ranking-page .ranking-period-tabs button {
+  flex:1;background:transparent;border:1px solid transparent;border-radius:9px;
+}
+#view-root .ranking-page .ranking-period-tabs button[aria-pressed=true] {
+  color:var(--journey-top);background:var(--card);border-color:var(--ui-accent-line);box-shadow:0 1px 2px #162b3e15;
+}
+#view-root .ranking-layout .ranking-card {border-radius:17px;box-shadow:none}
+#view-root .ranking-layout .ranking-period-note {color:var(--ui-readable)}
+@media(max-width:760px) {
+  .adventure-banner {min-height:135px;border-radius:20px;gap:12px}
+  .adventure-scene {opacity:.55}
+  #view-root .home-intro + .grid-main {margin-top:12px;gap:12px}
+  #view-root .ranking-page .ranking-period-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:355px) {
+  .quest-filter-icon {width:16px;height:16px}
+  .quest-filter-label {gap:4px}
+  #view-root .creature-quick-links {grid-template-columns:minmax(0,1fr)}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .creature-quick-links .shortcut-arrow,.home-view-all > span {transition:transform 150ms ease-out}
+  .creature-quick-links button:hover .shortcut-arrow,.home-view-all:hover > span {transform:translateX(2px)}
+}
+.creature-section-title {justify-content:flex-start;gap:8px;align-items:center}
+.creature-collection-count {
+  display:inline-grid;place-items:center;min-width:24px;min-height:24px;
+  padding-inline:5px;border-radius:20px;
+  background:var(--pale);color:var(--deep);font-size:.77rem;font-weight:800;
+}
+#view-root .quest-results .quest-action:not(:disabled) {
+  color:var(--journey-top);border-color:var(--ui-accent-line);
+  background:var(--pale);box-shadow:0 2px 0 var(--ui-accent-line);
+}
+#view-root .quest-results .quest-action:not(:disabled):active {box-shadow:none}

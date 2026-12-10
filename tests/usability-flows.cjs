@@ -199,6 +199,13 @@ const fixture = (mode,width) => {
       await page.goto(origin);
       await page.locator('body.supabase-active').waitFor();
       const navigate = view => page.locator(`${width <= 760 ? '.mobile-nav' : '.main-nav'} [data-view="${view}"]`).click();
+      if(width<=760){
+        await navigate('hem');
+        const lockedChores=page.locator('.home-schedule [data-quest-status="locked"]');
+        await lockedChores.first().waitFor();
+        assert.equal(await page.locator('.home-schedule .home-next-tag').count(),0,'a locked chore is never promoted as the next action');
+        assert.equal(await lockedChores.locator('.quest-action').count(),0,'locked Home chores do not expose a submit button');
+      }
       const verifyPendingApproval=async row=>{
         const unrelated=page.locator('.admin-inbox [data-approval-key="quest:oldOtherp"] [data-quest-decision="approved"]');
         const started=page.waitForRequest(request=>request.url()===origin+'/mock-rpc'&&request.postDataJSON().name==='decide_quest_submission');
@@ -528,6 +535,8 @@ const fixture = (mode,width) => {
       assert.equal(await feed.locator('details').evaluate(el=>el.open),false);
       assert.deepEqual(await arrow(feedToggle),down);
       await feedToggle.click();
+      assert.equal(await feed.locator('details').evaluate(el=>el.open),true);
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('.activity-card summary'),'::after').transform === 'matrix(-1, 0, 0, -1, 0, 0)');
       assert.deepEqual(await arrow(feedToggle),up);
       const latestDecision=feed.locator('.activity-line').filter({hasText:'Plocka undan vinterjackorna'});
       assert.equal(await latestDecision.count(),1);
@@ -770,6 +779,21 @@ const fixture = (mode,width) => {
       await navigate('hem');
       assert.equal(await page.locator('.home-schedule-date').count(),0);
       assert.match(await page.locator('#current-date').innerText(),/5 december/i);
+      const hero=page.locator('.adventure-banner-home');
+      assert.equal(await hero.getByRole('heading',{level:1}).count(),1);
+      const landscape=hero.locator('.adventure-scene');
+      assert.equal(await landscape.getAttribute('aria-hidden'),'true','decorative art stays out of the accessibility tree');
+      assert.equal(await landscape.evaluate(el=>getComputedStyle(el).pointerEvents),'none','decorative art cannot block interactions');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the redesigned Home does not overflow');
+      const nextChore=page.locator('.home-schedule .is-next');
+      assert.equal(await nextChore.getByText('Nästa syssla',{exact:true}).isVisible(),true);
+      const target=await nextChore.locator('.quest-action').boundingBox();
+      assert.ok(target.width>=44 && target.height>=44,'the primary action has a full touch target');
+      assert.equal(await page.locator('.home-schedule .home-next-tag').count(),1,'only one chore is promoted after the lock clears');
+      await page.emulateMedia({reducedMotion:'reduce'});
+      const arrowDuration=await page.locator('.home-extras > summary').evaluate(el=>parseFloat(getComputedStyle(el,'::after').transitionDuration));
+      assert.ok(arrowDuration<.01,'disclosure arrows do not animate when reduced motion is requested');
+      await page.emulateMedia({reducedMotion:'no-preference'});
       if(process.env.UI_CLEAN_SCREENSHOTS&&width===390){
         await page.screenshot({path:process.env.UI_CLEAN_SCREENSHOTS+'/Familjeaventyret-Hem-renare.png'});
       }
