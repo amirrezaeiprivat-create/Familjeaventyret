@@ -44,7 +44,7 @@
       if (!stillCurrent()) return;
       await refresh();
       if (stillCurrent()) window.showToast?.(cancel ? 'Du lämnade reservationen.' : choreId
-        ? 'Sysslan har delats ut till alla reserverade deltagare.' : 'Din plats är reserverad.');
+        ? 'Sysslan har delats ut till alla reserverade deltagare.' : 'Din plats är bokad.');
     } catch (error) {
       if (!stillCurrent()) return;
       const feedback = bankActionError(error, cancel);
@@ -315,7 +315,7 @@
 
   function showGate(content) {
     window.familyStartup?.hide();
-    root.innerHTML = `<div class="auth-screen"><section class="auth-card"><a class="brand auth-brand" href="#hem"><span class="brand-mark">✦</span><span>familje<span class="brand-light">äventyret</span></span></a>${content}<p class="auth-error" aria-live="polite"></p></section></div>`;
+    root.innerHTML = `<div class="auth-screen"><section class="auth-card"><div class="brand auth-brand"><span class="brand-mark brand-mark--trail" aria-hidden="true"><img src="assets/adventure-mark.svg" width="21" height="21" alt=""></span><span>familje<span class="brand-light">äventyret</span></span></div>${content}<p class="auth-error" aria-live="polite"></p></section></div>`;
   }
   function abilityErrorText(error) {
     const message = String(error?.message || '').toLowerCase();
@@ -328,26 +328,46 @@
     const target = root.querySelector('.auth-error');
     if (target) target.textContent = error?.message || 'Något gick fel. Försök igen.';
   }
-  function loginForm(mode = 'signin') {
+  function focusGateHeading() {
+    const title = root.querySelector('.auth-card h1');
+    title?.setAttribute('tabindex', '-1');
+    title?.focus({ preventScroll: true });
+  }
+  function loginForm(mode = 'signin', { focus = false } = {}) {
     setFamilyNameLabels();
     const signup = mode === 'signup';
-    showGate(`<h1>${signup ? 'Skapa ditt konto' : 'Logga in'}</h1><form id="auth-form" class="auth-form"><label>${signup ? 'Ditt namn' : 'Namn (visas i familjen)'}<input name="displayName" autocomplete="name" minlength="1" maxlength="60" ${signup ? 'required' : ''}></label><label>E-post<input name="email" type="email" autocomplete="email" required></label><label>Lösenord<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="8" required></label><button class="primary-button" type="submit">${signup ? 'Skapa konto' : 'Logga in'}</button></form><button class="auth-switch" data-auth-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Har du redan ett konto? Logga in' : 'Nytt här? Skapa ett konto'}</button>`);
+    showGate(`<h1>${signup ? 'Skapa ditt konto' : 'Logga in'}</h1>
+      <form id="auth-form" class="auth-form" data-auth-flow="${signup ? 'signup' : 'signin'}">
+        ${signup ? '<label>Ditt namn<input name="displayName" autocomplete="name" minlength="1" maxlength="60" required></label>' : ''}
+        <label>E-post<input name="email" type="email" autocomplete="email" required></label>
+        <label>Lösenord<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" ${signup ? 'minlength="8"' : ''} required></label>
+        <button class="primary-button" type="submit">${signup ? 'Skapa konto' : 'Logga in'}</button>
+      </form><button type="button" class="auth-switch" data-auth-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Har du redan ett konto? Logga in' : 'Nytt här? Skapa ett konto'}</button>`);
+    if (focus) focusGateHeading();
   }
   function setFamilyNameLabels(name = 'Familjen') {
     for (const label of document.querySelectorAll('[data-family-name]')) {
       if (label.textContent !== name) label.textContent = name;
     }
   }
-  function familyGate(displayName = '') {
+  function familyGate(displayName = '', { mode = '', focus = false } = {}) {
     setFamilyNameLabels();
-    showGate(`<h1>Skapa eller gå med i en familj</h1><p>Har du fått en inbjudningskod? Använd den för att gå med.</p>
-      <form id="family-form" class="auth-form">
-        <label>Ditt visningsnamn<input name="displayName" autocomplete="name" maxlength="60" value="${escHtml(displayName)}" required></label>
-        <label>Familjenamn<input name="familyName" minlength="2" maxlength="80" placeholder="Välj ett familjenamn" required></label>
-        <button class="primary-button" name="action" value="create" type="submit">Skapa ny familj</button>
-        <label>Inbjudningskod<input name="invite" autocomplete="off" maxlength="40" placeholder="t.ex. banan-klöver"></label>
-        <button class="auth-secondary" name="action" value="join" type="submit" formnovalidate>Gå med med kod</button>
-      </form><button class="auth-switch" data-signout>Logga ut</button>`);
+    const join = mode === 'join', create = mode === 'create';
+    const title = join ? 'Gå med i en familj' : create ? 'Skapa din familj' : 'Familjens äventyr';
+    showGate(`<h1>${title}</h1>
+      <form id="family-form" class="auth-form" data-family-flow="${create ? 'create' : join ? 'join' : ''}" data-display-name="${escHtml(displayName)}">
+        ${join || create ? `
+          <label>Ditt visningsnamn<input name="displayName" autocomplete="name" maxlength="60" value="${escHtml(displayName)}" required></label>
+          ${join ? '<label>Inbjudningskod<input name="invite" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="t.ex. banan-klöver"></label>'
+            : '<label>Familjenamn<input name="familyName" minlength="2" maxlength="80" placeholder="Välj ett familjenamn" required></label>'}
+          <button type="submit" class="primary-button" name="action" value="${mode}">${join ? 'Gå med i familjen' : 'Skapa familj'}</button>
+          <button class="auth-switch" type="button" data-family-mode="">Tillbaka till valen</button>` : `
+          <div class="auth-family-choices">
+            <button type="button" data-family-mode="join"><b>Gå med med kod</b><span>Du har fått en inbjudan.</span></button>
+            <button type="button" data-family-mode="create"><b>Skapa familj</b><span>Starta ett äventyr och bjud in familjen.</span></button>
+          </div>`}
+      </form><button class="auth-switch" type="button" data-signout>Logga ut</button>`);
+    if (focus) focusGateHeading();
   }
   const bankCooldownDays = (item) => item.cooldown_days == null ? 7 : Number(item.cooldown_days);
   async function bootFamily() {
@@ -986,6 +1006,19 @@
       if(field) options.append(field);
     }
     options.append(schedule);
+    const dayMode=schedule.querySelector('[name="scheduleMode"][value="days"]');
+    if(dayMode?.nextSibling) dayMode.nextSibling.textContent=' Planera flera dagar';
+    const preview=document.createElement('div');
+    preview.className='admin-week-preview';
+    preview.hidden=true;
+    const caption=document.createElement('b');
+    caption.textContent='Förhandsvisning';
+    const dates=document.createElement('ul');
+    dates.setAttribute('aria-label','Dag och ansvarig');
+    preview.append(caption,dates);
+    preview.dataset.weekPreview='';
+    const daySummary=schedule.querySelector('[data-schedule-summary]');
+    daySummary?.after(preview);
     const assignees=form.querySelector('[data-count-assignees]');
     if(assignees) options.append(assignees);
     form.dataset.simplePlanner='';
@@ -1078,9 +1111,30 @@
       if(adminDrafts.has(form?.id)) saveAdminDraft(form);
     }
   },true);
+  const approvalFocusSelector='[data-reason],[data-open-rejection],[data-cancel-rejection],[data-quest-decision],[data-curse-decision]';
+  const approvalRows=()=>[...document.querySelectorAll('.admin-inbox [data-approval-key]')];
+  function preserveReviewFocus(active){
+    const row=active?.closest('.admin-inbox [data-approval-key]');
+    if(!row||(!active.matches(approvalFocusSelector)&&active!==row)) return;
+    if(document.querySelector('dialog[open]')) return;
+    const selection=active.matches('textarea')?[active.selectionStart,active.selectionEnd,active.selectionDirection]:null;
+    const key=row.dataset.approvalKey;
+    // Rerender may replace every row. Restore only if the user has not moved elsewhere.
+    queueMicrotask(()=>{
+      if(active.isConnected||document.activeElement!==document.body||document.querySelector('dialog[open]')) return;
+      const replacement=approvalRows().find(item=>item.dataset.approvalKey===key);
+      if(!replacement?.getClientRects().length) return;
+      const controls=[...row.querySelectorAll(approvalFocusSelector)];
+      const target=active===row?replacement:replacement.querySelectorAll(approvalFocusSelector)[controls.indexOf(active)];
+      if(!target||target.disabled||!target.getClientRects().length) return;
+      target.focus({preventScroll:true});
+      if(selection) target.setSelectionRange?.(...selection);
+    });
+  }
   window.beforeAdminComposerRender=()=>{
     restoreDraftFocus=null;
     const active=document.activeElement,form=active?.form;
+    preserveReviewFocus(active);
     if(!form || !adminDraftForms.includes(form.id) || !adminDrafts.has(form.id)) return;
     const key=[...draftFields(form)].find(([,field])=>field===active)?.[0];
     if(key) restoreDraftFocus={key,scope:form.dataset.adminDraftScope,start:active.selectionStart,end:active.selectionEnd};
@@ -1449,7 +1503,7 @@
           : `${occurrences.length} ${occurrences.length === 1 ? 'tillfälle' : 'tillfällen'} · ${[...new Set(occurrences.flatMap((item) => (item.chore_assignments || []).map((assignment) => memberNames.get(assignment.user_id)).filter(Boolean)))].join(', ') || 'Ingen tilldelad'}`;
         const hasSubmission = occurrences.some((item) => (item.quest_submissions || []).length > 0);
         const hasApproved = occurrences.some((item) => (item.quest_submissions || []).some((submission) => submission.status === 'approved'));
-        return `<div class="admin-list-row planned-chore-group"><div class="admin-list-copy"><b>${escHtml(group.title)}</b><small class="planned-chore-schedule">${escHtml(scheduleSummary)}</small><small>${occurrences.length} tillfällen · ${escHtml(sample.difficulty || 'Lätt')} · ${sample.xp_reward} XP · ${sample.token_reward} mynt${hasSubmission ? ' · Inskickad och låst för redigering' : ''}</small></div><div class="planned-chore-group-actions"><label class="repeat-weekly-control"><input type="checkbox" data-repeat-weekly-group="${escHtml(occurrences.map((item) => item.id).join(','))}" ${occurrences.every((item) => item.repeat_weekly) ? 'checked' : ''} ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled' : ''}> Upprepa varje vecka</label><button class="filter-tab" type="button" data-edit-weekly-group="${escHtml(occurrences[0].id)}" ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled title="En inskickad syssla kan inte redigeras."' : ''}>Redigera</button><button class="filter-tab admin-remove" type="button" data-delete-weekly-group="${escHtml(occurrences[0].id)}" ${hasApproved || data.nextPlan?.status !== 'open' ? 'disabled title="En godkänd syssla kan inte tas bort."' : ''}>Ta bort</button></div></div>`;
+        return `<div class="admin-list-row planned-chore-group"><div class="admin-list-copy"><b>${escHtml(group.title)}</b><small class="planned-chore-schedule">${escHtml(scheduleSummary)}</small><small>${escHtml(sample.difficulty || 'Lätt')} · ${sample.xp_reward} XP · ${sample.token_reward} mynt${hasSubmission ? ' · Inskickad och låst för redigering' : ''}</small></div><div class="planned-chore-group-actions"><label class="repeat-weekly-control"><input type="checkbox" data-repeat-weekly-group="${escHtml(occurrences.map((item) => item.id).join(','))}" ${occurrences.every((item) => item.repeat_weekly) ? 'checked' : ''} ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled' : ''}> Upprepa varje vecka</label><button class="filter-tab" type="button" data-edit-weekly-group="${escHtml(occurrences[0].id)}" ${hasSubmission || data.nextPlan?.status !== 'open' ? 'disabled title="En inskickad syssla kan inte redigeras."' : ''}>Redigera</button><button class="filter-tab admin-remove" type="button" data-delete-weekly-group="${escHtml(occurrences[0].id)}" ${hasApproved || data.nextPlan?.status !== 'open' ? 'disabled title="En godkänd syssla kan inte tas bort."' : ''}>Ta bort</button></div></div>`;
       }).join('');
 
       nextWeekCard.innerHTML = `<div class="section-head"><div><h2>Planerade sysslor</h2><p class="admin-muted">${data.nextPlan?.week_start ? `Veckan börjar ${escHtml(nextPlanLabel)}.` : 'Veckoplanen är inte tillgänglig.'}</p></div>${data.nextPlan?.status === 'closed' ? '<span class="level-chip">Stängd</span>' : ''}</div><form id="admin-next-week-quest" class="admin-quest-form next-week-quest-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Töm diskmaskinen"></label><label>Beskrivning<input name="detail" maxlength="90" placeholder="Påminnelse eller instruktion"></label><label>XP per tillfälle<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Mynt per tillfälle<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><fieldset class="next-week-assignees" data-count-assignees><legend>Gör sysslan tillsammans</legend><p class="schedule-help">Alla valda personer får samma uppgift och kan samarbeta.</p>${data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" checked> ${escHtml(member.display_name)}</label>`).join('')}</fieldset><label class="repeat-weekly-control next-week-repeat"><input type="checkbox" name="repeatWeekly"> Upprepa varje vecka</label><fieldset class="next-week-schedule"><legend>Hur ska sysslan fördelas?</legend><label><input type="radio" name="scheduleMode" value="count" checked> Gemensam syssla · antal gånger</label><label><input type="radio" name="scheduleMode" value="days"> En ansvarig per veckodag</label><label class="frequency-choice" data-frequency-choice>Antal tillfällen<select name="frequency">${Array.from({length:7},(_,index)=>`<option value="${index+1}">${index+1} ${index===0?'gång':'gånger'} i veckan</option>`).join('')}</select></label><div class="weekday-assignment-list" data-weekday-choice hidden><p class="schedule-help">Välj dag och ansvarig. Du kan fördela till exempel sex dagar jämnt mellan tre personer.</p>${days.map((day,index)=>`<div class="weekday-assignment" data-weekday-row><label class="weekday-assignment-day"><input type="checkbox" name="weekdays" value="${index+1}"><b>${day}</b></label><select name="weekdayAssignee" aria-label="Ansvarig för ${day}" disabled>${memberOptions}</select></div>`).join('')}<output class="weekday-assignment-summary" data-schedule-summary>Välj vilka dagar sysslan ska göras.</output></div></fieldset><button class="primary-button" type="submit" ${data.nextPlan?.status === 'closed' ? 'disabled' : ''}>+ Lägg till nästa vecka</button></form><div class="admin-list-row next-week-list-heading"><span>${nextWeekGroups.length} ${nextWeekGroups.length===1 ? 'syssla' : 'sysslor'} · ${weeklyCount(data.nextWeekChores.length)}</span></div><div class="admin-next-week-list">${plannedGroupsHtml || '<p class="admin-muted">Inga sysslor planerade ännu.</p>'}</div>`;
@@ -1602,7 +1656,7 @@
     const profileName = document.querySelector('.profile-card h2');
     if (profileName && profileName.textContent !== name) profileName.textContent = name;
     const profileDescription = document.querySelector('.profile-card>p');
-    const profileText = `Äventyrare · ${data.member.role === 'admin' ? 'Administratör' : 'Medlem'} i ${familyName}`;
+    const profileText = `${data.member.role === 'admin' ? 'Administratör' : 'Medlem'} i ${familyName}`;
     if (profileDescription && profileDescription.textContent !== profileText) profileDescription.textContent = profileText;
     const xpPerLevel = 1000;
     const totalXp = Math.max(0, Number(data.member.xp) || 0);
@@ -1612,7 +1666,7 @@
       const chip = card.querySelector('.level-chip');
       const label = card.querySelector('.xp-label b');
       const bar = card.querySelector('.progress span');
-      const levelText = card.classList.contains('profile-card') ? `NIVÅ ${level} · ÄVENTYRARE` : `NIVÅ ${level}`;
+      const levelText = card.classList.contains('profile-card') ? `Nivå ${level}` : `NIVÅ ${level}`;
       const progressText = `${levelXp} / ${xpPerLevel} XP`;
       if (chip && chip.textContent !== levelText) chip.textContent = levelText;
       if (label && label.textContent !== progressText) label.textContent = progressText;
@@ -1659,7 +1713,7 @@
         seen.add(key);
         return true;
       }).slice(0, 4);
-      const activityMarkup = `<details class="home-activity"><summary><span>Senaste nytt</span></summary>${recent.map(({ submission, at }) => {
+      const activityMarkup = `<details class="home-activity"><summary><span>Familjens aktivitet</span></summary>${recent.map(({ submission, at }) => {
         const member = data.members.find((item) => item.user_id === submission.user_id);
         const person = member?.display_name || 'Familjemedlem';
         const title = submission.chores?.title || 'Uppdrag';
@@ -1771,7 +1825,7 @@
     const password = String(form.get('password'));
     const displayName = String(form.get('displayName') || '').trim();
     try {
-      if (event.submitter?.textContent?.includes('Skapa konto')) {
+      if (event.target.dataset.authFlow === 'signup') {
         const { data: result, error } = await client.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
         if (error) throw error;
         if (!result.session) { showGate(`<h1>Kontrollera din e-post</h1><p>Vi har skickat en bekräftelselänk till ${escHtml(email)}. Bekräfta kontot och logga sedan in.</p><button class="primary-button" data-auth-mode="signin">Till inloggningen</button>`); return; }
@@ -1787,7 +1841,8 @@
     event.preventDefault();
     const element = event.target;
     const form = new FormData(element);
-    const action = event.submitter?.value === 'join' ? 'join' : 'create';
+    const action = element.dataset.familyFlow;
+    if (action !== 'join' && action !== 'create') return;
     const displayName = String(form.get('displayName') || '').trim();
     const familyName = String(form.get('familyName') || '').trim();
     const inviteCode = String(form.get('invite') || '').trim();
@@ -1806,6 +1861,7 @@
       if (action === 'join') await call(client.rpc('join_family', { p_invite_code: inviteCode, p_display_name: displayName }));
       else await call(client.rpc('create_family', { p_name: familyName, p_display_name: displayName }));
       await bootstrapFamily();
+      if (action === 'create' && data.member?.role === 'admin') window.openAdminCreateChore?.();
     } catch (error) { errorMessage(error); }
     finally { buttons.forEach(button => { button.disabled = false; }); }
   }
@@ -1836,9 +1892,10 @@
   window.addEventListener('focus', () => refreshFamilyNotices());
   document.addEventListener('submit', (event) => { onAuthSubmit(event); onFamilySubmit(event); }, true);
   const pendingAdminDecisions=new Map();
-  const pendingQuestSubmissions=new Set();
+  const pendingQuestSubmissions=new Set(), failedQuestSubmissions=new Map();
   const questSubmitKey = id => JSON.stringify([data.familyId, data.member?.user_id, id]);
   data.isQuestSubmitPending = id => pendingQuestSubmissions.has(questSubmitKey(String(id)));
+  data.questSubmitFailure = id => failedQuestSubmissions.get(questSubmitKey(String(id)));
   data.adminDecisionPending = id => pendingAdminDecisions.get(questSubmitKey(String(id)));
   document.addEventListener('click', async (event) => {
     const demoStart = event.target.closest('[data-demo-start]');
@@ -2118,7 +2175,15 @@
       return;
     }
     const mode = event.target.closest('[data-auth-mode]');
-    if (mode) { loginForm(mode.dataset.authMode); return; }
+    if (mode) { loginForm(mode.dataset.authMode, { focus: true }); return; }
+    const familyMode = event.target.closest('[data-family-mode]');
+    if (familyMode && root.contains(familyMode)) {
+      const current = familyMode.closest('#family-form');
+      if (!current || current.querySelector('button[type="submit"]:disabled')) return;
+      const name = current.elements.namedItem('displayName')?.value ?? current.dataset.displayName ?? '';
+      familyGate(name, { mode: familyMode.dataset.familyMode, focus: true });
+      return;
+    }
     if (event.target.closest('[data-signout]')) { closeWeeklyChestNotice(); await client.auth.signOut(); loginForm(); }
     if (event.target.closest('[data-create-invite]')) {
       try {
@@ -2206,27 +2271,38 @@
         window.renderGame?.(); window.showToast?.(timing.weekClosed ? closedText : expiredText); return;
       }
       pendingQuestSubmissions.add(key);
+      failedQuestSubmissions.delete(key);
+      questButton.closest('.quest-row')?.querySelector('.quest-submit-failure')?.remove();
       questButton.disabled = true;
       questButton.setAttribute('aria-busy','true');
       questButton.setAttribute('aria-label',`Skickar…: ${quest.title}`);
       if (questButton.closest('.quest-row-compact')) {
         questButton.title = 'Skickar…';
-        questButton.innerHTML = window.questSubmitIndicatorMarkup?.() || '';
+        questButton.innerHTML = (window.questSubmitIndicatorMarkup?.() || '')+(questButton.hasAttribute('data-quest-primary')?'<span>Skickar…</span>':'');
       } else questButton.textContent = 'Skickar…';
       try {
         await call(client.rpc('submit_chore', { p_chore_id: choreId }));
         if (!stillCurrent()) return;
         await refresh();
-        if (stillCurrent()) window.showToast?.('Uppgiften väntar nu på en vuxens klartecken.');
+        if (stillCurrent()) window.showToast?.('Sysslan är skickad och väntar på godkännande.');
       } catch (error) {
         if (!stillCurrent()) return;
         const message = error?.message || '';
         const closed = /week.*closed|veckan är stängd/i.test(message);
         const expired = /deadline has passed|tiden för inlämning har gått ut/i.test(message);
         if (closed || expired) await refresh();
-        if (stillCurrent()) window.showToast?.(closed ? closedText : expired ? expiredText
-          : /resolve active curses first/i.test(message) ? 'Lös först familjens aktiva förbannelseuppgifter.'
-          : 'Kunde inte skicka in sysslan. Försök igen.');
+        const blocked=/resolve active curses first/i.test(message);
+        const feedback=closed ? closedText : expired ? expiredText
+          : blocked ? 'Lös först familjens aktiva förbannelseuppgifter.'
+          : 'Kunde inte bekräfta inskicket.';
+        if (stillCurrent()) {
+          if (!closed&&!expired&&!blocked) {
+            failedQuestSubmissions.delete(key);
+            failedQuestSubmissions.set(key,feedback);
+            if(failedQuestSubmissions.size>20) failedQuestSubmissions.delete(failedQuestSubmissions.keys().next().value);
+          }
+          window.showToast?.(feedback);
+        }
       } finally {
         pendingQuestSubmissions.delete(key);
         if (stillCurrent() && Array.from(document.querySelectorAll('[data-quest][aria-busy="true"]'))
@@ -2270,15 +2346,30 @@
       row?.setAttribute('aria-busy','true');
       row?.querySelectorAll('button,textarea').forEach(control=>control.disabled=true);
       decision.textContent='Sparar…';
+      const queueKeys=approvalRows().map(item=>item.dataset.approvalKey);
+      const queueIndex=queueKeys.indexOf(key);
       const decisionOwnsFocus=()=>!document.querySelector('dialog[open]')&&
         (document.activeElement===decision||document.activeElement===document.body);
       const refreshDecisionQueue=async()=>{
         const mayMoveFocus=decisionOwnsFocus();
+        const previousRow=approvalRows().find(item=>item.dataset.approvalKey===key);
+        const previousTop=previousRow?.getBoundingClientRect().top;
+        const previousScroll=window.scrollY;
         await refresh();
-        if(mayMoveFocus&&decisionOwnsFocus()){
-          const heading=document.querySelector('.admin-inbox:not([hidden]) #admin-inbox-title');
-          if(heading?.getClientRects().length)heading.focus({preventScroll:true});
+        if(!mayMoveFocus||!decisionOwnsFocus()) return;
+        const heading=document.querySelector('.admin-inbox:not([hidden]) #admin-inbox-title');
+        if(!heading?.getClientRects().length) return;
+        const visibleRows=approvalRows().filter(item=>item.getClientRects().length);
+        const nextKeys=[...queueKeys.slice(queueIndex+1),...queueKeys.slice(0,queueIndex).reverse()];
+        const next=nextKeys.map(nextKey=>visibleRows.find(item=>item.dataset.approvalKey===nextKey)).find(Boolean)
+          || visibleRows[0] || heading;
+        // Don't jump if the user scrolled during the request. Otherwise keep the next row at the review position.
+        if(previousTop>=0&&previousTop<window.innerHeight&&Math.abs(window.scrollY-previousScroll)<2){
+          const top=next.getBoundingClientRect().top;
+          if(top>window.innerHeight-64||top<72) window.scrollBy({top:top-previousTop,behavior:'instant'});
         }
+        // Focus the row, not its approval control, so a held Enter cannot approve two items.
+        if(usedKeyboard) next.focus({preventScroll:true});
       };
       try{
         await call(client.rpc('decide_quest_submission',{p_submission_id:submissionId,p_decision:verdict,p_reason:reason}));
@@ -2365,13 +2456,22 @@
     const rows = [...form.querySelectorAll('[data-weekday-row]')].filter(row=>row.querySelector('[name="weekdays"]').checked);
     const summary = form.querySelector('[data-schedule-summary]');
     if(!summary) return;
-    if(!rows.length){summary.textContent='Välj vilka dagar sysslan ska göras.';return;}
-    const totals = new Map();
-    rows.forEach(row=>{
+    const preview=form.querySelector('[data-week-preview]');
+    if(preview) preview.hidden=!rows.length;
+    if(!rows.length){summary.textContent='Välj vilka dagar sysslan ska göras.';preview?.lastElementChild.replaceChildren();return;}
+    const entries=rows.map(row=>{
+      const day=Number(row.querySelector('[name="weekdays"]').value);
       const name=row.querySelector('[name="weekdayAssignee"]').selectedOptions[0]?.textContent||'Familjemedlem';
-      totals.set(name,(totals.get(name)||0)+1);
+      const weekday=weekdayNames[day-1];
+      return `${weekday.slice(0,3).replace(/^./, char=>char.toLocaleUpperCase('sv-SE'))}: ${name}`;
     });
-    summary.textContent=`${rows.length} ${rows.length===1?'dag':'dagar'} · ${[...totals].map(([name,count])=>`${name} ${count}`).join(' · ')}`;
+    summary.textContent=`${rows.length} ${rows.length===1?'dag vald':'dagar valda'}`;
+    const chips=entries.map(label=>{
+      const chip=document.createElement('li');
+      chip.textContent=label;
+      return chip;
+    });
+    preview?.lastElementChild.replaceChildren(...chips);
   }
   document.addEventListener('submit', async (event) => {
     if (window.demoSandbox.active) {
@@ -2671,7 +2771,8 @@
       await refresh();
       setComposerFeedback(event.target,'','');
       window.showToast?.(form.get('scheduleMode') === 'quick' ? 'Sysslan lades till.'
-        : mode === 'days' ? `${choreIds.length} dagar har fördelats på ansvariga.` : `${choreIds.length} tillfällen har lagts till för denna vecka.`);
+        : mode === 'days' ? `${choreIds.length} ${choreIds.length===1?'dag har tilldelats en ansvarig':'dagar har tilldelats ansvariga'}.`
+          : `${weeklyCount(choreIds.length)} har lagts till den här veckan.`);
     } catch (error) {
       const message = /add_current_weekly_chores|schema cache|could not find the function/i.test(error.message || '')
         ? 'Kör SQL-uppdateringen för fördelning av veckans sysslor i Supabase.'

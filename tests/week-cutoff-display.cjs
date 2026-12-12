@@ -83,10 +83,11 @@ function fixture(withOpenQuest) {
         if(scenario==='home-priority') {
           const home=page.locator('.home-schedule');
           const mainRows=home.locator('.home-schedule-group > .quest-path > li');
-          assert.equal(await mainRows.count(),3);
+          assert.equal(await mainRows.count(),1);
           assert.match(await mainRows.first().innerText(),/Extra tid på sysslan/);
           assert.equal(await mainRows.first().locator('[data-quest="grace"]').isEnabled(),true);
           assert.equal(await home.locator('.home-bank-link').count(),3);
+          assert.equal(await home.locator('.home-bank-link').first().isVisible(),false);
           assert.deepEqual(errors,[]);
           await page.close();
           continue;
@@ -94,10 +95,11 @@ function fixture(withOpenQuest) {
         if(scenario==='same-label') {
           const home=page.locator('.home-schedule');
           const mainRows=home.locator('.home-schedule-group > .quest-path > li');
-          assert.equal(await mainRows.count(),3);
+          assert.equal(await mainRows.count(),1);
           assert.match(await mainRows.first().innerText(),/Deadline efter veckans slut/);
           assert.equal(await mainRows.first().locator('[data-quest="late"]').isEnabled(),true);
           assert.equal(await mainRows.first().locator('.schedule-hint').count(),0);
+          await home.locator('.home-today-more > summary').click();
           const graceHome=home.locator('.quest-row').filter({hasText:'Extra tid på sysslan'});
           const graceText=await graceHome.innerText();
           assert.equal((graceText.match(/Extra tid för inlämning/g)||[]).length,1);

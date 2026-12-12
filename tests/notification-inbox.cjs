@@ -129,6 +129,13 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   assert.equal(mutations.length,2);
   assert.equal(await child.locator('[data-unread]').count(),0);
   assert.equal(await child.evaluate(()=>document.activeElement?.id),'latest-news-title');
+  await child.evaluate(()=>{
+    window.gameState.notifications.unshift({id:'local-refresh',message:'Nyhet som kom efter läsning',createdAt:Date.now(),readAt:null});
+    window.renderGame();
+  });
+  assert.equal(await child.locator(dialog).getByText('Nyhet som kom efter läsning').count(),1);
+  assert.equal(await child.evaluate(()=>document.activeElement?.id),'latest-news-title',
+    'New live content should not take focus away from the news heading');
   assert.match(await child.locator(dialog).innerText(),/Anledning: Prova igen/);
   assert.deepEqual(mutations[0].args,{p_family_id:'family',p_notification_ids:['p01']});
   assert.equal(notes.find(n=>n.id==='a01').read_at,null);

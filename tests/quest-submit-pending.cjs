@@ -65,7 +65,19 @@ const shim = `window.supabase={createClient(){
   await page.goto(origin);
   await page.locator('body.supabase-active').waitFor();
   await page.getByRole('button',{name:'Markera som klar: Töm diskmaskinen',exact:true}).waitFor({timeout:3000});
-  await page.getByRole('button',{name:'Markera som klar: Duka bordet',exact:true}).waitFor({timeout:3000});
+  assert.equal(await otherButton.isVisible(),false,'Home exposes only the next chore by default');
+  const choreLabel=await page.getByText('Töm diskmaskinen',{exact:true}).boundingBox();
+  const choreAction=await button.boundingBox();
+  assert.ok(choreAction.y>=choreLabel.y+choreLabel.height,'primary action must not cover the title');
+  assert.ok(choreAction.width>=44&&choreAction.height>=44,'primary action stays thumb-friendly');
+  const shot=async label=>{
+   if(process.env.AUDIT_CHORE_SHOTS&&width===390){
+    if(label==='Uppdrag-Forsok-igen') await page.locator('.quest-submit-failure').evaluate(el=>el.scrollIntoView({block:'center'}));
+    else await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:path.join(process.env.AUDIT_CHORE_SHOTS,label+'.png'),animations:'disabled',style:'#toast{visibility:hidden!important}'});
+   }
+  };
+  await shot('Spelare-Hem');
   await button.click();
   await first;
   try{
@@ -85,14 +97,21 @@ const shim = `window.supabase={createClient(){
    assert.equal(await otherButton.isEnabled(),true);
    assert.deepEqual(calls,['task']);
   } finally {release();}
-  await assertFeedbackVisible('Kunde inte skicka in sysslan. Försök igen.');
+  await assertFeedbackVisible('Kunde inte bekräfta inskicket.');
+  const feedback=page.locator('.quest-submit-failure');
+  assert.equal(await feedback.innerText(),'Kunde inte bekräfta inskicket.');
+  await page.evaluate(()=>window.renderGame());
+  assert.equal(await feedback.isVisible(),true,'unconfirmed submit feedback survives a rerender');
+  await shot('Uppdrag-Forsok-igen');
   assert.equal(await button.isEnabled(),true);
-  await page.getByRole('button',{name:'Markera som klar: Töm diskmaskinen',exact:true}).click();
-  await assertFeedbackVisible('Uppgiften väntar nu på en vuxens klartecken.');
+  await page.getByRole('button',{name:'Försök igen: Töm diskmaskinen',exact:true}).click();
+  await assertFeedbackVisible('Sysslan är skickad och väntar på godkännande.');
   assert.equal(await button.count(),0);
   assert.deepEqual(calls,['task','task']);
   await page.locator('[data-quest-group="pending"]').click();
   assert.match(await page.locator('.quest-results').innerText(),/Töm diskmaskinen/);
+  assert.equal(await page.locator('[data-quest-status="pending"] .quest-reward').innerText(),'Efter godkännande: 25 XP · 10 mynt');
+  await shot('Uppdrag-Vantar');
   assert.deepEqual(errors,[]);
   await page.close();
  }

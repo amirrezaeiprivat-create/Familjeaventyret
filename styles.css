@@ -2408,3 +2408,340 @@ dialog:is(.admin-weekly-info,.readiness-task-dialog) {
   #view-root .member-line { flex-wrap: wrap; }
   #view-root .member-line > b { overflow-wrap: anywhere; }
 }
+
+/* One choice at a time for new families, without changing the app shell. */
+.auth-family-choices { display:grid; gap:var(--space-3); }
+.auth-family-choices button {
+  display:grid; gap:var(--space-1); text-align:start; min-height:64px;
+  padding:var(--space-3) var(--space-4); border:1px solid #c5d6e1; border-radius:var(--shape-panel,20px);
+  background:#f0f6fa; color:#213c50; font:inherit; cursor:pointer;
+}
+.auth-family-choices button b { font-size:1rem; }
+.auth-family-choices button span { color:#435968; font-size:.875rem; line-height:1.5; }
+.auth-family-choices button:hover { background:#e4eff6; }
+.auth-family-choices button:focus-visible { outline:2px solid #2b6095; outline-offset:3px; }
+.auth-card .auth-switch { min-height:44px; margin-block:var(--space-2) 0; }
+.auth-card .auth-error:empty { display:none; }
+:root {
+  --gate-accent:#315b7a;
+  --control-focus:#2b6095;
+}
+:root[data-season="spring"] { --gate-accent:#6c4a16; }
+:root[data-season="summer"] { --gate-accent:#195877; }
+:root[data-season="autumn"] { --gate-accent:#6d452c; }
+:root[data-season="christmas"] { --gate-accent:#813a40; }
+.auth-card .auth-form .primary-button,
+.auth-card > .primary-button {
+  background:var(--gate-accent); color:#fff; box-shadow:none;
+  min-height:44px;
+}
+.auth-card .auth-switch { color:var(--gate-accent); }
+:where(#view-root,.notice-inbox,.auth-card) :where(button,a[href],summary,input,select,textarea):focus-visible {
+  outline:2px solid var(--control-focus);
+  outline-offset:3px;
+}
+.auth-screen {
+  background:radial-gradient(ellipse at 50% 2%,#fff 0%,var(--bg,#eef3f6) 72%);
+}
+.auth-card .auth-brand { cursor:default; }
+/* A first-time player sees one clear starting point; the rest of the shop remains available. */
+#view-root .creatures-first-hero { min-height:96px; }
+#view-root .creatures-first-links { margin-block-end:12px; }
+#view-root .creatures-first-links button { min-height:44px; }
+#view-root .shop-card--first { margin-block:0 12px; }
+#view-root .shop-card--first .section-head { flex-wrap:wrap; gap:8px; }
+#view-root .shop-card--first .chest-row { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+#view-root .chest-first-choice {
+  grid-column:1 / -1; display:grid; grid-template-columns:88px minmax(0,1fr) auto;
+  align-items:center; gap:16px; padding:16px; text-align:start;
+  background:var(--pale); border:1px solid var(--ui-accent-line,var(--line));
+  border-radius:var(--shape-panel,var(--radius)); box-shadow:none;
+  transition:none;
+}
+#view-root .chest-first-choice:hover { transform:none; box-shadow:none; }
+#view-root .chest-first-choice .chest-art { height:auto; min-height:68px; }
+#view-root .chest-first-choice h3 {
+  font-size:clamp(1.125rem,4vw,1.375rem); line-height:1.2;
+  margin:0 0 4px; color:var(--ink); letter-spacing:-.02em;
+}
+#view-root .chest-first-choice p {
+  margin:0; color:var(--ui-readable,var(--ink)); font-size:.875rem; line-height:1.45;
+}
+#view-root .chest-first-choice :is(.chest-risk,.chest-shortfall) {
+  font-size:.875rem; line-height:1.4; margin:4px 0 0;
+}
+#view-root .chest-first-choice .buy-button {
+  color:white; background:var(--journey-top,var(--deep)); box-shadow:none; margin:0;
+  white-space:normal; min-height:44px; min-width:44px; font-size:.875rem;
+}
+#view-root .chest-first-choice .buy-button:disabled {
+  color:var(--ink); background:var(--card); border:1px solid var(--line); cursor:not-allowed;
+}
+#view-root .chest-first-action { min-width:0; }
+#view-root .other-chests-title {
+  grid-column:1 / -1; margin:4px 0 -4px; font-size:.875rem; line-height:1.4;
+  color:var(--ui-readable,var(--ink));
+}
+@media (max-width:760px) {
+  #view-root .shop-card--first .chest-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  #view-root .chest-first-choice { grid-template-columns:54px minmax(0,1fr); gap:8px 12px; padding:12px; }
+  #view-root .chest-first-choice .chest-art { min-height:54px; }
+  #view-root .chest-first-choice .chest-svg { width:52px; height:auto; }
+  #view-root .chest-first-choice .chest-first-action { grid-column:1 / -1; }
+  #view-root .chest-first-choice .buy-button { display:block; width:100%; max-width:none; }
+}
+
+/* These decision buttons retain contrast even when the decorative theme changes. */
+#view-root :is(.admin-approval-task .admin-approval-actions .primary-button,
+  .chore-bank-offer > .primary-button):not(:disabled) {
+  background:var(--gate-accent); color:#fff; border-color:var(--gate-accent); box-shadow:none;
+  min-height:44px;
+}
+#view-root :is(.admin-approval-task .admin-approval-actions button,
+  .chore-bank-offer > button, .profile-avatar-actions button) { min-height:44px; }
+/* The prize leads the selected ranking; identity leads the profile. */
+#view-root .ranking-page-head { margin-block-end: 0; }
+#view-root .ranking-page-head .page-title { margin: 0; }
+#view-root .ranking-prize-spotlight {
+  position: relative; isolation: isolate; overflow: hidden;
+  align-items: start; gap: var(--space-3); padding: var(--layout-card-padding);
+}
+#view-root .ranking-prize-spotlight[data-prize-period="season"] {
+  background: linear-gradient(115deg,var(--journey-bottom),var(--journey-top));
+  border-color: transparent; color: white;
+}
+#view-root .ranking-prize-spotlight .adventure-scene {
+  right: 0; opacity: .21; width: clamp(140px,40%,300px); max-height: 100%;
+}
+#view-root .ranking-prize-copy { display: grid; justify-items: start; gap: var(--space-1); }
+#view-root .ranking-prize-copy > span {
+  font-size: var(--type-support); line-height: 1.4; font-weight: 800; color: var(--ui-readable,var(--ink));
+}
+#view-root .ranking-prize-copy > h2 {
+  color: inherit; margin: 0; font-size: clamp(1.125rem,4vw,1.375rem);
+  font-weight: 850; line-height: 1.24; overflow-wrap: anywhere;
+}
+#view-root .ranking-prize-spotlight[data-prize-period="season"] .ranking-prize-copy > h2 {
+  font-size: clamp(1.35rem,5vw,1.875rem);
+}
+#view-root .ranking-prize-spotlight[data-prize-period="season"] .ranking-prize-copy > span { color: var(--journey-accent); }
+#view-root .ranking-prize-copy .ranking-prize-deadline {
+  margin: var(--space-1) 0 0; color: inherit;
+  font-size: var(--type-support); line-height: 1.45; font-weight: 650;
+}
+#view-root .ranking-edit-prize {
+  margin-block-start: var(--space-1);
+  min-height: 44px; padding-inline: var(--space-3); background: white; color: var(--journey-top);
+}
+#view-root .ranking-layout .ranking-period-note {
+  display: grid; gap: var(--space-1);
+}
+#view-root .ranking-winners .ranking-history,
+#view-root .profile-awards {
+  align-self: start; padding: 0; box-shadow: none;
+}
+#view-root :is(.ranking-history,.profile-awards) > summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  min-height: 48px; padding: var(--space-2) var(--layout-card-padding);
+  color: var(--ink); font-weight: 800; list-style: none; cursor: pointer;
+}
+#view-root :is(.ranking-history,.profile-awards) > summary::-webkit-details-marker { display:none; }
+#view-root :is(.ranking-history,.profile-awards) > summary::after {
+  content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  margin-inline-start: auto; margin-inline-end: 2px; transform: rotate(45deg);
+}
+#view-root :is(.ranking-history,.profile-awards)[open] > summary::after { transform: rotate(225deg); }
+#view-root :is(.ranking-history,.profile-awards) > summary:focus-visible {
+  outline: 2px solid var(--deep); outline-offset: -4px; border-radius: var(--shape-panel);
+}
+#view-root .ranking-history > div { padding: 0 var(--layout-card-padding) var(--space-3); }
+#view-root .ranking-history article {
+  min-height: 0; padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+  box-shadow: none; grid-template-columns: 38px minmax(0,1fr); align-items: center; gap: var(--space-1) var(--space-2);
+}
+#view-root .ranking-history article > span { grid-row: span 2; }
+#view-root .ranking-history article > :is(b,small) { overflow-wrap: anywhere; }
+/* Keep identity first without making the avatar picker compete with the progress meter. */
+#view-root:has(.profile-layout) > :is(.app-section-heading,.profile-layout,.profile-secondary,#family-settings-card) {
+  max-inline-size: 760px; margin-inline: auto;
+}
+#view-root .profile-layout { grid-template-columns: minmax(0,1fr); margin-block: var(--space-4); align-items: start; }
+#view-root .profile-layout .profile-card {
+  display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: var(--space-4);
+  align-items: center; text-align: start;
+}
+#view-root .profile-card > .profile-big-avatar {
+  grid-area: 1 / 1 / 4; width: 72px; height: 72px; margin: 0;
+}
+#view-root .profile-card > .profile-big-avatar .player-avatar-glyph { font-size: 68px; }
+#view-root .profile-card > h2 { grid-column: 2; margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+#view-root .profile-card > p {
+  grid-column: 2; margin-block: var(--space-1);
+  color: var(--ui-readable,var(--ink)); font-size: var(--type-support); line-height: 1.4; overflow-wrap: anywhere;
+}
+#view-root .profile-card > .level-chip {
+  grid-column: 2; justify-self: start; font-size: .875rem; text-transform: none;
+}
+#view-root .profile-card > :is(.profile-avatar-picker,.profile-level-progress,.profile-stats) { grid-column: 1 / -1; min-inline-size: 0; }
+#view-root .profile-avatar-picker > summary { margin-inline: 0 auto; padding-inline: 0 var(--space-2); }
+#view-root .profile-card > .profile-level-progress { margin-block-start: var(--space-2); }
+#view-root .profile-level-progress .xp-label {
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2);
+  color: var(--ui-readable,var(--ink)); font-size: var(--type-support); line-height: 1.4;
+}
+#view-root .profile-card > .profile-stats { text-align: center; margin-block-start: var(--space-4); }
+#view-root .profile-awards > summary > small {
+  color: var(--ui-readable,var(--ink));
+  font-size: var(--type-support); font-weight: 650; line-height: 1.4;
+}
+#view-root .profile-awards > .achievement-grid {
+  padding: 0 var(--layout-card-padding) var(--layout-card-padding);
+}
+#view-root :is(.profile-secondary,#family-settings-card) { margin-block: var(--space-3); }
+#view-root .profile-secondary > p {
+  color: var(--ui-readable,var(--ink)); font-size: var(--type-support); line-height: 1.5;
+}
+#view-root :is(.profile-secondary,#family-settings-card) :is(.primary-button,.filter-tab) {
+  min-height: 44px; font-size: var(--type-support);
+}
+
+/* UI audit: one task to act on, with separate context and feedback. */
+#view-root .home-dashboard .home-schedule .is-next .quest-row-compact {
+  grid-template-columns:24px minmax(0,1fr);
+  column-gap:12px;
+  row-gap:8px;
+  padding:12px;
+}
+#view-root .home-dashboard .home-schedule .is-next .quest-info b {
+  font-size:clamp(1.0625rem,3.8vw,1.1875rem);
+}
+#view-root .home-schedule .is-next [data-quest-primary] {
+  grid-column:2 / -1;
+  grid-row:2;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  inline-size:100%;
+  min-block-size:44px;
+  padding:8px 12px;
+  font-size:.875rem;
+  font-weight:800;
+  white-space:normal;
+}
+#view-root .home-dashboard .home-schedule .home-today-more {
+  margin-block-start:4px;
+  border-block-end:1px solid var(--home-hairline);
+}
+#view-root .home-next-empty a {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  min-block-size:44px;
+  color:var(--home-action);
+  font-size:.875rem;
+  font-weight:750;
+}
+#view-root .quest-toolbar {
+  background:transparent;
+  border:0;
+  padding:0;
+}
+#view-root .quest-difficulty-tools > summary {
+  background:transparent;
+  font-size:.875rem;
+}
+#view-root .quest-redo-area {
+  background:#fff7ef;
+  border:1px solid #ecd1b9;
+  border-radius:var(--shape-component);
+  padding:4px 12px;
+}
+#view-root .quest-redo-area .quest-redo-filter {margin:0}
+#view-root .quest-redo-preview .quest-row {
+  border-block-start:1px solid #ecd1b9;
+  padding:12px 0;
+}
+#view-root .quest-redo-preview [data-quest-status="locked"] .quest-action {display:none}
+#view-root .quest-redo-preview .quest-action {
+  min-block-size:44px;
+  padding-inline:12px;
+  font-size:.875rem;
+  font-weight:750;
+  box-shadow:none;
+  color:#68371d;
+  border-color:#deb795;
+  background:#fff;
+}
+#view-root .quest-submit-failure {
+  grid-column:2 / -1;
+  margin:0;
+  font-size:.875rem;
+  line-height:1.45;
+  color:#873020;
+}
+#view-root .bank-booking-expiry,
+#view-root .curse-note {
+  font-size:.875rem;
+  line-height:1.45;
+  color:var(--action-copy);
+}
+#view-root .admin-quick-back { min-height:44px; }
+#view-root .admin-approval-task .admin-list-copy > small {
+  color:var(--ui-readable,var(--ink));
+  font-size:var(--type-support,.875rem);
+  line-height:1.4;
+}
+#view-root .admin-approval-task .admin-blocking-label {
+  display:inline-block;
+  align-self:start;
+  width:fit-content;
+  max-width:100%;
+  border-radius:6px;
+  padding:2px 6px;
+  background:#fff0e2;
+  color:#733e25;
+  font-size:.875rem;
+  font-weight:750;
+}
+#view-root .admin-approval-task .admin-approval-actions > button { min-height:44px; }
+#view-root .admin-week-preview {
+  display:grid;
+  min-width:0;
+  gap:8px;
+  padding:12px;
+  border-radius:var(--shape-field,12px);
+  background:var(--pale);
+  color:var(--ink);
+  font-size:var(--type-support,.875rem);
+}
+#view-root .admin-week-preview[hidden] { display:none; }
+#view-root .admin-week-preview ul {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  list-style:none;
+  padding:0;
+  margin:0;
+}
+#view-root .admin-week-preview li {
+  min-width:0;
+  max-width:100%;
+  padding:4px 8px;
+  background:var(--card);
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+#view-root .admin-approval-task:focus-visible {
+  outline:2px solid var(--journey-top,var(--deep));
+  outline-offset:2px;
+}
+#view-root .admin-approval-task .admin-approval-actions .primary-button:not(:disabled) {
+  color:#fff;
+  background:var(--journey-top,var(--deep));
+  box-shadow:0 2px 0 var(--journey-bottom,var(--deep));
+}
+#view-root .admin-approval-task .admin-approval-actions [data-open-rejection]:not(:disabled) {
+  color:var(--ui-readable,var(--ink));
+}
+#view-root .quest-results .quest-reward-pending b { color:inherit; }

@@ -223,10 +223,9 @@ const fixture = (mode,width) => {
       const panelRadius=width<=370?22:24;
       if(width<=760){
         await navigate('hem');
-        const lockedChores=page.locator('.home-schedule [data-quest-status="locked"]');
-        await lockedChores.first().waitFor();
         assert.equal(await page.locator('.home-schedule .home-next-tag').count(),0,'a locked chore is never promoted as the next action');
-        assert.equal(await lockedChores.locator('.quest-action').count(),0,'locked Home chores do not expose a submit button');
+        assert.equal(await page.locator('.home-schedule .quest-action').count(),0,'locked Home chores do not expose a submit button');
+        assert.match(await page.locator('.curse-note').innerText(),/Inskickat.*admin behöver godkänna.*sysslor låses upp/);
         const review=page.locator('[data-home-admin-review]');
         assert.ok((await review.boundingBox()).height>=44);
         await review.press('Enter');
@@ -273,6 +272,9 @@ const fixture = (mode,width) => {
         await toggle.click();
         const reason=row.locator('[data-reason]');
         await reason.fill('Ställ skorna på hyllan.');
+        await reason.evaluate(el=>el.setSelectionRange(5,10));
+        await page.evaluate(()=>window.renderGame());
+        assert.equal(await reason.evaluate(el=>el===document.activeElement&&el.selectionStart===5&&el.selectionEnd===10),true);
         await row.getByRole('button',{name:'Bekräfta',exact:true}).click();
         await page.locator('#toast').filter({hasText:'Beslutet kunde inte sparas. Försök igen.'}).waitFor();
         await row.getByRole('button',{name:'Bekräfta',exact:true}).and(row.locator('button:enabled')).waitFor();
@@ -329,6 +331,7 @@ const fixture = (mode,width) => {
         assert.ok(Math.abs((left.x+right.x)/2-centerX)<1);
         assert.ok(right.x-left.x>bottom.y-top.y,'The diamond is wider than it is tall');
         assert.ok(right.x-left.x<=128&&bottom.y-top.y<=82,'The diamonds stays compact');
+        assert.ok(Object.values(points).every(p=>p.w===46&&p.h===46),'The original icon-only buttons retain their 46px tap targets');
         const pointList=Object.values(points);
         for(let i=0;i<pointList.length;i++)for(let j=i+1;j<pointList.length;j++){
           const a=pointList[i],b=pointList[j];
@@ -336,6 +339,12 @@ const fixture = (mode,width) => {
         }
         assert.equal(await shortcuts.getByRole('button',{name:'Planera nästa veckas sysslor',exact:true}).count(),1);
         assert.equal(await shortcuts.locator('button b').count(),0);
+        assert.equal(await shortcuts.locator('.admin-quick-label').count(),0);
+        const icons=await shortcuts.locator('button').evaluateAll(nodes=>nodes.map(el=>{
+          const rect=el.querySelector('svg').getBoundingClientRect();
+          return {hasName:!!el.getAttribute('aria-label'), hit:document.elementFromPoint((rect.left+rect.right)/2,(rect.top+rect.bottom)/2)?.closest('button')===el};
+        }));
+        assert.ok(icons.every(icon=>icon.hasName&&icon.hit),'Icon-only buttons stay accessible and clickable');
 
         await page.keyboard.press('Escape');
         assert.equal(await trigger.getAttribute('aria-expanded'),'false');
@@ -354,7 +363,7 @@ const fixture = (mode,width) => {
         assert.equal(await trigger.getAttribute('aria-expanded'),'true');
         assert.deepEqual(await focusStyle(),{frame:'none',icon:'none'});
         if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS){
-          await page.waitForTimeout(200);
+          await shortcuts.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
           await shot('Familjeaventyret-snabbval-tajt-diamant');
         }
         await trigger.tap();
@@ -459,6 +468,22 @@ const fixture = (mode,width) => {
         assert.equal(await page.locator('.admin-next-week-list').isVisible(),true);
         await shot('Familjeaventyret-admin-planera');
         await next.locator('[name="title"]').fill('Planerat via snabbmenyn');
+        await next.locator('.admin-form-options > summary').click();
+        await next.locator('[name="scheduleMode"][value="days"]').check();
+        const mon=next.locator('[data-weekday-row]').first();
+        const wed=next.locator('[data-weekday-row]').nth(2);
+        await mon.locator('[name="weekdays"]').check();
+        await mon.locator('select').selectOption('p');
+        await wed.locator('[name="weekdays"]').check();
+        await wed.locator('select').selectOption('alex');
+        const preview=next.locator('[data-week-preview]');
+        assert.deepEqual(await preview.locator('li').allTextContents(),['Mån: Testspelare','Ons: Alex']);
+        if(width===390&&process.env.ADMIN_QUICK_SCREENSHOTS){
+          await preview.scrollIntoViewIfNeeded();
+          await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
+          await shot('Familjeaventyret-planering-forhandsvisning');
+        }
+        await next.locator('[name="scheduleMode"][value="quick"]').check();
         await next.locator('[name="quickAssignee"]').selectOption('p');
         await next.locator('[name="quickDay"]').selectOption('2');
         await next.getByRole('button',{name:'Spara för nästa vecka',exact:true}).click();
@@ -574,8 +599,12 @@ const fixture = (mode,width) => {
         await abilities.getByText('Inga varelseförfrågningar väntar.',{exact:true}).waitFor();
         await verifyPendingApproval(bankApproval);
         const curseApproval=inbox.locator('[data-approval-key="curse:curseApproval"]');
-        await curseApproval.getByRole('button',{name:'Godkänn',exact:true}).click();
+        assert.equal(await inbox.locator('[data-approval-key]').first().getAttribute('data-approval-key'),'curse:curseApproval');
+        const nextReview=inbox.locator('[data-approval-key]').nth(1);
+        const nextKey=await nextReview.getAttribute('data-approval-key');
+        await curseApproval.getByRole('button',{name:'Godkänn',exact:true}).press('Enter');
         await curseApproval.waitFor({state:'detached'});
+        await page.waitForFunction(key=>document.activeElement.dataset.approvalKey===key,nextKey);
         assert.equal(rpc.filter(name=>name==='decide_quest_submission').length,2);
         assert.equal(rpc.filter(name=>name==='decide_creature_ability_request').length,1);
         await verifyRejectionDraft();
@@ -626,7 +655,7 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('.player-foot b').innerText(),'#1 av 3');
       const feed=page.locator('.activity-card');
       const feedToggle=feed.locator('summary');
-      assert.equal(await feedToggle.innerText(),'Senaste nytt');
+      assert.equal(await feedToggle.innerText(),'Familjens aktivitet');
       const familySummary=page.locator('.family-week-total');
       const familyType=await familySummary.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)); assert.ok(familyType>=14,`Family summary text is ${familyType}px`);
 
@@ -789,6 +818,12 @@ const fixture = (mode,width) => {
         window.renderGame();
       },testWinnerIds);
       const yesterday=winners.locator('article').filter({hasText:'Gårdagens vinnare'});
+      assert.equal(await yesterday.isVisible(),false);
+      const historyToggle=winners.locator('summary');
+      await historyToggle.click();
+      assert.equal(await yesterday.isVisible(),true);
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await yesterday.isVisible(),true);
       assert.match(await yesterday.innerText(),/Testadmin & Testspelare/);
       assert.doesNotMatch(await yesterday.innerText(),/Alex/);
       assert.match(await page.locator('.ranking-row').filter({hasText:'Alex'}).locator('.rank-score').innerText(),/^500\s+XP$/);
@@ -808,20 +843,30 @@ const fixture = (mode,width) => {
       assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
       const seasonPrize=page.getByRole('region',{name:'Säsongspriset'});
       const chosenPrize='Välj nästa familjeutflykt';
-      assert.equal(await seasonPrize.locator('p').innerText(),chosenPrize);
+      assert.equal(await seasonPrize.getByRole('heading',{level:2}).innerText(),chosenPrize);
+      const finalDay=seasonPrize.locator('time');
+      assert.equal(await finalDay.getAttribute('datetime'),'2027-02-28');
+      assert.match(await finalDay.innerText(),/28 februari 2027/);
+      assert.equal(await page.getByText('Lika många XP ger delad placering.',{exact:true}).count(),1);
       const tabs=page.getByRole('group',{name:'Välj rankingperiod'});
       assert.ok((await seasonPrize.boundingBox()).y > (await tabs.boundingBox()).y);
       assert.ok((await seasonPrize.boundingBox()).y < (await page.locator('.ranking-card').boundingBox()).y);
       assert.equal(await page.locator('.ranking-prize-spotlight').count(),1);
       if(process.env.RANKING_SCREENSHOTS&&width!==320){
-        await page.evaluate(()=>{window.scrollTo(0,0);document.querySelector('.toast')?.classList.remove('show');});
-        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Ranking-'+width+'.png'});
+        await page.evaluate(()=>{
+          window.scrollTo(0,0);
+          document.querySelector('.ranking-history')?.removeAttribute('open');
+          document.getElementById('toast').style.visibility='hidden';
+          document.activeElement?.blur();
+        });
+        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Ranking-'+width+'.png',animations:'disabled'});
+        await page.locator('#toast').evaluate(el=>el.style.removeProperty('visibility'));
       }
       const periodPrizes=[['Dag','Dagens pris','Välj kvällens musik','day_prize'],['Vecka','Veckans pris','Bestäm lördagens film','week_prize'],['Säsong','Säsongspriset',chosenPrize,'season_prize']];
       for(const [period,label,value,key] of periodPrizes){
         await tabs.getByRole('button',{name:period,exact:true}).click();
         const activePrize=page.getByRole('region',{name:label,exact:true});
-        assert.equal(await activePrize.locator('p').innerText(),value);
+        assert.equal(await activePrize.getByRole('heading',{level:2}).innerText(),value);
         assert.equal(await page.locator('.ranking-prize-spotlight').count(),1);
         assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
         for(const [otherPeriod,otherLabel,otherValue] of periodPrizes){
@@ -830,15 +875,23 @@ const fixture = (mode,width) => {
           assert.equal(await page.getByText(otherValue,{exact:true}).count(),0);
         }
         await page.evaluate(([field,value])=>{window.remoteFamily.prizes[field]=value;window.renderGame();},[key,key==='week_prize'?'':' Inget pris. ']);
-        assert.equal(await activePrize.locator('p').innerText(),'Inget pris valt för den här perioden');
+        assert.equal(await activePrize.getByRole('heading',{level:2}).innerText(),'Inget pris valt för den här perioden');
         assert.equal(await tabs.getByRole('button',{name:period,exact:true}).evaluate(el=>el===document.activeElement),true);
         await page.evaluate(([field,value])=>{window.remoteFamily.prizes[field]=value;window.renderGame();},[key,value]);
       }
       const special='Familjens <sommarpris> & '+('Långttävlingspris'.repeat(7));
       await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},special);
-      assert.equal(await seasonPrize.locator('p').innerText(),special);
+      assert.equal(await seasonPrize.getByRole('heading',{level:2}).innerText(),special);
       assert.equal(await seasonPrize.locator('sommarpris').count(),0);
       assert.ok(await seasonPrize.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await page.evaluate(()=>{window.remoteFamily.prizes.season_prize='';window.renderGame();});
+      const choosePrize=seasonPrize.getByRole('button',{name:'Välj pris'});
+      assert.ok((await choosePrize.boundingBox()).height>=44);
+      await choosePrize.press('Enter');
+      const signupPrize=page.locator('#admin-prizes-form [name="season_prize"]');
+      await signupPrize.waitFor();
+      assert.equal(await signupPrize.evaluate(el=>el===document.activeElement),true);
+      assert.equal(await page.locator('.admin-workspace').getAttribute('data-section'),'prizes');
       await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},chosenPrize);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
@@ -938,7 +991,7 @@ const fixture = (mode,width) => {
         window.renderGame();
       });
       const moreToday=page.locator('.home-today-more');
-      assert.equal(await page.locator('.home-schedule-group > .quest-path > li').count(),3);
+      assert.equal(await page.locator('.home-schedule-group > .quest-path > li').count(),1);
       assert.equal(await moreToday.evaluate(el=>el.open),false);
       assert.equal(await page.getByText('Extra syssla 5',{exact:true}).isVisible(),false);
       await moreToday.locator('summary').press('Enter');
@@ -948,11 +1001,8 @@ const fixture = (mode,width) => {
         window.gameState.customQuests=window.gameState.customQuests.filter(q=>!String(q.id).startsWith('home-overflow-'));
         window.renderGame();
       });
-      const homeHistory=page.locator('.home-schedule-history');
-      assert.equal(await homeHistory.evaluate(el=>el.open),false);
-      await homeHistory.locator('summary').click();
-      await page.evaluate(()=>window.renderGame());
-      assert.equal(await homeHistory.evaluate(el=>el.open),true);
+      assert.equal(await page.locator('.home-schedule-history').count(),0,'expired items only belong under Uppdrag');
+      assert.equal(await moreToday.evaluate(el=>el.open),true,'other chores remain reachable without crowding the default Home');
       assert.equal(await page.locator('.home-schedule-group .quest-info > span').filter({hasText:/^Lätt$/}).count(),0);
       const homeReturned=page.locator('.home-schedule-group [data-quest-status="rejected"]');
       assert.match(await homeReturned.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
@@ -1061,9 +1111,10 @@ const fixture = (mode,width) => {
       assert.equal(await sunday.locator('[name="weekdays"]').isChecked(),true);
       assert.equal(await planner.locator('[name="xp"]').inputValue(),'70');
       assert.equal(await title.evaluate(el=>el===document.activeElement&&el.selectionStart===3),true);
-      assert.match(await planner.locator('[data-schedule-summary]').textContent(),/1 dag · Testspelare 1/);
+      assert.equal(await planner.locator('[data-schedule-summary]').textContent(),'1 dag vald');
+      assert.deepEqual(await planner.locator('[data-week-preview] li').allTextContents(),['Sön: Testspelare']);
       await planner.getByRole('button',{name:'Spara syssla'}).click();
-      await page.getByText('1 dagar har fördelats', {exact:false}).waitFor();
+      await page.getByText('1 dag har tilldelats en ansvarig.', {exact:true}).waitFor();
       assert.equal(await title.inputValue(),'');
       await page.getByRole('button',{name:'Sysselbanken',exact:true}).click();
       const bank=page.locator('#admin-create-bank-chore');
@@ -1085,7 +1136,7 @@ const fixture = (mode,width) => {
       assert.equal(await bank.locator('[name="cooldownDays"]').isVisible(),true);
       await navigate('hem');
       const pendingFromHome=page.getByRole('link',{name:/Visa väntande inskick/});
-      assert.match(await pendingFromHome.innerText(),/Väntar på klartecken\s*1/);
+      assert.match(await pendingFromHome.innerText(),/Väntar på godkännande\s*1/);
       assert.equal(await page.locator('.home-schedule').getByText('Skura trappan',{exact:true}).count(),0);
       await pendingFromHome.click();
       const results=page.locator('.quest-results');
@@ -1121,6 +1172,7 @@ const fixture = (mode,width) => {
       const bankShortcut=page.locator('[data-quest-workspace="bank"]');
       const mineTab=page.locator('[data-quest-workspace="mine"]');
       assert.ok((await bankShortcut.boundingBox()).height>=44);
+      assert.match(await page.locator('.quest-redo-preview').innerText(),/Glöm inte bestickkorgen/);
       const returnedFilter=page.locator('[data-quest-group="returned"]');
       assert.equal(await returnedFilter.isVisible(),true);
       assert.ok(await returnedFilter.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('.quest-toolbar'))&Node.DOCUMENT_POSITION_FOLLOWING)));
@@ -1141,7 +1193,7 @@ const fixture = (mode,width) => {
       assert.equal(await results.locator('[data-quest-status="rejected"]').count(),1);
       assert.match(await results.locator('.quest-revision').innerText(),/Glöm inte bestickkorgen/);
       await page.getByRole('button',{name:/^Skicka in igen: tömma +diskmaskinen · lördag$/i}).click();
-      await page.getByText('Uppgiften väntar nu på en vuxens klartecken.',{exact:true}).waitFor();
+      await page.getByText('Sysslan är skickad och väntar på godkännande.',{exact:true}).waitFor();
       assert.equal(await returnedFilter.locator('b').innerText(),'0');
       assert.equal(rpc.filter(name=>name==='submit_chore').length,1);
       await page.locator('[data-quest-group="pending"]').click();
@@ -1159,6 +1211,15 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('[data-profile-storage]').innerText(),'Sysslor, mynt och varelser synkas mellan familjens enheter.');
       assert.equal(await page.locator('#family-settings-card .section-head p').count(),0);
 
+      const awards=page.locator('.profile-awards');
+      const awardToggle=awards.locator('summary');
+      assert.equal(await awards.locator('.achievement-grid').isVisible(),false);
+      assert.ok((await awardToggle.boundingBox()).height>=44);
+      await awardToggle.press('Enter');
+      assert.equal(await awards.locator('.achievement-grid').isVisible(),true);
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await awards.locator('.achievement-grid').isVisible(),true);
+      await awardToggle.press('Enter');
       const avatarSummary=picker.locator('summary');
       assert.ok(await avatarSummary.evaluate(summary=>{
         const avatar=summary.closest('.profile-card').querySelector('.profile-big-avatar');
@@ -1170,9 +1231,14 @@ const fixture = (mode,width) => {
       await avatarSummary.focus();
       await page.evaluate(()=>window.renderGame());
       assert.equal(await avatarSummary.evaluate(el=>el===document.activeElement),true);
-      if(width===390&&process.env.RANKING_SCREENSHOTS){
-        await page.evaluate(()=>document.querySelector('.toast')?.classList.remove('show'));
-        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Profil-390.png',animations:'disabled'});
+      if(width!==320&&process.env.RANKING_SCREENSHOTS){
+        await page.evaluate(()=>{
+          window.scrollTo(0,0);
+          document.getElementById('toast').style.visibility='hidden';
+          document.activeElement?.blur();
+        });
+        await page.screenshot({path:process.env.RANKING_SCREENSHOTS+'/Profil-'+width+'.png',animations:'disabled'});
+        await page.locator('#toast').evaluate(el=>el.style.removeProperty('visibility'));
       }
       await picker.getByText('Byt avatar',{exact:true}).click();
       const categories=picker.getByRole('group',{name:'Karaktärskategori'});
@@ -1227,8 +1293,7 @@ const fixture = (mode,width) => {
         await page.getByRole('button',{name:period,exact:true}).click();
         const myRank=page.locator('.ranking-row').filter({hasText:'Testadmin'});
         assert.equal(await myRank.locator('.rank-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'fox');
-        const podium=page.locator('.podium-person').filter({hasText:'Testadmin'});
-        if(await podium.count())assert.equal(await podium.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'fox');
+        assert.equal(await page.locator('.podium-person').count(),0);
       }
       assert.equal(rpc.filter(name=>name==='set_my_player_avatar').length,2);
       assert.deepEqual(errors,[]);
