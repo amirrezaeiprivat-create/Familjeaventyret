@@ -538,7 +538,7 @@ body{font-size:var(--body-copy);line-height:1.5}
 @media(max-width:760px){.chore-bank-card{padding:18px 15px}.chore-bank-heading{gap:10px}.chore-bank-heading h2{font-size:20px}.chore-bank-offer{grid-template-columns:36px minmax(0,1fr);gap:10px;padding:13px}.chore-bank-offer>.primary-button{grid-column:2;justify-self:start;min-height:42px}.chore-bank-copy b{font-size:14px}.chore-bank-empty{padding:22px 12px}}
 
 /* Hemskärmen: färre upprepningar och tydligare text för det som återstår. */
-.hero-stat{font-size:12px}.hero-stat b{font-size:14px}.player-meta small{display:none}.journey-count small{font-size:11px}.quest-path-step .quest-info span{font-size:12px;line-height:1.4}.quest-path-step .quest-status{font-size:12px;line-height:1.4}.right-col .family-card .section-head>span{font-size:12px!important}.member-line b,.activity-text{font-size:14px}.member-line small,.activity-text small{font-size:12px;line-height:1.4}.activity-card .section-head>span{display:none}.family-progress-summary{margin:0 0 10px;color:var(--muted);font-size:14px;line-height:1.45}.family-progress-summary b{color:var(--ink);font-weight:850}
+.hero-stat{font-size:12px}.hero-stat b{font-size:14px}.player-meta small{display:none}.journey-count small{font-size:11px}.quest-path-step .quest-info span{font-size:12px;line-height:1.4}.quest-path-step .quest-status{font-size:12px;line-height:1.4}.right-col .family-card .section-head>span:not(.family-week-total){font-size:12px!important}.member-line b,.activity-text{font-size:14px}.member-line small,.activity-text small{font-size:12px;line-height:1.4}.activity-card .section-head>span{display:none}.family-progress-summary{margin:0 0 10px;color:var(--muted);font-size:14px;line-height:1.45}.family-progress-summary b{color:var(--ink);font-weight:850}
 @media(max-width:760px){.hero-stat{font-size:12px}.hero-stat b{font-size:13px}.quest-path-step .quest-info span{font-size:11px}.quest-path-step .quest-status{font-size:11px}.member-line b,.activity-text{font-size:13px}.member-line small,.activity-text small{font-size:12px}}
 @media(min-width:761px){.quest-path-step .quest-status:not(.rejected-status){display:none}}
 @media(max-width:760px){.quest-path-step .quest-status:not(.rejected-status){display:none}}
@@ -2230,4 +2230,181 @@ body:has(#view-root > .action-home-intro),#view-root > .action-home-intro {backg
 }
 #view-root .admin-quick-heading[data-admin-quick-mode="create"][data-quick-assignment="bank"] ~ #admin-chore-bank > form {
   margin-top: 0;
+}
+
+/* Shared shape scale: inset controls, components, panels, and raised overlays. */
+:root {
+  --shape-inset: 12px;
+  --shape-control: 16px;
+  --shape-component: 20px;
+  --shape-panel: 24px;
+  --shape-overlay: 28px;
+  --layout-section-gap: var(--space-4);
+  --layout-card-padding: var(--space-4);
+}
+
+#view-root :is(.card,.admin-workspace,.quest-toolbar,.creature-library),
+#view-root .home-dashboard :is(.journey-section,.home-extras,.activity-card),
+#view-root :is(.quest-results,.quest-workspace-tabs,.adventure-banner,.ranking-prize-spotlight),
+#view-root .ranking-layout .ranking-card {
+  border-radius: var(--shape-panel);
+}
+
+#view-root :is(.shop-card .chest,.creature-art,.chore-bank-offer,.creature-empty,.ranking-empty-panel),
+#view-root .home-dashboard .quest-row-compact,
+#view-root .ranking-page .ranking-period-tabs,
+#view-root .home-dashboard .home-game-strip,
+.notice-view-switch {
+  border-radius: var(--shape-component);
+}
+
+#view-root :is(.primary-button,.quest-action,.quest-status-filter,.quest-redo-filter,.quest-workspace-tab,.buy-button,.home-admin-review),
+#view-root .ranking-page .ranking-period-tabs button,
+#view-root .admin-workspace button,
+#view-root .creature-quick-links button,
+#view-root .action-home-intro .home-admin-review,
+#view-root .home-dashboard .home-schedule .quest-action,
+#view-root .composer-reuse-list button,
+.notice-inbox .notice-row,
+.notice-inbox .notice-row[data-unread],
+.notice-view-switch button {
+  border-radius: var(--shape-control);
+}
+
+#view-root :is(.quest-status-filters,.quest-revision,.profile-avatar-option) {
+  border-radius: var(--shape-inset);
+}
+#view-root :is(.admin-quest-form,.admin-token-form,.ranking-prize-form) :is(input:not([type="checkbox"],[type="radio"],[type="hidden"]),select,textarea),
+.auth-card :is(input,button.primary-button) {
+  border-radius: var(--shape-control);
+}
+
+.auth-card,
+.notifications-dialog.notice-inbox,
+.app-modal-surface .modal,
+dialog:is(.admin-weekly-info,.readiness-task-dialog) {
+  border-radius: var(--shape-overlay);
+}
+
+/* Consistent alignment and room for long labels; preserve the order of every view. */
+#view-root :is(.profile-layout,.companions-grid,.chest-row),
+#view-root .action-home-intro + .home-dashboard,
+#view-root .home-dashboard :is(.left-col,.right-col) {
+  gap: var(--layout-section-gap);
+}
+#view-root .quest-workspace-tabs {
+  gap: var(--space-1);
+  margin-bottom: var(--layout-section-gap);
+}
+#view-root .quest-toolbar {
+  margin-block: var(--space-3) var(--layout-section-gap);
+  padding: var(--space-2);
+}
+#view-root .quest-results {
+  padding-inline: var(--layout-card-padding);
+}
+#view-root .quest-results .quest-row {
+  padding-block: var(--space-3);
+}
+#view-root .section-head > :first-child,
+#view-root :is(.quest-info,.chore-bank-copy,.admin-list-copy,.rank-info,.ranking-prize-spotlight > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#view-root .section-head > :is(div,h2) { min-width: 0; }
+#view-root :is(.quests-page-head,.section-head,.chore-bank-heading,.ranking-prize-spotlight) {
+  gap: var(--space-3);
+}
+#view-root :is(.quests-page-head h1,.section-head h2,.chore-bank-heading h2,.adventure-banner .page-title) {
+  line-height: 1.22;
+  text-wrap: balance;
+}
+#view-root .quest-results-head > span {
+  flex: 0 1 auto;
+  text-align: end;
+}
+#view-root .bank-v2 .chore-bank-offer {
+  gap: var(--space-3);
+}
+#view-root .bank-v2 .chore-bank-list { gap: var(--space-2); }
+#view-root .ranking-page .ranking-period-tabs { margin-block: var(--layout-section-gap); }
+#view-root .profile-layout .profile-stats > div { min-width: 0; overflow-wrap: anywhere; }
+#view-root .admin-picker.admin-workspace { padding: var(--space-2); }
+#view-root .admin-picker.admin-workspace .admin-week-toolbar {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+}
+.notice-inbox-header { padding: var(--space-3) var(--space-4) var(--space-2); }
+.notice-view-switch { margin-inline: var(--space-4); }
+.notice-inbox-body { padding-inline: var(--space-4); }
+
+@media (max-width:760px) {
+  #view-root { --layout-gutter: var(--space-4); }
+  #view-root, #view-root:has(> .action-home-intro) {
+    padding-inline: max(var(--layout-gutter),env(safe-area-inset-left)) max(var(--layout-gutter),env(safe-area-inset-right));
+  }
+  #view-root :is(.profile-layout,.companions-grid,.chest-row),
+  #view-root .action-home-intro + .home-dashboard,
+  #view-root .home-dashboard :is(.left-col,.right-col) {
+    --layout-section-gap: var(--space-3);
+  }
+  :root .mobile-nav--adventure .admin-quick-trigger .mobile-nav-icon {
+    border-radius: var(--shape-control);
+  }
+}
+@media (max-width:370px) {
+  #view-root {
+    --layout-gutter: var(--space-3);
+    --layout-card-padding: var(--space-3);
+    --shape-panel: 22px;
+  }
+}
+
+/* Text roles: compact labels, readable supporting copy, and one clear heading. */
+:root {
+  --type-section-title: clamp(1.125rem, 3.7vw, 1.3125rem);
+  --type-body: 1rem;
+  --type-support: max(.875rem, 14px);
+  --type-reading-line: 1.5;
+}
+#view-root :is(.section-head h2,.journey-heading h2,.quest-results-head h2,.chore-bank-heading h2),
+.notice-inbox-header h2,
+.admin-info-header h2 {
+  font-size: var(--type-section-title);
+  line-height: 1.22;
+  letter-spacing: -.018em;
+}
+#view-root .home-dashboard .home-schedule .journey-heading h2 { font-size: var(--type-section-title); }
+#view-root :is(.profile-storage-note,.home-schedule-empty,.activity-text,.ranking-empty-panel h3) {
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+#view-root :is(.profile-storage-note,.chore-bank-heading p,.admin-section .admin-muted),
+.auth-card > p:not(:empty) {
+  max-inline-size: 64ch;
+}
+#view-root :is(.family-week-total,.member-line > small,.activity-text small,.admin-section .admin-muted,.ranking-period-note,.quest-results-head > span),
+#view-root .profile-stats small,
+.notice-inbox .notice-row .notice-meta {
+  color: var(--ui-readable,var(--ink));
+  font-size: var(--type-support);
+  line-height: var(--type-reading-line);
+}
+#view-root :is(.family-week-total,.member-line > small,.quest-results-head > span) {
+  font-variant-numeric: tabular-nums;
+}
+#view-root .home-dashboard .family-week-total { font-size: var(--type-support); line-height: 1.4; text-align: end; }
+#view-root .profile-storage-note { margin: 0 0 var(--space-3); color: var(--ui-readable,var(--ink)); }
+#view-root :is(.chore-bank-heading p,.admin-section .section-head p) { margin-block: var(--space-1) 0; }
+#view-root .activity-text small { margin-top: var(--space-1); }
+#view-root .activity-text { overflow-wrap: anywhere; }
+#view-root .activity-text > b { font-size: inherit; }
+#view-root .ranking-period-note { row-gap: var(--space-1); }
+#view-root .quest-results-head > span { flex-shrink: 0; }
+.auth-card :is(h1,h2) { line-height: 1.2; text-wrap: balance; }
+.auth-card h1 + .auth-form { margin-top: var(--space-4); }
+@media (max-width: 370px) {
+  #view-root .family-week-total { max-inline-size: 45%; }
+  #view-root .member-line { flex-wrap: wrap; }
+  #view-root .member-line > b { overflow-wrap: anywhere; }
 }

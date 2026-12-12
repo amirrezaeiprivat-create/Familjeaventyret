@@ -208,6 +208,19 @@ const fixture = (mode,width) => {
       await page.goto(origin);
       await page.locator('body.supabase-active').waitFor();
       const navigate = view => page.locator(`${width <= 760 ? '.mobile-nav' : '.main-nav'} [data-view="${view}"]`).click();
+      const assertShape=async(selector,minRadius)=>{
+        const el=page.locator(selector).first();
+        await el.waitFor({state:'visible'});
+        const style=await el.evaluate(node=>{
+          const rect=node.getBoundingClientRect();
+          return { radius:parseFloat(getComputedStyle(node).borderTopLeftRadius),
+            left:rect.left, right:rect.right, viewport:document.documentElement.clientWidth,
+            doc:document.documentElement.scrollWidth };
+        });
+        assert.ok(style.radius>=minRadius,`${selector}: wanted at least ${minRadius}px, got ${style.radius}px at ${width}px`);
+        assert.ok(style.left>=-1&&style.right<=style.viewport+1&&style.doc<=style.viewport+1,`${selector}: horizontal overflow at ${width}px`);
+      };
+      const panelRadius=width<=370?22:24;
       if(width<=760){
         await navigate('hem');
         const lockedChores=page.locator('.home-schedule [data-quest-status="locked"]');
@@ -598,6 +611,8 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('.companion-card').isVisible(),false);
       assert.equal(await page.locator('.hero-card').count(),0);
       assert.equal(await page.getByRole('heading',{name:'Dina sysslor',exact:true}).isVisible(),true);
+      await assertShape('.home-schedule',panelRadius);
+      if(width<=760) await assertShape('.admin-quick-trigger .mobile-nav-icon',16);
       if(process.env.CALM_HOME_SHOTS&&width!==320){
         await page.waitForFunction(()=>!document.getElementById('toast').classList.contains('show'));
         await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
@@ -611,6 +626,10 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('.player-foot b').innerText(),'#1 av 3');
       const feed=page.locator('.activity-card');
       const feedToggle=feed.locator('summary');
+      assert.equal(await feedToggle.innerText(),'Senaste nytt');
+      const familySummary=page.locator('.family-week-total');
+      const familyType=await familySummary.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)); assert.ok(familyType>=14,`Family summary text is ${familyType}px`);
+
       assert.equal(await feed.locator('details').evaluate(el=>el.open),false);
       assert.deepEqual(await arrow(feedToggle),down);
       await feedToggle.click();
@@ -727,6 +746,9 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('.creature-library').evaluate(el=>el.open),true);
       assert.equal(await page.locator('.creature-library > summary').evaluate(el=>el===document.activeElement),true);
       await page.locator('.creature-library > summary').click();
+      await assertShape('.adventure-banner-creatures',panelRadius);
+      assert.equal(await page.locator('.adventure-banner-creatures .adventure-kicker').count(),0);
+      await assertShape('.shop-card .buy-button',16);
       if(width!==320 && process.env.POLISH_SHOTS){
         await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
         await page.screenshot({path:process.env.POLISH_SHOTS+'/Varelser-'+width+'.png'});
@@ -736,6 +758,8 @@ const fixture = (mode,width) => {
         await page.locator('.shop-card').screenshot({path:process.env.SCREENSHOT_PREFIX+'-kistor.png'});
       }
       await navigate('ranking');
+      await assertShape('.ranking-layout .ranking-card',panelRadius);
+      await assertShape('.ranking-period-tabs',20);
       const day=page.getByRole('button',{name:'Dag',exact:true});
       await day.click();
       assert.equal(await day.getAttribute('aria-pressed'),'true');
@@ -749,7 +773,7 @@ const fixture = (mode,width) => {
       const winners=page.getByRole('region',{name:'Vinnare',exact:true});
       assert.equal(await winners.getByText('Dagens vinnare',{exact:true}).count(),0);
       assert.equal(await winners.getByText('Gårdagens vinnare',{exact:true}).count(),0);
-      const rankingRule='XP räknas när uppdraget godkänns, inte när du skickar in det.';
+      const rankingRule='XP räknas när sysslan godkänns.';
       assert.match(await page.locator('.ranking-period-note').innerText(),/midnatt svensk tid/);
       assert.equal(await page.getByText(rankingRule,{exact:true}).count(),1);
       const testWinnerIds=['yesterday-a','yesterday-p','today-jump','today-curse','still-pending'];
@@ -818,6 +842,8 @@ const fixture = (mode,width) => {
       await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},chosenPrize);
       await navigate('uppdrag');
       const open=page.locator('.quest-results');
+      await assertShape('.quest-results',panelRadius);
+      await assertShape('.quest-workspace-tabs',panelRadius);
       if(width!==320 && process.env.POLISH_SHOTS){
         await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
         await page.screenshot({path:process.env.POLISH_SHOTS+'/Uppdrag-'+width+'.png'});
@@ -953,6 +979,7 @@ const fixture = (mode,width) => {
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       });
       assert.equal(await notices.isVisible(),true);
+      await assertShape('.notifications-dialog',28);
       const oldNotice=notices.getByRole('button',{name:/Plocka in skorna/});
       const meta=oldNotice.locator('.notice-meta');
       assert.equal(await meta.locator('.notice-sender').innerText(),'Testspelare');
@@ -1100,6 +1127,7 @@ const fixture = (mode,width) => {
       assert.equal(await page.locator('#sysselbanken').count(),0);
       await bankShortcut.press('Enter');
       await page.locator('#sysselbanken').waitFor();
+      await assertShape('#sysselbanken',panelRadius);
       assert.equal(await bankShortcut.evaluate(e=>e===document.activeElement),true);
       assert.equal(await bankShortcut.getAttribute('aria-pressed'),'true');
       assert.equal(await results.count(),0);
@@ -1127,6 +1155,10 @@ const fixture = (mode,width) => {
       assert.match(await page.locator('.ranking-card .level-chip').innerText(),/6 december/);
       await page.locator(width<=760?'.top-avatar':'.sidebar-player').click();
       const picker=page.locator('.profile-avatar-picker');
+      await assertShape('.profile-card',panelRadius);
+      assert.equal(await page.locator('[data-profile-storage]').innerText(),'Sysslor, mynt och varelser synkas mellan familjens enheter.');
+      assert.equal(await page.locator('#family-settings-card .section-head p').count(),0);
+
       const avatarSummary=picker.locator('summary');
       assert.ok(await avatarSummary.evaluate(summary=>{
         const avatar=summary.closest('.profile-card').querySelector('.profile-big-avatar');

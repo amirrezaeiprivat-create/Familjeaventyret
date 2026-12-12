@@ -114,7 +114,7 @@
       weeklyInfoDialog = document.createElement('dialog');
       weeklyInfoDialog.className = 'admin-weekly-info';
       weeklyInfoDialog.setAttribute('aria-labelledby','weekly-info-title');
-      weeklyInfoDialog.innerHTML = '<header class="admin-info-header"><div><div class="eyebrow">VECKANS UPPGIFTER</div><h2 id="weekly-info-title"></h2></div><button type="button" class="admin-info-close" data-close-weekly-info aria-label="Stäng uppgiftsinfo" autofocus>×</button></header><div class="admin-info-body"></div><p class="admin-info-feedback" role="status" hidden></p>';
+      weeklyInfoDialog.innerHTML = '<header class="admin-info-header"><div><h2 id="weekly-info-title"></h2></div><button type="button" class="admin-info-close" data-close-weekly-info aria-label="Stäng uppgiftsinfo" autofocus>×</button></header><div class="admin-info-body"></div><p class="admin-info-feedback" role="status" hidden></p>';
       weeklyInfoDialog.addEventListener('click', (event) => {
         if (event.target.closest('[data-close-weekly-info]')) closeWeeklyInfo();
       });
@@ -211,7 +211,7 @@
         weeklyChestDialog.setAttribute('aria-describedby', 'weekly-chest-description');
         weeklyChestDialog.innerHTML = `<span class="weekly-chest-art" aria-hidden="true">${chestIllustration('Diamantkista', 134)}</span>
           <div class="eyebrow">VECKANS FAMILJEBELÖNING</div><h2 id="weekly-chest-heading">Du fick en diamantkista!</h2>
-          <p id="weekly-chest-description">Familjen klarade veckans sysslor. Öppna din gratis kista nu eller spara den till senare.</p>
+          <p id="weekly-chest-description">Familjen klarade veckans sysslor! Öppna kistan nu eller spara den till senare.</p>
           <p class="weekly-chest-error" role="status" hidden></p>
           <div class="weekly-chest-actions"><button type="button" class="primary-button" data-weekly-chest-open autofocus>Öppna gratis</button>
           <button type="button" class="secondary-button" data-weekly-chest-later>Senare</button></div>`;
@@ -331,7 +331,7 @@
   function loginForm(mode = 'signin') {
     setFamilyNameLabels();
     const signup = mode === 'signup';
-    showGate(`<h1>${signup ? 'Skapa ditt konto' : 'Välkommen tillbaka'}</h1><p>${signup ? 'Börja äventyret tillsammans med familjen.' : 'Logga in för att öppna familjens äventyr.'}</p><form id="auth-form" class="auth-form"><label>${signup ? 'Ditt namn' : 'Namn (visas i familjen)'}<input name="displayName" autocomplete="name" minlength="1" maxlength="60" ${signup ? 'required' : ''}></label><label>E-post<input name="email" type="email" autocomplete="email" required></label><label>Lösenord<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="8" required></label><button class="primary-button" type="submit">${signup ? 'Skapa konto' : 'Logga in'}</button></form><button class="auth-switch" data-auth-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Har du redan ett konto? Logga in' : 'Nytt här? Skapa ett konto'}</button>`);
+    showGate(`<h1>${signup ? 'Skapa ditt konto' : 'Logga in'}</h1><form id="auth-form" class="auth-form"><label>${signup ? 'Ditt namn' : 'Namn (visas i familjen)'}<input name="displayName" autocomplete="name" minlength="1" maxlength="60" ${signup ? 'required' : ''}></label><label>E-post<input name="email" type="email" autocomplete="email" required></label><label>Lösenord<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="8" required></label><button class="primary-button" type="submit">${signup ? 'Skapa konto' : 'Logga in'}</button></form><button class="auth-switch" data-auth-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Har du redan ett konto? Logga in' : 'Nytt här? Skapa ett konto'}</button>`);
   }
   function setFamilyNameLabels(name = 'Familjen') {
     for (const label of document.querySelectorAll('[data-family-name]')) {
@@ -340,7 +340,7 @@
   }
   function familyGate(displayName = '') {
     setFamilyNameLabels();
-    showGate(`<h1>Skapa eller gå med i en familj</h1><p>Välj ett namn för en ny familj eller använd en inbjudningskod.</p>
+    showGate(`<h1>Skapa eller gå med i en familj</h1><p>Har du fått en inbjudningskod? Använd den för att gå med.</p>
       <form id="family-form" class="auth-form">
         <label>Ditt visningsnamn<input name="displayName" autocomplete="name" maxlength="60" value="${escHtml(displayName)}" required></label>
         <label>Familjenamn<input name="familyName" minlength="2" maxlength="80" placeholder="Välj ett familjenamn" required></label>
@@ -733,7 +733,7 @@
     const allWeekChores = [...(state.demoWeeklyChores || [])];
     for (const chore of state.customQuests || []) if (!allWeekChores.some((entry) => String(entry.id) === String(chore.id))) allWeekChores.push(chore);
     const chores = allWeekChores;
-    const weekMarkup = `<div class="section-head"><div><h2>Veckans uppgifter</h2><p class="admin-muted">Redigera veckans uppgifter i en isolerad kopia. Inget sparas på familjekontot.</p></div><span class="level-chip">${chores.length} SYSSLOR</span></div>${chores.map((chore) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(chore.title)}</b><small>${escHtml(chore.assignedTo || 'Familjeuppgift')}</small><small>${escHtml(chore.difficulty || 'Lätt')} · ${Number(chore.xp) || 0} XP · ${Number(chore.tokens) || 0} mynt</small></div><button type="button" class="filter-tab" data-edit-demo-weekly="${escHtml(chore.id)}">Redigera</button></div>`).join('') || '<p class="admin-muted">Inga veckosysslor finns i den här demoläget än.</p>'}`;
+    const weekMarkup = `<div class="section-head"><div><h2>Veckans uppgifter</h2><p class="admin-muted">Redigera veckans uppgifter i en isolerad kopia. Inget sparas på familjekontot.</p></div><span class="level-chip">${chores.length} SYSSLOR</span></div>${chores.map((chore) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(chore.title)}</b><small>${escHtml(chore.assignedTo || 'Familjeuppgift')}</small><small>${escHtml(chore.difficulty || 'Lätt')} · ${Number(chore.xp) || 0} XP · ${Number(chore.tokens) || 0} mynt</small></div><button type="button" class="filter-tab" data-edit-demo-weekly="${escHtml(chore.id)}">Redigera</button></div>`).join('') || '<p class="admin-muted">Inga veckosysslor i demoläget än.</p>'}`;
     if (weekCard.innerHTML !== weekMarkup) weekCard.innerHTML = weekMarkup;
   }
 
@@ -946,7 +946,7 @@
     const button = form.querySelector('button[type="submit"]');
     const options = document.createElement('details');
     options.className = 'admin-form-options bank-composer-options';
-    options.innerHTML = '<summary>Beskrivning, tid och återpublicering</summary>';
+    options.innerHTML = '<summary>Beskrivning, tid och nya omgångar</summary>';
     form.insertBefore(options, button);
     options.append(form.elements.description.closest('label'), form.elements.estimatedMinutes.closest('label'), form.querySelector('.bank-v2-publish-options'));
     decorateComposerReward(form);
@@ -1250,7 +1250,7 @@
       readinessTaskDialog = document.createElement('dialog');
       readinessTaskDialog.className = 'admin-weekly-info readiness-task-dialog';
       readinessTaskDialog.setAttribute('aria-labelledby','readiness-task-title');
-      readinessTaskDialog.innerHTML = '<header class="admin-info-header"><div><div class="eyebrow">VECKANS DIAMANTKISTA</div><h2 id="readiness-task-title"></h2><p class="admin-muted" data-readiness-task-total></p></div><form method="dialog"><button class="admin-info-close" type="submit" aria-label="Stäng uppgiftslistan" autofocus>×</button></form></header><div class="admin-info-body"></div>';
+      readinessTaskDialog.innerHTML = '<header class="admin-info-header"><div><h2 id="readiness-task-title"></h2><p class="admin-muted" data-readiness-task-total></p></div><form method="dialog"><button class="admin-info-close" type="submit" aria-label="Stäng uppgiftslistan" autofocus>×</button></form></header><div class="admin-info-body"></div>';
       readinessTaskDialog.addEventListener('close', () => {
         if (readinessTaskDialog.open || !readinessTaskView) return;
         const {key, scope} = readinessTaskView;
@@ -1283,13 +1283,13 @@
       : 'Alla ansvariga måste skicka in sina veckosysslor och familjens aktiva förbannelser i tid. Godkännanden kan göras efter stängningen.';
     const row = (key, value, label, action, target) => `<li data-week-readiness-count="${key}"><strong>${value}</strong><span>${label}</span>${value ? `<button class="filter-tab" type="button" ${target ? `data-week-readiness-jump="${target}"` : `data-week-readiness-tasks="${key}" aria-haspopup="dialog" aria-label="${action}: ${label}"`}>${action}</button>` : ''}</li>`;
     const markup = `<div class="section-head"><div><h2>Veckans diamantkista</h2><p class="admin-muted">${intro}</p></div><span class="level-chip">${status}</span></div>
-      ${closed ? '<button class="filter-tab" type="button" data-week-readiness-jump="inbox">Öppna Godkännanden</button>' : `<p class="admin-muted">Veckan stängs automatiskt på söndag kl. 23.59, svensk tid.</p>
+      ${closed ? '<button class="filter-tab" type="button" data-week-readiness-jump="inbox">Öppna Godkännanden</button>' : `<p class="admin-muted">Veckan stängs på söndag kl. 23.59 svensk tid.</p>
       ${!empty || curses.length ? `<ul class="week-readiness-list" aria-label="Vad som återstår">
         ${row('unassigned', counts.unassigned, readinessTaskLabels.unassigned, 'Visa uppgifter')}
         ${row('missing', counts.missing, readinessTaskLabels.missing, 'Visa uppgifter')}
         ${row('pending', counts.pending, 'Väntar på godkännande', 'Öppna Godkännanden', 'inbox')}
         ${row('curses', curses.length, 'Aktiva förbannelser', 'Visa förbannelser', 'curses')}
-      </ul><p class="admin-muted week-readiness-note">Inskick räknas per ansvarig. Aktiva förbannelser kan också ingå i raderna ovan.</p>` : ''}`}`;
+      </ul><p class="admin-muted week-readiness-note">Varje ansvarig räknas för sig. Aktiva förbannelser kan också ingå.</p>` : ''}`}`;
     if (weekly.dataset.readinessMarkup !== markup) {
       weekly.innerHTML = markup;
       weekly.dataset.readinessMarkup = markup;
@@ -1349,7 +1349,7 @@
       const bankCard = document.createElement('section');
       bankCard.id = 'admin-chore-bank';
       bankCard.className = 'card admin-section admin-chore-bank';
-      bankCard.innerHTML = '<div class="section-head"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p class="admin-muted">Skapa fristående extrasysslor som familjen kan plocka på sig. Belöningen delas ut efter vanligt admin-godkännande.</p></div><span class="level-chip">EXTRA XP + MYNT</span></div><form id="admin-create-bank-chore" class="admin-quest-form bank-chore-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Vattna blommorna"></label><label>Beskrivning<input name="description" maxlength="300" placeholder="Kort instruktion"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><label>Deltagare<input name="requiredPeople" type="number" min="1" max="${data.members.length}" value="1" required></label><label>Planerad dag<input name="scheduledFor" type="date" aria-describedby="composer-date-hint"><small id="composer-date-hint" data-composer-date-hint>Valfritt för en person.</small></label><label>Ungefärlig tid (min)<input name="estimatedMinutes" type="number" min="1" max="600" value="10" required></label><div class="bank-v2-publish-options"><label class="bank-v2-mode"><input name="manualRepublish" type="checkbox" aria-describedby="bank-v2-mode-help" checked><span>Lägg ut igen manuellt</span></label><small id="bank-v2-mode-help"></small><label data-bank-cooldown hidden>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" value="7"><small>0 dagar betyder att sysslan kommer tillbaka direkt.</small></label></div><button class="primary-button" type="submit">＋ Lägg i Sysselbanken</button></form><div class="bank-admin-list"></div>';
+      bankCard.innerHTML = '<div class="section-head"><div><h2>Sysselbanken</h2><p class="admin-muted">Familjemedlemmarna väljer vilka extrasysslor de tar.</p></div></div><form id="admin-create-bank-chore" class="admin-quest-form bank-chore-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Vattna blommorna"></label><label>Beskrivning<input name="description" maxlength="300" placeholder="Kort instruktion"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><label>Deltagare<input name="requiredPeople" type="number" min="1" max="${data.members.length}" value="1" required></label><label>Planerad dag<input name="scheduledFor" type="date" aria-describedby="composer-date-hint"><small id="composer-date-hint" data-composer-date-hint>Valfritt för en person.</small></label><label>Ungefärlig tid (min)<input name="estimatedMinutes" type="number" min="1" max="600" value="10" required></label><div class="bank-v2-publish-options"><label class="bank-v2-mode"><input name="manualRepublish" type="checkbox" aria-describedby="bank-v2-mode-help" checked><span>Lägg ut igen manuellt</span></label><small id="bank-v2-mode-help"></small><label data-bank-cooldown hidden>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" value="7"><small>0 dagar betyder att sysslan kommer tillbaka direkt.</small></label></div><button class="primary-button" type="submit">＋ Lägg i Sysselbanken</button></form><div class="bank-admin-list"></div>';
       form.closest('.admin-section')?.after(bankCard);
     }
     const bankList = document.querySelector('#admin-chore-bank .bank-admin-list');
@@ -1367,7 +1367,7 @@
         const stateLabel = closed ? 'OMGÅNGEN STÄNGD' : cooling ? `VILAR TILL ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(item.cooldown_until))}` : held.length ? `${held.length}/${required} RESERVERADE` : 'LEDIG';
         const heldNames = held.map((row) => memberNames.get(row.user_id) || 'Medlem').join(', ');
         return `<div class="admin-list-row bank-admin-row"><div class="admin-list-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.difficulty)} · ${item.xp_reward} XP · ${item.token_reward} mynt · ${required} person${required === 1 ? '' : 'er'} · ${item.manual_republish?'Läggs ut igen manuellt':`${Number(item.cooldown_days) || 0} dagars vila`}</small>${item.description ? `<small>${escHtml(item.description)}</small>` : ''}${required > 1 ? `<small>Platser: ${held.length}/${required}${heldNames ? ` · ${escHtml(heldNames)}` : ''}</small>` : ''}</div><span class="level-chip">${stateLabel}</span><button type="button" class="filter-tab" data-edit-bank-chore="${escHtml(item.id)}">Redigera</button><button type="button" class="filter-tab admin-remove" data-delete-bank-chore="${escHtml(item.id)}">Ta bort</button>${reoffer}</div>`;
-      }).join('') : '<p class="admin-muted">Banken är tom än. Lägg till en syssla så kan familjen plocka på sig den.</p>';
+      }).join('') : '<p class="admin-muted">Inga extrasysslor än. Lägg till en ovan.</p>';
       if (bankList.dataset.signature !== bankMarkup) { bankList.innerHTML = bankMarkup; bankList.dataset.signature = bankMarkup; }
     }
     const bankComposer=document.getElementById('admin-create-bank-chore');
@@ -1375,14 +1375,14 @@
     syncBankListingForm(bankComposer);
     if (data.member.role === 'admin') {
       let sandboxCard = document.getElementById('admin-sandbox-entry');
-      if (!sandboxCard) { sandboxCard = document.createElement('section'); sandboxCard.id = 'admin-sandbox-entry'; sandboxCard.className = 'card admin-section sandbox-entry-card'; sandboxCard.innerHTML = '<div><span class="eyebrow">RISKFRI TESTYTA</span><h2>Testa utan risk</h2><p class="admin-muted">Öppna en separat kopia av familjeäventyret med obegränsat antal mynt. Inget du gör sparas på familjekontot.</p></div><button type="button" class="primary-button" data-demo-start>Starta demoläge</button>'; form.closest('.admin-section')?.before(sandboxCard); }
+      if (!sandboxCard) { sandboxCard = document.createElement('section'); sandboxCard.id = 'admin-sandbox-entry'; sandboxCard.className = 'card admin-section sandbox-entry-card'; sandboxCard.innerHTML = '<div><span class="eyebrow">RISKFRI TESTYTA</span><h2>Testa utan risk</h2><p class="admin-muted">Testa med obegränsade mynt. Familjekontot påverkas inte.</p></div><button type="button" class="primary-button" data-demo-start>Starta demoläge</button>'; form.closest('.admin-section')?.before(sandboxCard); }
     }
     let prizeCard = document.getElementById('admin-ranking-prizes');
     if (!prizeCard) {
       prizeCard = document.createElement('section');
       prizeCard.id = 'admin-ranking-prizes';
       prizeCard.className = 'card admin-section admin-ranking-prizes';
-      prizeCard.innerHTML = '<div class="section-head"><div><h2>Rankingpriser</h2><p class="admin-muted">Skriv priset som vinnaren får. Lämna tomt eller skriv ”Inget pris” om perioden saknar pris.</p></div></div><form id="admin-prizes-form" class="ranking-prize-form"><label>Dagens pris<input name="day_prize" maxlength="160" placeholder="Inget pris"></label><label>Veckans pris<input name="week_prize" maxlength="160" placeholder="Inget pris"></label><label>Säsongens pris<input name="season_prize" maxlength="160" placeholder="Inget pris"></label><button class="primary-button" type="submit">Spara priser</button></form>';
+      prizeCard.innerHTML = '<div class="section-head"><div><h2>Rankingpriser</h2><p class="admin-muted">Lämna tomt om perioden inte har något pris.</p></div></div><form id="admin-prizes-form" class="ranking-prize-form"><label>Dagens pris<input name="day_prize" maxlength="160" placeholder="Inget pris"></label><label>Veckans pris<input name="week_prize" maxlength="160" placeholder="Inget pris"></label><label>Säsongens pris<input name="season_prize" maxlength="160" placeholder="Inget pris"></label><button class="primary-button" type="submit">Spara priser</button></form>';
       document.querySelector('.admin-picker')?.after(prizeCard);
     }
     const prizeForm = prizeCard.querySelector('#admin-prizes-form');
@@ -1397,7 +1397,7 @@
     if (!existingMemberCard || memberCard.dataset.signature !== memberSignature) {
       memberCard.id = 'family-member-management';
       memberCard.className = 'card admin-section family-member-management';
-      memberCard.innerHTML = `<div class="section-head"><div><h2>Hantera familjemedlemmar</h2><p class="admin-muted">Ändra roller eller ta bort medlemmar från familjen.</p></div><span class="level-chip">${data.members.length} MEDLEMMAR</span></div><div class="family-member-list">${data.members.map((member) => `<div class="family-member-admin-row" data-family-user="${escHtml(member.user_id)}"><div class="family-member-admin-name"><b>${escHtml(member.display_name)}</b>${member.user_id === data.member.user_id ? '<small>Du</small>' : ''}</div><select data-member-role aria-label="Roll för ${escHtml(member.display_name)}"><option value="player" ${member.role === 'player' ? 'selected' : ''} ${member.role === 'admin' && adminCount <= 1 ? 'disabled' : ''}>Spelare</option><option value="admin" ${member.role === 'admin' ? 'selected' : ''}>Administratör</option></select><button class="filter-tab" type="button" data-save-member-role>Spara roll</button><button class="filter-tab admin-remove" type="button" data-remove-family-member ${(member.user_id === data.member.user_id || (member.role === 'admin' && adminCount <= 1)) ? 'disabled' : ''}>Ta bort</button></div>`).join('')}</div>`;
+      memberCard.innerHTML = `<div class="section-head"><div><h2>Hantera familjemedlemmar</h2></div><span class="level-chip">${data.members.length} MEDLEMMAR</span></div><div class="family-member-list">${data.members.map((member) => `<div class="family-member-admin-row" data-family-user="${escHtml(member.user_id)}"><div class="family-member-admin-name"><b>${escHtml(member.display_name)}</b>${member.user_id === data.member.user_id ? '<small>Du</small>' : ''}</div><select data-member-role aria-label="Roll för ${escHtml(member.display_name)}"><option value="player" ${member.role === 'player' ? 'selected' : ''} ${member.role === 'admin' && adminCount <= 1 ? 'disabled' : ''}>Spelare</option><option value="admin" ${member.role === 'admin' ? 'selected' : ''}>Administratör</option></select><button class="filter-tab" type="button" data-save-member-role>Spara roll</button><button class="filter-tab admin-remove" type="button" data-remove-family-member ${(member.user_id === data.member.user_id || (member.role === 'admin' && adminCount <= 1)) ? 'disabled' : ''}>Ta bort</button></div>`).join('')}</div>`;
       memberCard.dataset.signature = memberSignature;
       if (!existingMemberCard) form.closest('.admin-section')?.before(memberCard);
     }
@@ -1405,7 +1405,7 @@
       const invite = document.createElement('section');
       invite.id = 'invite-family-card';
       invite.className = 'card admin-section invite-family-card';
-      invite.innerHTML = '<h2>Bjud in familjen</h2><p>Skapa en engångskod till en spelare eller den andra vuxna administratören.</p><div class="invite-controls"><select id="invite-role" aria-label="Inbjuden roll"><option value="player">Spelare</option><option value="admin">Vuxen administratör</option></select><button class="primary-button" type="button" data-create-invite>Skapa inbjudningskod</button></div><output id="invite-code-output"></output>';
+      invite.innerHTML = '<h2>Bjud in familjen</h2><p>Välj roll och skapa en kod som kan användas en gång.</p><div class="invite-controls"><select id="invite-role" aria-label="Inbjuden roll"><option value="player">Spelare</option><option value="admin">Vuxen administratör</option></select><button class="primary-button" type="button" data-create-invite>Skapa inbjudningskod</button></div><output id="invite-code-output"></output>';
       form.closest('.admin-section')?.before(invite);
     }
     let weekly = document.getElementById('weekly-plan-card');
@@ -1490,7 +1490,7 @@
       return [key,{title,count:occurrences.length,markup}];
     }));
     const weeklyChoreMarkup = [...weeklyInfoGroups].map(([key,{title,count}]) => `<button type="button" class="admin-weekly-group" data-open-weekly-info="${escHtml(key)}" aria-haspopup="dialog"><b>${escHtml(title)}</b><span>${weeklyCount(count)}</span><svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button>`).join('');
-    const managerMarkup = `<div class="section-head"><div><h2 tabindex="-1">Veckans uppgifter</h2><p class="admin-muted">Öppna en syssla för att se detaljer och tillfällen.</p></div><span class="level-chip">${data.weeklyChores.length} ${data.weeklyChores.length === 1 ? 'TILLFÄLLE' : 'TILLFÄLLEN'}</span></div>${weeklyChoreMarkup || '<p class="admin-muted">Inga aktiva veckosysslor att hantera.</p>'}`;
+    const managerMarkup = `<div class="section-head"><div><h2 tabindex="-1">Veckans uppgifter</h2></div><span class="level-chip">${data.weeklyChores.length} ${data.weeklyChores.length === 1 ? 'TILLFÄLLE' : 'TILLFÄLLEN'}</span></div>${weeklyChoreMarkup || '<p class="admin-muted">Inga veckosysslor än.</p>'}`;
     if (weeklyManagerMarkup.get(choreManager) !== managerMarkup) {
       choreManager.innerHTML = managerMarkup;
       weeklyManagerMarkup.set(choreManager,managerMarkup);
@@ -1499,7 +1499,7 @@
     if (!choreManager.isConnected) document.getElementById('weekly-plan-card')?.after(choreManager);
     let creatureManager = document.getElementById('admin-family-creatures');
     if (!creatureManager) { creatureManager = document.createElement('section'); creatureManager.id = 'admin-family-creatures'; creatureManager.className = 'card admin-section admin-family-creatures'; }
-    const creatureMarkup = `<div class="section-head"><div><h2>Hantera familjens varelser</h2><p class="admin-muted">Ta bort valfri varelse, även en förbannelsevarelse, från en familjemedlems samling.</p></div><span class="level-chip">${data.familyCreatures.length} VARELSER</span></div>${data.familyCreatures.map((creature) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(creature.creature_name)} · Nivå ${creature.level}</b><small>${escHtml(creature.display_name)} · ${escHtml(creature.rarity)}${creature.is_cursed ? ' · Förbannelsevarelse' : ''}</small></div><button class="filter-tab admin-remove" type="button" data-remove-family-creature="${escHtml(creature.id)}">Ta bort</button></div>`).join('') || '<p class="admin-muted">Inga varelser finns i familjens samlingar.</p>'}`;
+    const creatureMarkup = `<div class="section-head"><div><h2>Hantera familjens varelser</h2></div><span class="level-chip">${data.familyCreatures.length} VARELSER</span></div>${data.familyCreatures.map((creature) => `<div class="admin-list-row"><div class="admin-list-copy"><b>${escHtml(creature.creature_name)} · Nivå ${creature.level}</b><small>${escHtml(creature.display_name)} · ${escHtml(creature.rarity)}${creature.is_cursed ? ' · Förbannelsevarelse' : ''}</small></div><button class="filter-tab admin-remove" type="button" data-remove-family-creature="${escHtml(creature.id)}">Ta bort</button></div>`).join('') || '<p class="admin-muted">Inga varelser finns i familjens samlingar.</p>'}`;
     if (creatureManager.innerHTML !== creatureMarkup) creatureManager.innerHTML = creatureMarkup;
     if (!creatureManager.isConnected) choreManager.after(creatureManager);
     if (creatureManager.nextElementSibling !== nextWeekCard) creatureManager.after(nextWeekCard);
@@ -1639,7 +1639,7 @@
       const completed = data.weekProgress?.completed || 0;
       const assigned = data.weekProgress?.assigned || 0;
       const pending = data.memberProgress.reduce((sum, member) => sum + member.pending, 0);
-      const familyMarkup = `<div class="section-head"><h2>Familjen den här veckan</h2><span style="font-size:9px;color:#8c958d">${completed} av ${assigned} godkända${pending ? ` · ${pending} väntar` : ''}</span></div>${data.memberProgress.map((member, index) => {
+      const familyMarkup = `<div class="section-head"><h2>Familjen den här veckan</h2><span class="family-week-total">${completed} av ${assigned} godkända${pending ? ` · ${pending} väntar` : ''}</span></div>${data.memberProgress.map((member, index) => {
         const colors = ['#f4e7d8','#f8e5ea','#e7edfa','#e8f2e2'];
         const percent = member.assigned ? Math.round(member.completed / member.assigned * 100) : 0;
         return `<div class="member-line"><div class="member-avatar" style="background:${colors[index % colors.length]}">${window.playerAvatar(member.avatar_key)}</div><b>${escHtml(member.display_name)}</b><div class="tiny-progress"><span style="width:${percent}%;background:${colors[index % colors.length]}"></span></div><small>${member.completed}/${member.assigned}${member.pending ? ` · ${member.pending} väntar` : ''}</small></div>`;
@@ -1659,16 +1659,15 @@
         seen.add(key);
         return true;
       }).slice(0, 4);
-      const activityMarkup = `<details class="home-activity"><summary><span>Senaste nytt</span><small>${recent.length} senaste</small></summary>${recent.map(({ submission, at }) => {
+      const activityMarkup = `<details class="home-activity"><summary><span>Senaste nytt</span></summary>${recent.map(({ submission, at }) => {
         const member = data.members.find((item) => item.user_id === submission.user_id);
         const person = member?.display_name || 'Familjemedlem';
         const title = submission.chores?.title || 'Uppdrag';
-        const status = submission.status === 'approved' ? 'klarade uppdraget' : submission.status === 'rejected' ? 'behöver försöka igen med' : 'skickade in';
         const xp = Number(submission.xp_reward) || 0;
         const detail = submission.status === 'approved' ? (xp > 0 ? `Godkänt · +${xp} XP` : 'Godkänt') : submission.status === 'rejected' ? 'Skickat tillbaka' : 'Väntar på godkännande';
         const face = uiIcon(submission.status === 'approved' ? 'check' : submission.status === 'rejected' ? 'refresh' : 'clock');
-        return `<div class="activity-line"><div class="activity-face" aria-hidden="true">${face}</div><div class="activity-text"><b>${escHtml(person)}</b> ${status} ${escHtml(title)}<small>${detail} · <time datetime="${new Date(at).toISOString()}">${escHtml(dateForNotice(at))}</time></small></div></div>`;
-      }).join('') || '<p class="empty-note">Ingen familjeaktivitet ännu.</p>'}</details>`;
+        return `<div class="activity-line"><div class="activity-face" aria-hidden="true">${face}</div><div class="activity-text"><b>${escHtml(person)}</b> · ${escHtml(title)}<small>${detail} · <time datetime="${new Date(at).toISOString()}">${escHtml(dateForNotice(at))}</time></small></div></div>`;
+      }).join('') || '<p class="empty-note">Inget nytt i familjen än.</p>'}</details>`;
       if (activityCard.dataset.remoteMarkup !== activityMarkup || activityCard.dataset.feedOwner !== feedOwner) {
         window.captureLiveHomeFeedDisclosure();
         const previous = activityCard.querySelector('summary');
@@ -1697,21 +1696,18 @@
       permissionCard.hidden = data.member.role !== 'admin';
       const badge = permissionCard.querySelector('.admin-role-chip');
       if (badge && badge.textContent !== 'ADMINISTRATÖR') badge.textContent = 'ADMINISTRATÖR';
-      const description = permissionCard.querySelector('p');
-      if (description && description.textContent !== 'Du är en av familjens administratörer.') description.textContent = 'Du är en av familjens administratörer.';
+      permissionCard.querySelector('p')?.remove();
     }
     const aboutCard = [...document.querySelectorAll('#view-root .family-card')].find((card) => card.querySelector('h2')?.textContent.includes('Om den här appen'));
-    const about = aboutCard?.querySelector('.level-chip');
-    if (about && about.textContent.includes('ENHETEN')) about.textContent = 'Familjekonto';
-    const aboutText = aboutCard?.querySelector('p');
-    const syncedText = 'Familjens uppdrag, mynt och varelser synkas mellan era enheter.';
-    if (aboutText && aboutText.textContent.includes('sparas lokalt') && aboutText.textContent !== syncedText) aboutText.textContent = syncedText;
+    const aboutText = aboutCard?.querySelector('[data-profile-storage]');
+    const syncedText = 'Sysslor, mynt och varelser synkas mellan familjens enheter.';
+    if (aboutText && aboutText.textContent !== syncedText) aboutText.textContent = syncedText;
     if (document.querySelector('#view-root .profile-layout') && !document.getElementById('family-settings-card')) {
       const adminCount = data.members.filter((member) => member.role === 'admin').length;
       const actions = document.createElement('section');
       actions.id = 'family-settings-card';
       actions.className = 'card family-card family-settings-card';
-      actions.innerHTML = `<div class="section-head"><div><h2>Familjeinställningar</h2><p>Lämna familjen eller hantera hela familjens äventyr.</p></div></div><div class="family-settings-actions"><button type="button" class="filter-tab family-leave-button" data-leave-family >Lämna familjen</button>${data.member.role === 'admin' ? '<button type="button" class="filter-tab family-delete-button" data-delete-family>Radera familjen</button>' : ''}</div>`;
+      actions.innerHTML = `<div class="section-head"><div><h2>Familjeinställningar</h2></div></div><div class="family-settings-actions"><button type="button" class="filter-tab family-leave-button" data-leave-family >Lämna familjen</button>${data.member.role === 'admin' ? '<button type="button" class="filter-tab family-delete-button" data-delete-family>Radera familjen</button>' : ''}</div>`;
       if (aboutCard) aboutCard.before(actions);
       else document.querySelector('#view-root .profile-layout')?.after(actions);
     }
@@ -2013,7 +2009,7 @@
         weeklyInfo.editedChore = chore.id;
         closeWeeklyInfo();
       }
-      window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><div class="eyebrow">DENNA VECKA</div><h2>Redigera veckouppgift</h2><p>Ändra uppgiftens namn, belöning, ansvariga eller dag.</p><form id="admin-edit-current-weekly-chore"><input type="hidden" name="choreId" value="${escHtml(chore.id)}"><label>Uppgiftens namn<input name="title" maxlength="85" required value="${escHtml(baseTitle)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(chore.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP-belöning<input name="xp" type="number" min="0" max="500" required value="${chore.xp_reward}"></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" required value="${chore.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option ${chore.difficulty==='Lätt'?'selected':''}>Lätt</option><option ${chore.difficulty==='Mellan'?'selected':''}>Mellan</option><option ${chore.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Planerad dag<select name="scheduledFor"><option value="" ${!scheduledFor?'selected':''}>Ingen särskild dag</option>${dayOptions}</select></label><fieldset class="planned-chore-assignees"><legend>Ansvariga personer</legend>${memberFields}</fieldset><label class="repeat-weekly-control"><input type="checkbox" name="repeatWeekly" ${chore.repeat_weekly ? 'checked' : ''}> Upprepa varje vecka</label><p class="planned-chore-note">Om en viss dag väljs ska exakt en person vara ansvarig. Redigering låses när uppgiften skickats in.</p><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
+      window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><div class="eyebrow">DENNA VECKA</div><h2>Redigera veckouppgift</h2><form id="admin-edit-current-weekly-chore"><input type="hidden" name="choreId" value="${escHtml(chore.id)}"><label>Uppgiftens namn<input name="title" maxlength="85" required value="${escHtml(baseTitle)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(chore.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP-belöning<input name="xp" type="number" min="0" max="500" required value="${chore.xp_reward}"></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" required value="${chore.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option ${chore.difficulty==='Lätt'?'selected':''}>Lätt</option><option ${chore.difficulty==='Mellan'?'selected':''}>Mellan</option><option ${chore.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Planerad dag<select name="scheduledFor"><option value="" ${!scheduledFor?'selected':''}>Ingen särskild dag</option>${dayOptions}</select></label><fieldset class="planned-chore-assignees"><legend>Ansvariga personer</legend>${memberFields}</fieldset><label class="repeat-weekly-control"><input type="checkbox" name="repeatWeekly" ${chore.repeat_weekly ? 'checked' : ''}> Upprepa varje vecka</label><p class="planned-chore-note">Om en viss dag väljs ska exakt en person vara ansvarig. Redigering låses när uppgiften skickats in.</p><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
       if (weeklyInfo?.editing) root.querySelector('#admin-edit-current-weekly-chore input[name="title"]')?.focus();
       return;
     }
@@ -2075,7 +2071,7 @@
       const memberFields = data.members.map((member) => `<label><input type="checkbox" name="assignees" value="${escHtml(member.user_id)}" ${selectedUsers.has(member.user_id) ? 'checked' : ''}> ${escHtml(member.display_name)}</label>`).join('');
       const weekdays = ['Måndag','Tisdag','Onsdag','Torsdag','Fredag','Lördag','Söndag'];
       const dayOptions = weekdays.map((day,index) => { const date = new Date(`${data.nextPlan.week_start}T12:00:00`); date.setDate(date.getDate()+index); const value = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm'}).format(date); return `<option value="${value}" ${value===scheduledFor?'selected':''}>${day} · ${new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short'}).format(date)}</option>`; }).join('');
-      window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><div class="eyebrow">NÄSTA VECKA</div><h2>Redigera syssla</h2><p>Ändra detaljer, ansvariga eller vilken dag sysslan ska göras.</p><form id="admin-edit-planned-chore"><input type="hidden" name="choreId" value="${escHtml(chore.id)}"><label>Sysslans namn<input name="title" maxlength="85" required value="${escHtml(baseTitle)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(chore.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP-belöning<input name="xp" type="number" min="0" max="500" required value="${chore.xp_reward}"></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" required value="${chore.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" ${chore.difficulty==='Lätt'?'selected':''}>Lätt</option><option value="Mellan" ${chore.difficulty==='Mellan'?'selected':''}>Mellan</option><option value="Svår" ${chore.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Planerad dag<select name="scheduledFor"><option value="" ${!scheduledFor?'selected':''}>Ingen särskild dag · gemensam syssla</option>${dayOptions}</select></label><fieldset class="planned-chore-assignees"><legend>Ansvariga personer</legend>${memberFields}</fieldset><p class="planned-chore-note">Väljer du en dag behöver exakt en person vara ansvarig. Utan dag kan flera göra sysslan tillsammans.</p><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
+      window.openModal?.(`<div class="planned-chore-edit"><button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><div class="eyebrow">NÄSTA VECKA</div><h2>Redigera syssla</h2><form id="admin-edit-planned-chore"><input type="hidden" name="choreId" value="${escHtml(chore.id)}"><label>Sysslans namn<input name="title" maxlength="85" required value="${escHtml(baseTitle)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(chore.description||'')}</textarea></label><div class="planned-chore-rewards"><label>XP-belöning<input name="xp" type="number" min="0" max="500" required value="${chore.xp_reward}"></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" required value="${chore.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" ${chore.difficulty==='Lätt'?'selected':''}>Lätt</option><option value="Mellan" ${chore.difficulty==='Mellan'?'selected':''}>Mellan</option><option value="Svår" ${chore.difficulty==='Svår'?'selected':''}>Svår</option></select></label><label>Planerad dag<select name="scheduledFor"><option value="" ${!scheduledFor?'selected':''}>Ingen särskild dag · gemensam syssla</option>${dayOptions}</select></label><fieldset class="planned-chore-assignees"><legend>Ansvariga personer</legend>${memberFields}</fieldset><p class="planned-chore-note">Väljer du en dag behöver exakt en person vara ansvarig. Utan dag kan flera göra sysslan tillsammans.</p><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
       return;
     }
     const deleteWeeklyChore = event.target.closest('[data-delete-weekly-chore]');
