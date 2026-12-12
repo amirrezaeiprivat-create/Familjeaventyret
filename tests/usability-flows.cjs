@@ -105,6 +105,8 @@ const fixture = (mode,width) => {
       const avatarFailureGate=new Promise(resolve=>{releaseAvatarFailure=resolve;});
       let releaseDecision;
       const decisionGate=new Promise(resolve=>{releaseDecision=resolve;});
+      let releaseBankFailure;
+      const bankFailureGate=new Promise(resolve=>{releaseBankFailure=resolve;});
       const testRows=()=>{const rows=fixture(mode,width);rows.family_members.find(member=>member.user_id==='a').avatar_key=savedAvatar;return rows;};
       page.on('pageerror', (error) => errors.push(String(error)));
       await page.clock.setFixedTime(new Date(time));
@@ -125,6 +127,10 @@ const fixture = (mode,width) => {
             return route.fulfill({json:{data:savedAvatar,error:null}});
           }
           if(name==='add_current_weekly_chores'){
+            if(args.p_title==='Torka av köksbordet'){
+              assert.deepEqual(args,{p_plan_id:'current',p_title:'Torka av köksbordet',p_description:'',p_xp:50,p_tokens:30,p_difficulty:'Mellan',p_mode:'count',p_assignees:['p'],p_frequency:1,p_schedule:null});
+              return route.fulfill({json:{data:['created-fast'],error:null}});
+            }
             assert.equal(args.p_title,'Utkast för veckan');
             assert.equal(args.p_schedule[0].user_id,'p');
             return route.fulfill({json:{data:['created'],error:null}});
@@ -156,8 +162,11 @@ const fixture = (mode,width) => {
               assert.equal(args.p_estimated_minutes,25);
               assert.equal(args.p_description,'Laga kvällens middag.');
               assert.equal(args.p_manual,true);
+              assert.equal(args.p_difficulty,'Svår');
+              assert.equal(args.p_xp,70);
+              assert.equal(args.p_tokens,50);
               if(rpc.filter(name=>name==='admin_create_chore_bank_listing').length===1){
-                return route.fulfill({json:{data:null,error:{message:'Test: försök spara igen'}}});
+                return bankFailureGate.then(()=>route.fulfill({json:{data:null,error:{message:'Test: försök spara igen'}}}));
               }
               return route.fulfill({json:{data:'test-bank-chore',error:null}});
             }
@@ -390,7 +399,38 @@ const fixture = (mode,width) => {
         assert.equal(await page.locator('.admin-quick-heading h1').innerText(),'Lägg till en syssla');
         assert.equal(await page.locator('.admin-workspace').isVisible(),false);
         assert.equal(await page.locator('#weekly-plan-card').isVisible(),false);
+        assert.equal(await create.locator('[name="difficulty"]').isVisible(),true);
+        assert.equal(await create.locator('[name="repeatWeekly"]').isVisible(),false);
+        assert.equal(await create.locator('[name="quickAssignee"]').evaluate(el=>el.required),true);
+        assert.equal(await create.locator('[data-composer-reward]').innerText(),'30 XP · 15 mynt');
+        await create.locator('[name="difficulty"]').selectOption('Mellan');
+        assert.equal(await create.locator('[data-composer-reward]').innerText(),'50 XP · 30 mynt');
+        assert.equal(await create.locator('[name="xp"]').isVisible(),false);
         await shot('Familjeaventyret-admin-skapa');
+        const titleInput=create.locator('[name="title"]');
+        const submitChore=create.getByRole('button',{name:'Spara syssla',exact:true});
+        await submitChore.click();
+        await create.getByText('Skriv ett namn på sysslan.',{exact:true}).waitFor();
+        assert.equal(await titleInput.getAttribute('aria-invalid'),'true');
+        await page.waitForFunction(()=>document.querySelector('#admin-create-quest [name=title]')===document.activeElement);
+        assert.equal(rpc.filter(name=>name==='add_current_weekly_chores').length,0);
+        const reuse=create.locator('.composer-reuse');
+        await reuse.locator('summary').press('Enter');
+        const pastName=reuse.getByRole('button').first();
+        const previousTitle=await pastName.innerText();
+        await pastName.press('Enter');
+        assert.equal(await titleInput.inputValue(),previousTitle);
+        assert.equal(await titleInput.getAttribute('aria-invalid'),null);
+        assert.equal(await titleInput.evaluate(el=>document.activeElement===el),true);
+        assert.equal(await create.locator('[name="quickAssignee"]').inputValue(),'');
+        assert.equal(await create.locator('[name="difficulty"]').inputValue(),'Mellan');
+
+        await create.locator('[name="title"]').fill('Torka av köksbordet');
+        await create.locator('[name="quickAssignee"]').selectOption('p');
+        await create.getByRole('button',{name:'Spara syssla',exact:true}).click();
+        await page.getByText('Sysslan lades till.',{exact:true}).waitFor();
+        assert.equal(await create.locator('[name="title"]').inputValue(),'');
+        assert.equal(await create.locator('[data-composer-reward]').innerText(),'30 XP · 15 mynt');
         await create.locator('[name="title"]').fill('Utkast från snabbmenyn');
         await page.getByRole('button',{name:'Tillbaka',exact:true}).click();
         assert.equal(await page.locator('.welcome-row h1').isVisible(),true);
@@ -422,12 +462,31 @@ const fixture = (mode,width) => {
         assert.equal(await create.isVisible(),false);
         assert.equal(await page.locator('#admin-chore-bank .bank-admin-list').isVisible(),false);
         assert.equal(await quickBank.locator('[name="title"]').inputValue(),'Utkast från snabbmenyn');
+        assert.equal(await quickBank.locator('[name="description"]').isVisible(),false);
+        assert.equal(await quickBank.locator('[name="scheduledFor"]').evaluate(el=>el.required),false);
+        if(width===390){
+          const submitRect=await quickBank.getByRole('button',{name:'Lägg i Sysselbanken',exact:true}).boundingBox();
+          const navRect=await page.locator('.mobile-nav').boundingBox();
+          assert.ok(submitRect.y+submitRect.height<=navRect.y, 'Basic bank action stays above bottom navigation at common phone size');
+          if(process.env.ADMIN_QUICK_SCREENSHOTS) await page.waitForFunction(()=>Number(getComputedStyle(document.getElementById('toast')).opacity)===0);
+        }
+        await shot('Familjeaventyret-admin-bank-enkel');
+        await quickBank.locator('.admin-form-options > summary').click();
         await quickBank.locator('[name="title"]').fill('Laga mat tillsammans');
         await quickBank.locator('[name="description"]').fill('Laga kvällens middag.');
         await quickBank.locator('[name="requiredPeople"]').fill('2');
-        await quickBank.locator('[name="scheduledFor"]').fill('2026-12-06');
+        await quickBank.getByRole('button',{name:'Lägg i Sysselbanken',exact:true}).click();
+        const bankDate=quickBank.locator('[name="scheduledFor"]');
+        assert.equal(await bankDate.getAttribute('aria-invalid'),'true');
+        await page.waitForFunction(()=>document.querySelector('#admin-create-bank-chore [name=scheduledFor]')===document.activeElement);
+        assert.equal(rpc.filter(name=>name==='admin_create_chore_bank_listing').length,0);
+        await bankDate.fill('2026-12-06');
+        assert.equal(await bankDate.getAttribute('aria-invalid'),null);
         await quickBank.locator('[name="estimatedMinutes"]').fill('25');
         assert.equal(await quickBank.locator('[name="scheduledFor"]').evaluate(el=>el.required),true);
+        assert.match(await quickBank.locator('[data-composer-date-hint]').innerText(),/Välj dag/);
+        await quickBank.locator('[name="difficulty"]').selectOption('Svår');
+        assert.equal(await quickBank.locator('[data-composer-reward]').innerText(),'70 XP · 50 mynt');
         assert.equal(await quickBank.locator('[name="cooldownDays"]').isVisible(),false);
         const assignment=quickBank.locator('[data-quick-bank-assignee]');
         await assignment.selectOption('p');
@@ -447,8 +506,19 @@ const fixture = (mode,width) => {
           await shot('Familjeaventyret-admin-sysselbanken-falt');
         }
         const saveBank=quickBank.getByRole('button',{name:/Lägg i Sysselbanken/});
+        const startedBank=page.waitForRequest(request=>request.url()===origin+'/mock-rpc'&&request.postDataJSON().name==='admin_create_chore_bank_listing');
         await saveBank.click();
-        await page.getByText('Test: försök spara igen',{exact:true}).waitFor();
+        await startedBank;
+        await quickBank.getByText('Sparar i Sysselbanken…',{exact:true}).waitFor();
+        await page.evaluate(()=>window.renderGame());
+        assert.equal(await saveBank.isDisabled(),true);
+        assert.equal(await saveBank.getAttribute('aria-busy'),'true');
+        await quickBank.evaluate(form=>form.requestSubmit());
+        assert.equal(rpc.filter(name=>name==='admin_create_chore_bank_listing').length,1);
+        releaseBankFailure();
+        await quickBank.getByText('Test: försök spara igen',{exact:true}).waitFor();
+        await page.evaluate(()=>window.renderGame());
+        await quickBank.getByText('Test: försök spara igen',{exact:true}).waitFor();
         assert.equal(await saveBank.isEnabled(),true);
         assert.equal(await quickBank.locator('[name="title"]').inputValue(),'Laga mat tillsammans');
         assert.equal(await quickBank.locator('[name="description"]').inputValue(),'Laga kvällens middag.');
@@ -459,6 +529,8 @@ const fixture = (mode,width) => {
         await page.getByText('Extrasysslan lades i Sysselbanken.',{exact:true}).waitFor();
         assert.equal(rpc.filter(name=>name==='admin_create_chore_bank_listing').length,2);
         assert.equal(await quickBank.locator('[name="title"]').inputValue(),'');
+        assert.equal(await quickBank.locator('[data-composer-reward]').innerText(),'30 XP · 15 mynt');
+        assert.equal(await quickBank.locator('[name="description"]').isVisible(),false);
         assert.equal(await create.locator('[name="title"]').inputValue(),'');
         await openShortcut('panel');
         assert.equal(await page.locator('.admin-inbox').isVisible(),false);
@@ -930,7 +1002,25 @@ const fixture = (mode,width) => {
       const title=planner.locator('[name="title"]');
       assert.equal(await title.evaluate(el=>el===document.activeElement),true);
       await title.fill('Utkast för veckan');
-      await planner.locator('.admin-form-options > summary').click();
+      const composerDetails=planner.locator('.admin-form-options > summary');
+      assert.ok((await composerDetails.boundingBox()).height>=44);
+      const basicSave=planner.getByRole('button',{name:'Spara syssla',exact:true});
+      assert.ok((await basicSave.boundingBox()).height>=44);
+      const saveContrast=await basicSave.evaluate(el=>{
+        const ctx=document.createElement('canvas').getContext('2d');
+        const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};
+        const lum=values=>values.reduce((sum,value,i)=>sum+[.2126,.7152,.0722][i]*(value<=10?value/3294.6:((value/255+.055)/1.055)**2.4),0);
+        const {color,backgroundColor,backgroundImage}=getComputedStyle(el);
+        const l=[lum(rgb(color)),lum(rgb(backgroundColor))].sort((a,b)=>a-b);
+        return backgroundImage==='none' ? (l[1]+.05)/(l[0]+.05) : 0;
+      });
+      assert.ok(saveContrast>=4.5,`Save label contrast ${saveContrast}`);
+      assert.equal(await planner.locator('[name="detail"]').isVisible(),false);
+      assert.equal(await planner.locator('[name="quickAssignee"]').evaluate(el=>el.validity.valueMissing),true);
+      if(width===1280&&process.env.ADMIN_QUICK_SCREENSHOTS){
+        await page.screenshot({path:process.env.ADMIN_QUICK_SCREENSHOTS+'/Familjeaventyret-admin-desktop.png'});
+      }
+      await composerDetails.click();
       await planner.locator('[name="scheduleMode"][value="days"]').check();
       const sunday=planner.locator('[data-weekday-row]').last();
       await sunday.locator('[name="weekdays"]').check();
@@ -952,6 +1042,7 @@ const fixture = (mode,width) => {
       const bank=page.locator('#admin-create-bank-chore');
       const bankTitle=bank.locator('[name="title"]');
       await bankTitle.fill('Spara ett bankutkast');
+      await bank.locator('.admin-form-options > summary').click();
       await bank.locator('[name="manualRepublish"]').uncheck();
       await bank.locator('[name="cooldownDays"]').fill('0');
       await bank.getByRole('button',{name:/Lägg i Sysselbanken/}).click();

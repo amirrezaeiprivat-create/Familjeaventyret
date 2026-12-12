@@ -1325,13 +1325,6 @@ body:has(.app-modal-surface[open]) { overflow:hidden; }
   display:block;max-width:760px;padding:clamp(14px,3vw,24px);
 }
 .admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank :is(.bank-admin-list,.section-head .eyebrow,.section-head .admin-muted) { display:none; }
-.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank .quick-bank-assignee { grid-column:1/-1; }
-.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore {
-  grid-template-columns:repeat(2,minmax(0,1fr));
-}
-.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore > * { grid-column:1/-1; }
-.admin-quick-heading[data-admin-quick-mode="create"] ~ #admin-chore-bank #admin-create-bank-chore > label:has([name="xp"],[name="tokens"]) { grid-column:span 1; }
-
 /* Home keeps today's actions in front and moves everything optional behind compact rows. */
 .home-dashboard .right-col {grid-template-columns:minmax(0,1fr);gap:10px}
 .home-dashboard .home-schedule .journey-heading {align-items:center;margin-bottom:8px}
@@ -2046,4 +2039,195 @@ body:has(#view-root > .action-home-intro),#view-root > .action-home-intro {backg
 @media (max-width:380px) {
  .admin-workspace[data-group="planner"] .admin-week-toolbar { gap:4px; }
  .admin-workspace .admin-week-add { padding-inline:6px;max-width:116px; }
+}
+
+/* The composer leads with the choices that affect this chore. */
+#view-root .admin-section form:is([data-simple-planner],[data-simple-bank-composer]) {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+  align-items: start;
+}
+#view-root .admin-section form:is([data-simple-planner],[data-simple-bank-composer]) > * {
+  grid-column: 1/-1;
+}
+#view-root .admin-section [data-simple-bank-composer] > .composer-people,
+#view-root .admin-section [data-simple-bank-composer] > [data-composer-difficulty] {
+  grid-column: auto;
+}
+#view-root .admin-section [data-simple-planner] .admin-quick-choice {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+#view-root .admin-section form:is([data-simple-planner],[data-simple-bank-composer]) label {
+  color: var(--ink);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+#view-root [data-composer-difficulty] { min-width: 0; }
+#view-root [data-composer-reward] { display: block; margin-top: 4px; }
+#view-root [data-composer-reward], #view-root [data-composer-date-hint] {
+  color: var(--deep);
+  font-size: .875rem;
+  font-weight: 650;
+}
+#view-root .admin-section form:is([data-simple-planner],[data-simple-bank-composer]) > button {
+  justify-self: stretch;
+  min-height: 48px;
+  font-size: .9375rem;
+  color: #fff;
+  background: var(--deep);
+  background: color-mix(in srgb, var(--deep) 72%, var(--ink));
+  border-color: var(--deep);
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) .admin-form-options {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) .admin-form-options > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+  min-height: 44px;
+  font-size: .875rem;
+  list-style: none;
+  color: var(--deep);
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) .admin-form-options > summary::-webkit-details-marker { display:none; }
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) .admin-form-options > summary::after {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  margin-right: 4px;
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) .admin-form-options[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+#view-root #admin-create-bank-chore .bank-v2-publish-options {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) .admin-form-options > summary:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+@media (max-width: 360px) {
+  #view-root .admin-section [data-simple-planner] .admin-quick-choice { grid-template-columns: minmax(0,1fr); }
+}
+
+#view-root .admin-quick-heading[data-admin-quick-mode="create"] ~ .admin-section:has(#admin-create-quest[data-simple-planner]) > .section-head {
+  display: none;
+}
+#view-root .admin-quick-heading[data-admin-quick-mode="create"] ~ .admin-section #admin-create-quest[data-simple-planner] {
+  margin-top: 0;
+}
+
+/* A compact frame for the creation shortcuts, not a second dashboard. */
+#view-root .admin-quick-heading:is([data-admin-quick-mode="create"],[data-admin-quick-mode="next"]) {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  max-width: 760px;
+  margin-bottom: 12px;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#view-root .admin-quick-heading:is([data-admin-quick-mode="create"],[data-admin-quick-mode="next"]) .admin-quick-back {
+  min-height: 44px;
+}
+#view-root .composer-reuse {
+  margin-top: -6px;
+  color: var(--deep);
+}
+#view-root .composer-reuse summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 800;
+  list-style: none;
+}
+#view-root .composer-reuse summary::-webkit-details-marker { display:none; }
+#view-root .composer-reuse summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline: 3px 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+#view-root .composer-reuse[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+#view-root .composer-reuse-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr));
+  gap: 8px;
+  padding-bottom: 4px;
+}
+#view-root .composer-reuse-list button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: start;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#view-root .composer-reuse-list button:hover { background: var(--pale); }
+#view-root .composer-reuse :is(button,summary):focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) input::placeholder {
+  color: color-mix(in srgb,var(--ink) 74%,var(--card));
+  opacity: 1;
+}
+#view-root :is([data-simple-planner],[data-simple-bank-composer]) [aria-invalid="true"] { border-color: #9a3f35; }
+#view-root .composer-field-error, #view-root [data-composer-feedback="error"] { color: #8c362e; }
+#view-root .composer-field-error, #view-root [data-composer-feedback] {
+  font-size: .875rem;
+  line-height: 1.4;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+#view-root [data-composer-feedback]:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#view-root [data-composer-feedback="error"] {
+  margin-top: -4px;
+  padding: 8px 12px;
+  background: #fff3ef;
+  border-radius: 8px;
+}
+#view-root [data-composer-feedback="pending"] { color: var(--deep); }
+#view-root .admin-quick-heading:is([data-admin-quick-mode="create"],[data-admin-quick-mode="next"])::after,
+#view-root .admin-quick-heading[data-admin-quick-mode="create"][data-quick-assignment="bank"] ~ #admin-chore-bank > .section-head {
+  display: none;
+}
+#view-root .admin-quick-heading[data-admin-quick-mode="create"][data-quick-assignment="bank"] ~ #admin-chore-bank > form {
+  margin-top: 0;
 }

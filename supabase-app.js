@@ -755,6 +755,9 @@
     const {scheduledFor,requiredPeople,manualRepublish,cooldownDays}=form.elements;
     scheduledFor.min=window.familyCalendar.dayKey();
     scheduledFor.required=Number(requiredPeople.value)>1;
+    const dateHint = form.querySelector('[data-composer-date-hint]');
+    const dateCopy = scheduledFor.required ? 'Välj dag när flera ska hjälpa till.' : 'Valfritt för en person.';
+    if (dateHint && dateHint.textContent !== dateCopy) dateHint.textContent = dateCopy;
     const dated=Boolean(scheduledFor.value);
     const auto=!manualRepublish.checked&&!dated;
     cooldownDays.required=auto;
@@ -768,6 +771,190 @@
   document.addEventListener('change',event=>{
     if(event.target.form?.id==='admin-create-bank-chore') syncBankListingForm(event.target.form);
   });
+  function showComposerReward(form) {
+    const reward = form.querySelector('[data-composer-reward]');
+    if (!reward) return;
+    const value = `${form.elements.xp.value} XP · ${form.elements.tokens.value} mynt`;
+    if (reward.textContent !== value) reward.textContent = value;
+  }
+  function decorateComposerReward(form) {
+    const existing = form.querySelector('[data-composer-difficulty]');
+    if (existing) return existing;
+    const label = form.elements.difficulty.closest('label');
+    const group = document.createElement('div');
+    group.dataset.composerDifficulty = '';
+    label.before(group);
+    const reward = document.createElement('output');
+    reward.id = `${form.id}-reward`;
+    reward.dataset.composerReward = '';
+    reward.setAttribute('aria-label', 'Belöning');
+    form.elements.difficulty.setAttribute('aria-describedby', reward.id);
+    group.append(label, reward);
+    for (const name of ['xp', 'tokens']) {
+      const field = form.elements[name];
+      field.closest('label').replaceWith(field);
+      field.hidden = true;
+    }
+    showComposerReward(form);
+    return group;
+  }
+  document.addEventListener('change', event => {
+    if (event.target.name === 'difficulty' && event.target.form) showComposerReward(event.target.form);
+  });
+  const composerFeedback = new Map();
+  const invalidFocusPending = new WeakSet();
+  const composerForm = form => form?.matches('form[data-simple-planner],form[data-simple-bank-composer]');
+  function paintComposerFeedback(form) {
+    const feedback = form.querySelector('[data-composer-feedback]');
+    const button = form.querySelector('button[type="submit"]');
+    const state = composerFeedback.get(form.dataset.adminDraftScope);
+    const pending = state?.kind === 'pending';
+    if (pending) button.disabled = true;
+    else if (button.hasAttribute('aria-busy')) button.disabled = false;
+    if (pending) button.setAttribute('aria-busy', 'true');
+    else button.removeAttribute('aria-busy');
+    if (!feedback) return;
+    feedback.dataset.composerFeedback = state?.kind || '';
+    const msg = state?.message || '';
+    if (feedback.textContent !== msg) feedback.textContent = msg;
+  }
+  function setComposerFeedback(form, kind, message) {
+    if (kind === 'error' && /failed to fetch|networkerror|load failed|network request failed|fetcherror/i.test(message)) {
+      message = 'Kunde inte bekräfta att sysslan sparades. Kontrollera listan innan du försöker igen.';
+    }
+    const scope = form.dataset.adminDraftScope;
+    if (!scope) {
+      if (kind === 'error') window.showToast?.(message);
+      return;
+    }
+    if (kind) composerFeedback.set(scope, {kind, message});
+    else composerFeedback.delete(scope);
+    const live = document.getElementById(form.id);
+    // Keep an error with the exact draft it belongs to, not a different member or week.
+    if (live?.dataset.adminDraftScope === scope) paintComposerFeedback(live);
+  }
+  function decorateComposerTools(form) {
+    const title = form.elements.title;
+    const past = [...data.allChores].filter(item => item.kind === 'weekly')
+      .sort((a,b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    const seen = new Set(), recent = [];
+    for (const item of past) {
+      const name = baseWeeklyTitle(item.title);
+      const key = name.replace(/\s+/g,' ').toLocaleLowerCase('sv-SE');
+      if (!name || name.length > title.maxLength || seen.has(key)) continue;
+      seen.add(key);
+      recent.push(name);
+      if (recent.length === 4) break;
+    }
+    if (recent.length) {
+      const list = document.createElement('details');
+      list.className = 'composer-reuse';
+      list.innerHTML = '<summary>Använd tidigare namn</summary><div class="composer-reuse-list"></div>';
+      for (const name of recent) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name;
+        button.addEventListener('click', () => {
+          title.value = name;
+          title.dispatchEvent(new Event('input',{bubbles:true}));
+          list.open = false;
+          title.focus({preventScroll:true});
+        });
+        list.lastElementChild.append(button);
+      }
+      title.closest('label').after(list);
+    }
+    const feedback = document.createElement('div');
+    feedback.dataset.composerFeedback = '';
+    feedback.setAttribute('role','status');
+    feedback.setAttribute('aria-atomic','true');
+    form.append(feedback);
+  }
+  function composerFieldError(field, message) {
+    const id = `${field.form.id}-error-${field.name}`;
+    let error = document.getElementById(id);
+    const ids = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(x=>x && x!==id);
+    if (message) {
+      if (!error) {
+        error = document.createElement('small');
+        error.id = id;
+        error.className = 'composer-field-error';
+        field.closest('label')?.append(error);
+      }
+      error.textContent = message;
+      field.setAttribute('aria-invalid','true');
+      ids.push(id);
+    } else {
+      error?.remove();
+      field.removeAttribute('aria-invalid');
+    }
+    if (ids.length) field.setAttribute('aria-describedby',ids.join(' '));
+    else field.removeAttribute('aria-describedby');
+  }
+  function composerInvalidMessage(field) {
+    if (field.name === 'title') return 'Skriv ett namn på sysslan.';
+    if (field.name === 'quickAssignee') return 'Välj vem som ska göra sysslan.';
+    if (field.name === 'scheduledFor') return field.validity.valueMissing
+      ? 'Välj en dag när flera ska hjälpa till.' : 'Välj i dag eller en senare dag.';
+    if (field.name === 'requiredPeople') return `Ange mellan 1 och ${field.max} deltagare.`;
+    if (field.name === 'estimatedMinutes') return 'Ange mellan 1 och 600 minuter.';
+    if (field.name === 'cooldownDays') return 'Ange mellan 0 och 365 dagars vila.';
+    return '';
+  }
+  document.addEventListener('invalid', event => {
+    const field = event.target, form = field.form;
+    if (!composerForm(form)) return;
+    const message = composerInvalidMessage(field);
+    if (!message) return;
+    event.preventDefault();
+    const details = field.closest('.admin-form-options');
+    if (details) details.open = true;
+    composerFieldError(field,message);
+    if (!invalidFocusPending.has(form)) {
+      invalidFocusPending.add(form);
+      setTimeout(() => { invalidFocusPending.delete(form); if (field.isConnected) field.focus(); },0);
+    }
+  }, true);
+  function refreshComposerValidation(event) {
+    const field = event.target, form = field.form;
+    if (!composerForm(form)) return;
+    if (field.name === 'title') field.setCustomValidity(field.value && !field.value.trim() ? 'Skriv ett namn på sysslan.' : '');
+    if (form.id === 'admin-create-bank-chore' && field.name === 'requiredPeople') {
+      syncBankListingForm(form);
+      if (form.elements.scheduledFor.validity.valid && form.elements.scheduledFor.hasAttribute('aria-invalid')) composerFieldError(form.elements.scheduledFor,'');
+    }
+    if (field.validity?.valid && field.hasAttribute('aria-invalid')) composerFieldError(field,'');
+    if (composerFeedback.get(form.dataset.adminDraftScope)?.kind === 'error') setComposerFeedback(form,'','');
+  }
+  document.addEventListener('input',refreshComposerValidation);
+  document.addEventListener('change',refreshComposerValidation);
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (!composerForm(form)) return;
+    if (composerFeedback.get(form.dataset.adminDraftScope)?.kind === 'pending' || !form.elements.title.value.trim()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!form.elements.title.value.trim()) {
+        composerFieldError(form.elements.title,'Skriv ett namn på sysslan.');
+        form.elements.title.focus();
+      }
+    }
+  }, true);
+  function enhanceBankComposer(form) {
+    if (form.dataset.simpleBankComposer !== undefined) return;
+    form.dataset.simpleBankComposer = '';
+    const button = form.querySelector('button[type="submit"]');
+    const options = document.createElement('details');
+    options.className = 'admin-form-options bank-composer-options';
+    options.innerHTML = '<summary>Beskrivning, tid och återpublicering</summary>';
+    form.insertBefore(options, button);
+    options.append(form.elements.description.closest('label'), form.elements.estimatedMinutes.closest('label'), form.querySelector('.bank-v2-publish-options'));
+    decorateComposerReward(form);
+    form.elements.title.closest('label').classList.add('composer-name');
+    form.elements.requiredPeople.closest('label').classList.add('composer-people');
+    button.textContent = 'Lägg i Sysselbanken';
+    decorateComposerTools(form);
+  }
   function enhanceWeeklyComposer(form,plan) {
     if(!form||!plan||form.hasAttribute('data-simple-planner')) return;
     const schedule=form.querySelector('input[name="scheduleMode"]')?.closest('fieldset');
@@ -782,16 +969,19 @@
     quick.dataset.quickChoice='';
     quick.innerHTML=`<label>Ansvarig<select name="quickAssignee"><option value="">Välj person</option>${data.members.map(member=>`<option value="${escHtml(member.user_id)}">${escHtml(member.display_name)}</option>`).join('')}</select></label>
       <label>Dag<select name="quickDay"><option value="">Valfri dag</option>${weekdayNames.map((day,index)=>`<option value="${index+1}" ${index+1<firstDay?'disabled':''}>${escHtml(day[0].toUpperCase()+day.slice(1))}</option>`).join('')}</select></label>`;
+    title.classList.add('composer-name');
+    title.firstChild.textContent = 'Sysslans namn';
     title.after(quick);
+    quick.after(decorateComposerReward(form));
     const mode=document.createElement('label');
     mode.innerHTML='<input type="radio" name="scheduleMode" value="quick"> En ansvarig';
     schedule.querySelector('legend')?.after(mode);
     mode.querySelector('input').checked=true;
     const options=document.createElement('details');
     options.className='admin-form-options';
-    options.innerHTML='<summary>Fler alternativ</summary>';
+    options.innerHTML='<summary>Beskrivning och planering</summary>';
     form.insertBefore(options,button);
-    for(const inputName of ['detail','difficulty','xp','tokens','repeatWeekly']){
+    for(const inputName of ['detail','repeatWeekly']){
       const field=form.elements[inputName]?.closest('label');
       if(field) options.append(field);
     }
@@ -806,6 +996,7 @@
     form.before(disclosure);
     disclosure.append(form);
     button.textContent='Spara syssla';
+    decorateComposerTools(form);
     if(plan.status!=='open') button.disabled=true;
   }
   // Keep the existing details and forms mounted while the selected week changes.
@@ -844,6 +1035,7 @@
   }, true);
   function syncWeeklyMode(form) {
     const mode=form.querySelector('[name="scheduleMode"]:checked')?.value;
+    if(form.elements.quickAssignee) form.elements.quickAssignee.required=mode==='quick';
     for(const [selector,visible] of [['[data-quick-choice]',mode==='quick'],['[data-frequency-choice]',mode==='count'],['[data-weekday-choice]',mode==='days'],['[data-count-assignees]',mode==='count']]){
       const element=form.querySelector(selector);
       if(element) element.hidden=!visible;
@@ -912,7 +1104,12 @@
     const difficulty=form.elements.difficulty?.value;
     const rewards=window.choreDifficultyRewards[difficulty];
     if(rewards){form.elements.xp.value=rewards.xp;form.elements.tokens.value=rewards.tokens;}
-    if(form.id==='admin-create-bank-chore') syncBankListingForm(form);
+    showComposerReward(form);
+    if(form.id==='admin-create-bank-chore'){
+      syncBankListingForm(form);
+      const options=form.querySelector('.admin-form-options');
+      if(options) options.open=draft.more;
+    }
     else {
       form.closest('.admin-add-quest').open=true;
       form.querySelector('.admin-form-options').open=draft.more;
@@ -1116,7 +1313,7 @@
     for(const option of weekSelect.options)switcher.append(option.cloneNode(true));
     switcher.value=bankAssigneeValue;
     label.append(switcher);
-    bankForm.elements.title.closest('label').after(label);
+    (bankForm.querySelector('.composer-reuse') || bankForm.elements.title.closest('label')).after(label);
   }
 
   document.addEventListener('change',event=>{
@@ -1152,7 +1349,7 @@
       const bankCard = document.createElement('section');
       bankCard.id = 'admin-chore-bank';
       bankCard.className = 'card admin-section admin-chore-bank';
-      bankCard.innerHTML = '<div class="section-head"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p class="admin-muted">Skapa fristående extrasysslor som familjen kan plocka på sig. Belöningen delas ut efter vanligt admin-godkännande.</p></div><span class="level-chip">EXTRA XP + MYNT</span></div><form id="admin-create-bank-chore" class="admin-quest-form bank-chore-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Vattna blommorna"></label><label>Beskrivning<input name="description" maxlength="300" placeholder="Kort instruktion"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><label>Personer som behövs<input name="requiredPeople" type="number" min="1" max="${data.members.length}" value="1" required></label><label>Planerad dag<input name="scheduledFor" type="date"><small>Obligatorisk om flera ska hjälpa till.</small></label><label>Ungefärlig tid (min)<input name="estimatedMinutes" type="number" min="1" max="600" value="10" required></label><div class="bank-v2-publish-options"><label class="bank-v2-mode"><input name="manualRepublish" type="checkbox" aria-describedby="bank-v2-mode-help" checked><span>Lägg ut igen manuellt</span></label><small id="bank-v2-mode-help"></small><label data-bank-cooldown hidden>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" value="7"><small>0 dagar betyder att sysslan kommer tillbaka direkt.</small></label></div><button class="primary-button" type="submit">＋ Lägg i Sysselbanken</button></form><div class="bank-admin-list"></div>';
+      bankCard.innerHTML = '<div class="section-head"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p class="admin-muted">Skapa fristående extrasysslor som familjen kan plocka på sig. Belöningen delas ut efter vanligt admin-godkännande.</p></div><span class="level-chip">EXTRA XP + MYNT</span></div><form id="admin-create-bank-chore" class="admin-quest-form bank-chore-form"><label>Sysslans namn<input name="title" required maxlength="85" placeholder="Till exempel: Vattna blommorna"></label><label>Beskrivning<input name="description" maxlength="300" placeholder="Kort instruktion"></label><label>XP-belöning<input name="xp" type="number" min="0" max="500" value="30" readonly required></label><label>Myntbelöning<input name="tokens" type="number" min="0" max="100" value="15" readonly required></label><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" selected>Lätt</option><option value="Mellan">Mellan</option><option value="Svår">Svår</option></select></label><label>Deltagare<input name="requiredPeople" type="number" min="1" max="${data.members.length}" value="1" required></label><label>Planerad dag<input name="scheduledFor" type="date" aria-describedby="composer-date-hint"><small id="composer-date-hint" data-composer-date-hint>Valfritt för en person.</small></label><label>Ungefärlig tid (min)<input name="estimatedMinutes" type="number" min="1" max="600" value="10" required></label><div class="bank-v2-publish-options"><label class="bank-v2-mode"><input name="manualRepublish" type="checkbox" aria-describedby="bank-v2-mode-help" checked><span>Lägg ut igen manuellt</span></label><small id="bank-v2-mode-help"></small><label data-bank-cooldown hidden>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" value="7"><small>0 dagar betyder att sysslan kommer tillbaka direkt.</small></label></div><button class="primary-button" type="submit">＋ Lägg i Sysselbanken</button></form><div class="bank-admin-list"></div>';
       form.closest('.admin-section')?.after(bankCard);
     }
     const bankList = document.querySelector('#admin-chore-bank .bank-admin-list');
@@ -1173,7 +1370,9 @@
       }).join('') : '<p class="admin-muted">Banken är tom än. Lägg till en syssla så kan familjen plocka på sig den.</p>';
       if (bankList.dataset.signature !== bankMarkup) { bankList.innerHTML = bankMarkup; bankList.dataset.signature = bankMarkup; }
     }
-    syncBankListingForm(document.getElementById('admin-create-bank-chore'));
+    const bankComposer=document.getElementById('admin-create-bank-chore');
+    if(bankComposer) enhanceBankComposer(bankComposer);
+    syncBankListingForm(bankComposer);
     if (data.member.role === 'admin') {
       let sandboxCard = document.getElementById('admin-sandbox-entry');
       if (!sandboxCard) { sandboxCard = document.createElement('section'); sandboxCard.id = 'admin-sandbox-entry'; sandboxCard.className = 'card admin-section sandbox-entry-card'; sandboxCard.innerHTML = '<div><span class="eyebrow">RISKFRI TESTYTA</span><h2>Testa utan risk</h2><p class="admin-muted">Öppna en separat kopia av familjeäventyret med obegränsat antal mynt. Inget du gör sparas på familjekontot.</p></div><button type="button" class="primary-button" data-demo-start>Starta demoläge</button>'; form.closest('.admin-section')?.before(sandboxCard); }
@@ -1337,7 +1536,11 @@
     enhanceWeeklyComposer(nextWeekCard?.querySelector('#admin-next-week-quest'),data.nextPlan);
     const bankForm = document.getElementById('admin-create-bank-chore');
     decorateQuickBankAssignment(form,bankForm);
-    adminDraftForms.forEach(id=>restoreAdminDraft(document.getElementById(id)));
+    adminDraftForms.forEach(id=>{
+      const composer=document.getElementById(id);
+      restoreAdminDraft(composer);
+      if(composerForm(composer)) paintComposerFeedback(composer);
+    });
     const shortcutMode = document.querySelector('#view-root .admin-quick-heading')?.dataset.adminQuickMode;
     currentComposer.classList.toggle('admin-week-current-composer', !shortcutMode && Boolean(form.closest('details.admin-add-quest')));
     nextWeekCard?.classList.toggle('admin-week-next-composer', !shortcutMode && Boolean(nextWeekCard.querySelector('details.admin-add-quest')));
@@ -1701,7 +1904,7 @@
       const item = data.choreBankItems.find((row) => row.id === editBankChore.dataset.editBankChore);
       if (!item) return;
       event.preventDefault(); event.stopImmediatePropagation();
-      window.openModal?.(`<div class="planned-chore-edit bank-chore-edit"><button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><div class="eyebrow">SYSSELBANKEN</div><h2>Redigera syssla</h2><p>Ändringarna gäller nästa gång sysslan delas ut.</p><form id="admin-edit-bank-chore"><input type="hidden" name="itemId" value="${escHtml(item.id)}"><label>Sysslans namn<input name="title" maxlength="85" required value="${escHtml(item.title)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(item.description || '')}</textarea></label><div class="planned-chore-rewards"><label>XP<input name="xp" type="number" min="0" max="500" required value="${item.xp_reward}"></label><label>Mynt<input name="tokens" type="number" min="0" max="100" required value="${item.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" ${item.difficulty === 'Lätt' ? 'selected' : ''}>Lätt</option><option value="Mellan" ${item.difficulty === 'Mellan' ? 'selected' : ''}>Mellan</option><option value="Svår" ${item.difficulty === 'Svår' ? 'selected' : ''}>Svår</option></select></label><label>Personer som behövs<input name="requiredPeople" type="number" min="1" max="${data.members.length}" required value="${item.required_people || 1}"></label><label>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" required value="${item.cooldown_days ?? 7}"><small>0 dagar betyder direkt tillgänglig igen.</small></label><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
+      window.openModal?.(`<div class="planned-chore-edit bank-chore-edit"><button class="modal-close" data-close aria-label="Stäng">${uiIcon('close')}</button><div class="eyebrow">SYSSELBANKEN</div><h2>Redigera syssla</h2><p>Ändringarna gäller nästa gång sysslan delas ut.</p><form id="admin-edit-bank-chore"><input type="hidden" name="itemId" value="${escHtml(item.id)}"><label>Sysslans namn<input name="title" maxlength="85" required value="${escHtml(item.title)}"></label><label>Beskrivning<textarea name="description" maxlength="300" rows="3">${escHtml(item.description || '')}</textarea></label><div class="planned-chore-rewards"><label>XP<input name="xp" type="number" min="0" max="500" required value="${item.xp_reward}"></label><label>Mynt<input name="tokens" type="number" min="0" max="100" required value="${item.token_reward}"></label></div><label>Svårighetsgrad<select name="difficulty"><option value="Lätt" ${item.difficulty === 'Lätt' ? 'selected' : ''}>Lätt</option><option value="Mellan" ${item.difficulty === 'Mellan' ? 'selected' : ''}>Mellan</option><option value="Svår" ${item.difficulty === 'Svår' ? 'selected' : ''}>Svår</option></select></label><label>Deltagare<input name="requiredPeople" type="number" min="1" max="${data.members.length}" required value="${item.required_people || 1}"></label><label>Vila efter utdelning (dagar)<input name="cooldownDays" type="number" min="0" max="365" required value="${item.cooldown_days ?? 7}"><small>0 dagar betyder direkt tillgänglig igen.</small></label><button class="primary-button" type="submit">Spara ändringar</button></form></div>`);
       return;
     }
     const deleteBankChore = event.target.closest('[data-delete-bank-chore]');
@@ -2252,7 +2455,7 @@
       const difficulty = String(values.get('difficulty') || 'Lätt');
       const requiredPeople = Number(values.get('requiredPeople'));
       const cooldownDays = Number(values.get('cooldownDays'));
-      const button = event.submitter; if (button) button.disabled = true;
+      setComposerFeedback(event.target,'pending','Sparar i Sysselbanken…');
       try {
         await call(client.rpc('admin_create_chore_bank_listing', { p_family_id: data.familyId, p_title: title, p_description: description, p_xp: xp, p_tokens: tokens, p_difficulty: difficulty, p_required_people: requiredPeople, p_cooldown_days: cooldownDays, p_scheduled_for:values.get('scheduledFor')||null, p_estimated_minutes:Number(values.get('estimatedMinutes')), p_manual:values.get('manualRepublish')==='on' }));
         clearAdminDraft(event.target);
@@ -2262,10 +2465,14 @@
           other.elements.title.value='';
           saveAdminDraft(other);
         }
-        event.target.reset(); event.target.elements.xp.value = '30'; event.target.elements.tokens.value = '15';
-        await refresh(); window.showToast?.('Extrasysslan lades i Sysselbanken.');
-      } catch (error) { window.showToast?.(error.message || 'Extrasysslan kunde inte sparas.'); }
-      finally { if (button) button.disabled = false; }
+        event.target.reset();
+        event.target.querySelector('.admin-form-options').open = false;
+        showComposerReward(event.target);
+        syncBankListingForm(event.target);
+        await refresh();
+        setComposerFeedback(event.target,'','');
+        window.showToast?.('Extrasysslan lades i Sysselbanken.');
+      } catch (error) { setComposerFeedback(event.target,'error',error.message || 'Kunde inte spara. Försök igen.'); }
       return;
     }
     if (event.target.id === 'admin-prizes-form' && data.familyId) {
@@ -2405,7 +2612,7 @@
       if (data.member.role !== 'admin' || !data.nextPlan || data.nextPlan.status !== 'open') return;
       const form = new FormData(event.target);
       let selection;
-      try{selection=readWeeklyChoice(event.target,form);}catch(error){window.showToast?.(error.message);return;}
+      try{selection=readWeeklyChoice(event.target,form);}catch(error){setComposerFeedback(event.target,'error',error.message);return;}
       const {mode,assignees,schedule,frequency}=selection;
       const title = String(form.get('title') || '').trim();
       const common = {
@@ -2416,8 +2623,7 @@
         p_tokens: Number(form.get('tokens')),
         p_difficulty: String(form.get('difficulty') || 'Lätt')
       };
-      const button = event.submitter;
-      if (button) button.disabled = true;
+      setComposerFeedback(event.target,'pending','Sparar sysslan…');
       try {
         const existingNextChoreIds = new Set(data.nextWeekChores.map((chore) => chore.id));
         const count = mode === 'days'
@@ -2430,6 +2636,7 @@
           if (newGroup.length) await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: newGroup.map((chore) => chore.id), p_repeat: true }));
           await refresh();
         }
+        setComposerFeedback(event.target,'','');
         window.showToast?.(form.get('scheduleMode')==='quick' ? 'Sysslan är planerad till nästa vecka.' : mode === 'days'
           ? `${count} dag${count === 1 ? '' : 'ar'} fördelad${count === 1 ? '' : 'e'} på familjen.`
           : `${count} syssla${count === 1 ? '' : 'or'} planerad${count === 1 ? '' : 'e'} för nästa vecka.`);
@@ -2437,9 +2644,8 @@
         const message = /add_assigned_weekly_chores|add_scheduled_weekly_chores|schema cache|could not find the function/i.test(error.message || '')
           ? 'Kör databasuppdateringen 20261122162917_assign_weekly_chore_days.sql för att använda dagsfördelning.'
           : error.message;
-        window.showToast?.(message);
+        setComposerFeedback(event.target,'error',message || 'Kunde inte spara. Försök igen.');
       }
-      finally { if (button) button.disabled = false; }
       return;
     }
     if (event.target.id !== 'admin-create-quest' || !data.familyId) return;
@@ -2448,10 +2654,9 @@
     if (data.member.role !== 'admin' || !data.plan) return;
     const form = new FormData(event.target);
     let selection;
-    try{selection=readWeeklyChoice(event.target,form);}catch(error){window.showToast?.(error.message);return;}
+    try{selection=readWeeklyChoice(event.target,form);}catch(error){setComposerFeedback(event.target,'error',error.message);return;}
     const {mode,assignees,schedule,frequency}=selection;
-    const button = event.submitter;
-    if (button) button.disabled = true;
+    setComposerFeedback(event.target,'pending','Sparar sysslan…');
     try {
       const choreIds = await call(client.rpc('add_current_weekly_chores', {
         p_plan_id: data.plan.id,
@@ -2468,20 +2673,22 @@
       clearAdminDraft(event.target);
       if (form.get('repeatWeekly') === 'on') await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: choreIds, p_repeat: true }));
       await refresh();
-      window.showToast?.(mode === 'days' ? `${choreIds.length} dagar har fördelats på ansvariga.` : `${choreIds.length} tillfällen har lagts till för denna vecka.`);
+      setComposerFeedback(event.target,'','');
+      window.showToast?.(form.get('scheduleMode') === 'quick' ? 'Sysslan lades till.'
+        : mode === 'days' ? `${choreIds.length} dagar har fördelats på ansvariga.` : `${choreIds.length} tillfällen har lagts till för denna vecka.`);
     } catch (error) {
       const message = /add_current_weekly_chores|schema cache|could not find the function/i.test(error.message || '')
         ? 'Kör SQL-uppdateringen för fördelning av veckans sysslor i Supabase.'
         : error.message;
-      window.showToast?.(message);
-    } finally { if (button) button.disabled = false; }
+      setComposerFeedback(event.target,'error',message || 'Kunde inte spara. Försök igen.');
+    }
   }, true);
   let authEpoch = 0;
   let checkingInitialSession = true;
   client.auth.onAuthStateChange((event, session) => {
     if (window.demoSandbox.active) return;
     if (!session && event === 'INITIAL_SESSION' && checkingInitialSession) return;
-    if (!session) { authEpoch += 1; adminDrafts.clear(); restoreDraftFocus=null; data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
+    if (!session) { authEpoch += 1; adminDrafts.clear(); composerFeedback.clear(); restoreDraftFocus=null; data.familyId = null; data.member = null; updateReadinessTaskDialog(); if (realtimeChannel) client.removeChannel(realtimeChannel); document.querySelector('.app-shell').hidden = true; loginForm(); }
     else if (event === 'SIGNED_IN' && !data.familyId) setTimeout(() => { if (!data.familyId) bootstrapFamily().catch(errorMessage); }, 0);
   });
   document.querySelector('.app-shell').hidden = true;
