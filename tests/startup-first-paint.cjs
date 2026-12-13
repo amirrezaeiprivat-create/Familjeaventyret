@@ -42,23 +42,28 @@ const mock=`window.supabase={createClient(){return {
    await splash.waitFor();
    assert.equal(await splash.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(237, 240, 255)');
    const art=await splash.locator('.startup-art').boundingBox();
-   assert.ok(art.width>=200&&art.width<=224);
+   assert.equal(art.width,76);
+   assert.equal(art.height,76);
+   assert.equal(await splash.locator('.startup-art g path').count(),4,'uses the in-app mountain and star mark');
+   assert.equal(await splash.locator('.startup-chest,.startup-path').count(),0);
+   assert.ok(Math.abs(art.x+art.width/2-await page.evaluate(()=>innerWidth/2))<1);
+   assert.ok(Math.abs(art.y+art.height/2-await page.evaluate(()=>innerHeight/2))<1);
    assert.equal(await splash.evaluate(el=>el.getAnimations({subtree:true}).length),0,
      'the first visible frame has no motion, even with no motion preference set');
-   const chest=splash.locator('.startup-chest');
-   assert.equal(await chest.evaluate(el=>getComputedStyle(el).opacity),'1');
+   const mark=splash.locator('.startup-art');
+   assert.equal(await mark.evaluate(el=>getComputedStyle(el).opacity),'1');
    const caption=splash.getByRole('status');
    assert.equal(await caption.innerText(),'Laddar familjens äventyr…');
    assert.ok((await caption.boundingBox()).y>art.y+art.height, 'the caption is below the picture');
-   const initialChest=await chest.boundingBox();
+   const initialMark=await mark.boundingBox();
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   assert.deepEqual(await chest.boundingBox(),initialChest,'the chest is in the same position while app content is blocked');
+   assert.deepEqual(await mark.boundingBox(),initialMark,'the logo is in the same position while app content is blocked');
    if(mobile){
      const frame=page.locator('#phone-app');
      assert.equal(await frame.evaluate(e=>getComputedStyle(e).visibility),'hidden');
      for(let i=0;i<40&&!htmlRequested;i++)await new Promise(r=>setTimeout(r,25));
-     assert.ok(htmlRequested,'mobile wrapper shows the chest while the frame document is still blocked');
-     if(outputs&&reducedMotion==='no-preference')await page.screenshot({path:path.join(outputs,'Familjeaventyret-start-direkt.png')});
+     assert.ok(htmlRequested,'mobile wrapper shows the logo while the frame document is still blocked');
+     if(outputs&&reducedMotion==='no-preference')await page.screenshot({path:path.join(outputs,'Familjeaventyret-logga-start.png')});
      html.open();
    }
    for(let i=0;i<40&&!cssRequested;i++)await new Promise(r=>setTimeout(r,25));

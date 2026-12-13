@@ -63,12 +63,8 @@ const origin='http://127.0.0.1:8832';
         const art=await screen.locator('.startup-art').boundingBox();
         assert.ok(txt.y>790 && art.y+art.height/2>300 && art.y+art.height/2<500);
         assert.equal(await screen.locator('.startup-trail,[role="progressbar"]').count(),0);
-        const chest=screen.locator('.startup-chest');
-        assert.equal(await chest.locator('.startup-rings').count(),0);
-        assert.equal(await chest.locator('.startup-stars path').count(),2);
-        const trail=screen.locator('.startup-art > .startup-path');
-        assert.equal(await trail.count(),1,'the trail remains outside the moving illustration');
-        assert.ok(await trail.locator('circle').count()>3,'the static trail is still visible');
+        assert.equal(await screen.locator('.startup-chest,.startup-path').count(),0);
+        assert.equal(await screen.locator('.startup-art g path').count(),4,'the branded mark is present');
         assert.equal(await screen.getByRole('status').innerText(),'Laddar familjens äventyr…');
         assert.equal(await screen.evaluate(el=>el.getAnimations({subtree:true}).length),0);
         await page.emulateMedia({reducedMotion:'reduce'});
@@ -96,7 +92,7 @@ const origin='http://127.0.0.1:8832';
         if(mode==='network-error'){
           await screen.getByRole('button',{name:'Försök igen'}).waitFor();
           assert.equal(await login.count(),0,'network errors are not mistaken for sign-out');
-          assert.equal(await screen.locator('.startup-chest').evaluate(e=>e.getAnimations().length),0);
+          assert.equal(await screen.locator('.startup-art').evaluate(e=>e.getAnimations().length),0);
         }else if(mode==='signed-out'){
           await login.waitFor();
           await screen.waitFor({state:'hidden'});
