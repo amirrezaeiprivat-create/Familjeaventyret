@@ -18,11 +18,12 @@ const mock=`window.supabase={createClient(){return {
   assert.ok(up);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
   const outputs=process.env.STARTUP_CHECK_SHOTS;
-  for(const [mobile,reducedMotion] of [[false,'no-preference'],[true,'no-preference'],[false,'reduce'],[true,'reduce']]){
+  for(const [mobile,reducedMotion,installed] of [[false,'no-preference',false],[true,'no-preference',false],[false,'reduce',false],[true,'reduce',false],[true,'no-preference',true]]){
    const page=await browser.newPage({
      ...(mobile?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1280,height:800}}),
      reducedMotion
    });
+   if(installed)await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    const css=gate(),cdn=gate(),html=gate();let cssRequested=false,htmlRequested=false;
    await page.route('**/*',async route=>{
@@ -31,7 +32,7 @@ const mock=`window.supabase={createClient(){return {
      if(url.origin===origin&&url.pathname==='/index.html'&&mobile){htmlRequested=true;await html.promise;return route.continue();}
      if(url.origin===origin&&url.pathname==='/mobile.html'&&mobile){
        const markup=await readFile(path.join(root,'mobile.html'),'utf8');
-       return route.fulfill({contentType:'text/html',body:markup.replace('</head>','<style>html{--phone-safe-top:47px;--phone-safe-bottom:34px}</style></head>')});
+       return route.fulfill({contentType:'text/html',body:markup.replace('</head>','<style>html{--phone-safe-top:47px;--phone-safe-bottom:34px;--launch-safe-top:47px}</style></head>')});
      }
      if(url.origin===origin)return route.continue();
      if(url.hostname==='cdn.jsdelivr.net'){await cdn.promise;return route.fulfill({contentType:'text/javascript',body:mock});}
@@ -47,7 +48,9 @@ const mock=`window.supabase={createClient(){return {
    assert.equal(await splash.locator('.startup-art g path').count(),4,'uses the in-app mountain and star mark');
    assert.equal(await splash.locator('.startup-chest,.startup-path').count(),0);
    assert.ok(Math.abs(art.x+art.width/2-await page.evaluate(()=>innerWidth/2))<1);
-   assert.ok(Math.abs(art.y+art.height/2-await page.evaluate(()=>innerHeight/2))<1);
+   const verticalOffset=art.y+art.height/2-await page.evaluate(()=>innerHeight/2);
+   assert.ok(Math.abs(verticalOffset-(installed?-23.5:0))<1,'only installed iOS compensates for its status bar');
+   if(installed)assert.equal(await splash.locator('.startup-footer').evaluate(el=>getComputedStyle(el).bottom),'22px');
    assert.equal(await splash.evaluate(el=>el.getAnimations({subtree:true}).length),0,
      'the first visible frame has no motion, even with no motion preference set');
    const mark=splash.locator('.startup-art');

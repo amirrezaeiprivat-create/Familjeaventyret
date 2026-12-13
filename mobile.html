@@ -32,6 +32,7 @@
     [data-phone-turn="right"]{--phone-turn:90deg}
     [data-phone-turn="left"]{--phone-turn:-90deg}
   </style>
+  <script>if(navigator.standalone===true)document.documentElement.dataset.iosStandalone='';</script>
   <style id="startup-critical">html{background:#edf0ff}.app-shell[hidden]{display:none!important}
 /* Startup is visible before auth scripts finish, and never needs a minimum display time. */
 .startup-screen {
@@ -46,6 +47,12 @@
   left:16px;right:16px;display:grid;justify-items:center;gap:8px;
   padding-bottom:0;text-align:center;
 }
+/* An installed iPhone app starts its web viewport below the status bar.
+   Match the logo and caption to the full-screen iOS launch PNG. */
+html[data-ios-standalone] .startup-art {
+  transform:translateY(calc(var(--launch-safe-top,env(safe-area-inset-top)) / -2));
+}
+html[data-ios-standalone] .startup-footer {bottom:22px}
 .startup-footer p {margin:0;font:750 .8125rem/1.45 var(--font-app,system-ui,sans-serif);color:#435276}
 .startup-retry {min-height:44px;padding:8px 16px;border:1px solid #9faed4;border-radius:12px;background:#fff;color:#2d416c;font:800 .875rem var(--font-app,system-ui,sans-serif)}
 .startup-retry:focus-visible {outline:2px solid #305080;outline-offset:3px}
