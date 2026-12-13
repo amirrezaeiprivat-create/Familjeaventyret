@@ -18,12 +18,15 @@ const mock=`window.supabase={createClient(){return {
   assert.ok(up);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
   const outputs=process.env.STARTUP_CHECK_SHOTS;
-  for(const [mobile,reducedMotion,installed] of [[false,'no-preference',false],[true,'no-preference',false],[false,'reduce',false],[true,'reduce',false],[true,'no-preference',true]]){
+  for(const [mobile,reducedMotion,installed,outsideTop=0] of [[false,'no-preference',false],[true,'no-preference',false],[false,'reduce',false],[true,'reduce',false],[true,'no-preference',true],[true,'no-preference',true,59],[true,'no-preference',true,121]]){
    const page=await browser.newPage({
      ...(mobile?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1280,height:800}}),
      reducedMotion
    });
-   if(installed)await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+   if(installed)await page.addInitScript(gap=>{
+     Object.defineProperty(navigator,'standalone',{value:true});
+     Object.defineProperty(screen,'height',{get:()=>window.innerHeight+gap});
+   },outsideTop);
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    const css=gate(),cdn=gate(),html=gate();let cssRequested=false,htmlRequested=false;
    await page.route('**/*',async route=>{
@@ -49,7 +52,9 @@ const mock=`window.supabase={createClient(){return {
    assert.equal(await splash.locator('.startup-chest,.startup-path').count(),0);
    assert.ok(Math.abs(art.x+art.width/2-await page.evaluate(()=>innerWidth/2))<1);
    const verticalOffset=art.y+art.height/2-await page.evaluate(()=>innerHeight/2);
-   assert.ok(Math.abs(verticalOffset-(installed?-23.5:0))<1,'only installed iOS compensates for its status bar');
+   const acceptedGap=outsideTop<=64?outsideTop:0;
+   const expected=installed?-Math.max(47,acceptedGap)/2:0;
+   assert.ok(Math.abs(verticalOffset-expected)<1,'installed iOS corrects the logo using the larger of the inset and measured top gap');
    if(installed)assert.equal(await splash.locator('.startup-footer').evaluate(el=>getComputedStyle(el).bottom),'22px');
    assert.equal(await splash.evaluate(el=>el.getAnimations({subtree:true}).length),0,
      'the first visible frame has no motion, even with no motion preference set');

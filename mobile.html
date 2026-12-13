@@ -32,7 +32,23 @@
     [data-phone-turn="right"]{--phone-turn:90deg}
     [data-phone-turn="left"]{--phone-turn:-90deg}
   </style>
-  <script>if(navigator.standalone===true)document.documentElement.dataset.iosStandalone='';</script>
+  <script>
+    if (navigator.standalone === true) {
+      const root = document.documentElement;
+      root.dataset.iosStandalone = '';
+      const syncLaunchInset = () => {
+        if (document.getElementById('startup-screen')?.hidden) return;
+        // A separate iOS status bar can be outside the web viewport and
+        // therefore not included in its safe-area inset.
+        const excluded = screen.height - innerHeight;
+        if (innerHeight > innerWidth && excluded >= 15 && excluded <= 64) {
+          root.style.setProperty('--launch-outside-top', excluded + 'px');
+        }
+      };
+      syncLaunchInset();
+      window.addEventListener('pageshow', syncLaunchInset, {once:true});
+    }
+  </script>
   <style id="startup-critical">html{background:#edf0ff}.app-shell[hidden]{display:none!important}
 /* Startup is visible before auth scripts finish, and never needs a minimum display time. */
 .startup-screen {
@@ -50,7 +66,7 @@
 /* An installed iPhone app starts its web viewport below the status bar.
    Match the logo and caption to the full-screen iOS launch PNG. */
 html[data-ios-standalone] .startup-art {
-  transform:translateY(calc(var(--launch-safe-top,env(safe-area-inset-top)) / -2));
+  transform:translateY(calc(max(var(--launch-safe-top,env(safe-area-inset-top)), var(--launch-outside-top,0px)) / -2));
 }
 html[data-ios-standalone] .startup-footer {bottom:22px}
 .startup-footer p {margin:0;font:750 .8125rem/1.45 var(--font-app,system-ui,sans-serif);color:#435276}
