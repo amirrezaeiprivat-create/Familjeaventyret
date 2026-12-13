@@ -43,43 +43,16 @@ const mock=`window.supabase={createClient(){return {
    assert.equal(await splash.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(237, 240, 255)');
    const art=await splash.locator('.startup-art').boundingBox();
    assert.ok(art.width>=200&&art.width<=224);
-   if(reducedMotion==='reduce'){
-     // Check the visible first paint with game CSS, auth and the phone iframe held back.
-     assert.equal(await splash.evaluate(el=>el.getAnimations({subtree:true}).length),0);
-     assert.equal(await splash.locator('.startup-chest').evaluate(el=>getComputedStyle(el).opacity),'1');
-     assert.match(await splash.getByRole('status').innerText(),/Laddar familjens äventyr/);
-   }else{
-     await page.waitForFunction(()=>document.querySelector('.startup-chest')?.getAnimations().length===1);
-     const frames=await splash.evaluate(screen=>{
-       const chest=screen.querySelector('.startup-chest');
-       const shadow=screen.querySelector('.startup-shadow');
-       const animation=chest.getAnimations()[0];
-       const shadeAnimation=shadow.getAnimations()[0];
-       const originalTime=animation.currentTime;
-       const originalShadeTime=shadeAnimation.currentTime;
-       const duration=animation.effect.getTiming().duration;
-       try {
-         return [0,100,180,duration*.38,duration*.72,duration-1,duration].map(time=>{
-           animation.currentTime=time;
-           shadeAnimation.currentTime=time;
-           const style=getComputedStyle(chest);
-           const matrix=new DOMMatrixReadOnly(style.transform);
-           return { x:matrix.e, y:matrix.f, opacity:Number(style.opacity), shadow:Number(getComputedStyle(shadow).opacity) };
-         });
-       } finally {
-         animation.currentTime=originalTime;
-         shadeAnimation.currentTime=originalShadeTime;
-       }
-     });
-     const [opening,early,rising,right,left,beforeLoop,loop]=frames;
-     assert.ok(Math.abs(opening.x)<.1&&Math.abs(opening.y)<.1&&opening.opacity===1,
-       'first HTML frame matches the centred, fully visible iOS launch art');
-     assert.ok(early.y<0&&rising.y<early.y,'the first lift starts without a pause');
-     assert.ok(right.x>20&&left.x<-10,'the chest still hops along the path');
-     assert.ok(frames.every(frame=>frame.opacity===1&&frame.shadow>.5),'no flash at the cycle boundary');
-     assert.ok(Math.abs(beforeLoop.x-loop.x)<.2&&Math.abs(beforeLoop.y-loop.y)<.2,'the loop does not jump');
-
-   }
+   assert.equal(await splash.evaluate(el=>el.getAnimations({subtree:true}).length),0,
+     'the first visible frame has no motion, even with no motion preference set');
+   const chest=splash.locator('.startup-chest');
+   assert.equal(await chest.evaluate(el=>getComputedStyle(el).opacity),'1');
+   const caption=splash.getByRole('status');
+   assert.equal(await caption.innerText(),'Laddar familjens äventyr…');
+   assert.ok((await caption.boundingBox()).y>art.y+art.height, 'the caption is below the picture');
+   const initialChest=await chest.boundingBox();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.deepEqual(await chest.boundingBox(),initialChest,'the chest is in the same position while app content is blocked');
    if(mobile){
      const frame=page.locator('#phone-app');
      assert.equal(await frame.evaluate(e=>getComputedStyle(e).visibility),'hidden');

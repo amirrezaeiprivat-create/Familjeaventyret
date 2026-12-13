@@ -68,35 +68,11 @@ const origin='http://127.0.0.1:8832';
         assert.equal(await chest.locator('.startup-stars path').count(),2);
         const trail=screen.locator('.startup-art > .startup-path');
         assert.equal(await trail.count(),1,'the trail remains outside the moving illustration');
-        assert.ok(await trail.locator('.startup-path-light').count()>3);
-        assert.ok(await trail.locator('.startup-path-light').evaluateAll(nodes=>nodes.every((node,i)=>i===0||parseFloat(getComputedStyle(node).animationDelay)>parseFloat(getComputedStyle(nodes[i-1]).animationDelay))),'the trail lights from left to right');
-
-
-        const frames=await chest.evaluate(el=>{
-          const anim=el.getAnimations()[0];
-          anim.pause();
-          const duration=anim.effect.getTiming().duration;
-          const positions=[0,.09,.18,.27,.38,.50,.61,.72,.81,.91,1].map(fraction=>{
-            anim.currentTime=fraction*duration;
-            const style=getComputedStyle(el);
-            const m=new DOMMatrixReadOnly(style.transform);
-            return [m.e,m.f,Number(style.opacity)];
-          });
-          anim.play();
-          return positions;
-        });
-        assert.ok(frames.slice(0,5).every(([x],n)=>n===0||x>frames[n-1][0]),'the chest starts by hopping forward along the path');
-        assert.ok(frames[1][1]<frames[2][1]&&frames[3][1]<frames[4][1]&&frames[5][1]<frames[6][1],'the chest rises and lands repeatedly');
-        assert.ok(frames.every(frame=>frame[2]===1),'the chest stays visible through the return');
-        assert.deepEqual(frames[0],frames.at(-1),'the next loop has the same starting pose');
-        const dots=screen.locator('.startup-caption-dots');
-        assert.equal(await dots.getAttribute('aria-hidden'),'true');
-        assert.deepEqual(await dots.locator('i').evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationDelay)),['0s','0.12s','0.24s']);
+        assert.ok(await trail.locator('circle').count()>3,'the static trail is still visible');
+        assert.equal(await screen.getByRole('status').innerText(),'Laddar familjens äventyr…');
+        assert.equal(await screen.evaluate(el=>el.getAnimations({subtree:true}).length),0);
         await page.emulateMedia({reducedMotion:'reduce'});
-        assert.equal(await chest.evaluate(e=>e.getAnimations().length),0);
-        assert.equal(await trail.evaluate(e=>e.getAnimations({subtree:true}).length),0);
-
-        assert.equal(await dots.locator('i').evaluateAll(nodes=>nodes.reduce((count,e)=>count+e.getAnimations().length,0)),0);
+        assert.equal(await screen.evaluate(el=>el.getAnimations({subtree:true}).length),0);
         await page.emulateMedia({reducedMotion:'no-preference'});
         if(process.env.STARTUP_SCREENSHOT)await page.screenshot({path:process.env.STARTUP_SCREENSHOT});
       }
