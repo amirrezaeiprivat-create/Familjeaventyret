@@ -966,9 +966,9 @@ const fixture = (mode,width) => {
       assert.match(await page.locator('#current-date').innerText(),/5 december/i);
       const hero=page.locator('.adventure-banner-home');
       assert.equal(await hero.getByRole('heading',{level:1}).count(),1);
-      const landscape=page.locator('.home-game-strip .adventure-scene');
-      assert.equal(await landscape.getAttribute('aria-hidden'),'true','decorative art stays out of the accessibility tree');
-      assert.equal(await landscape.evaluate(el=>getComputedStyle(el).pointerEvents),'none','decorative art cannot block interactions');
+      assert.match(await hero.evaluate(el=>getComputedStyle(el).backgroundImage),/fjall\.svg/,'decorative landscape is a noninteractive CSS background');
+      assert.equal(await hero.getByRole('progressbar',{name:'XP på den här nivån'}).count(),1);
+      assert.ok(await page.locator('.trail-friend').isVisible());
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'the redesigned Home does not overflow');
       const nextChore=page.locator('.home-schedule .is-next');
       assert.equal(await page.locator('.action-home-intro h1').innerText(),'Dagens äventyr');

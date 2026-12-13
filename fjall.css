@@ -1,0 +1,132 @@
+/* Fjällvärlden — seasonal artwork, shared by the main views. */
+:root {
+  --landscape: url("assets/fjall.svg");
+  --trail-ink: #132f4b;
+  --trail-action: #12645c;
+  --trail-line: #dce5eb;
+}
+html[data-season="spring"] { --landscape:url("assets/fjall.svg#spring"); --trail-action:#246644 }
+html[data-season="summer"] { --landscape:url("assets/fjall.svg#summer"); --trail-action:#116854 }
+html[data-season="autumn"] { --landscape:url("assets/fjall.svg#autumn"); --trail-action:#903f27 }
+html[data-season="christmas"] { --landscape:url("assets/fjall.svg#christmas"); --trail-action:#963346 }
+#view-root .action-home-intro,
+#view-root .adventure-banner-creatures,
+#view-root .ranking-prize-spotlight[data-prize-period="season"] {
+  background: #112949 var(--landscape) right center / auto 100% no-repeat;
+  position:relative; border:0; border-radius:24px; overflow:hidden;
+  color:white; padding:24px; min-height:180px;
+}
+#view-root .action-home-intro {display:flex; align-items:center; min-height:224px; margin:0 0 20px}
+#view-root .action-home-intro .home-admin-review {position:absolute;right:12px;bottom:12px;background:white;color:var(--trail-ink);min-height:44px}
+#view-root .action-home-intro h1, #view-root .adventure-banner-creatures h1 {
+  font-size:clamp(26px,3vw,40px); color:white; font-weight:900; line-height:1.12; margin:4px 0 0;
+}
+#view-root .action-home-intro .home-date {font-size:14px;color:#dcf4ff}
+#view-root .ranking-prize-spotlight[data-prize-period="season"] .ranking-prize-copy {max-width:55%}
+#view-root .ranking-prize-spotlight[data-prize-period="season"] .ranking-prize-copy > :is(h2,p) {color:white}
+.trail-progress {width:248px;max-width:100%;margin-top:24px;font-variant-numeric:tabular-nums}
+.trail-progress > div {display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700}
+.trail-progress strong {font-weight:900}
+.trail-progress .trail-wallet {justify-content:start;gap:16px;flex-wrap:wrap;margin-top:12px}
+.trail-wallet span {display:flex;align-items:center;gap:4px}
+.trail-wallet .ui-icon {color:#ffd27a;width:18px;height:18px}
+#view-root progress {appearance:none;display:block;width:100%;height:8px;margin:6px 0;border:none;border-radius:8px;overflow:hidden;background:var(--track,#e1e9ed)}
+.trail-progress {--track:#506685;--filled:#70e1c9}
+#view-root progress::-webkit-progress-bar {background:var(--track,#e1e9ed)}
+#view-root progress::-webkit-progress-value {background:var(--filled,var(--trail-action));border-radius:8px}
+#view-root progress::-moz-progress-bar {background:var(--filled,var(--trail-action));border-radius:8px}
+.trail-friend,.trail-week {display:flex;align-items:center;gap:12px;color:#455f72;font-size:14px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
+.trail-friend {background:#fff;border:1px solid var(--trail-line);border-radius:18px;padding:4px 16px 4px 4px;text-decoration:none}
+.trail-friend > svg,.trail-week > svg {flex:none}
+.trail-friend .chest-svg {margin:12px}
+.trail-friend strong,.trail-week strong {display:block;color:var(--trail-ink);font-weight:850;font-size:16px}
+.trail-friend > span:last-child {margin-left:auto;font-size:24px;color:var(--trail-action)}
+.trail-friend:hover {border-color:var(--trail-action)}
+.trail-week {padding:16px;border-bottom:1px solid var(--trail-line);gap:20px}
+.trail-week > div {flex:1}
+#view-root .home-dashboard .home-schedule .is-next .quest-row-compact {
+  grid-template-columns:48px minmax(0,1fr);column-gap:12px;row-gap:4px;
+  padding:12px 0 16px;border:none;background:transparent;
+}
+#view-root .home-dashboard .home-schedule .is-next .quest-icon,
+#view-root .quest-results .quest-row .quest-icon {
+  width:44px;height:44px;background:#e4f4ef;color:#136054;border-radius:50%;grid-row:1 / span 2;
+}
+#view-root .home-dashboard .home-schedule .is-next .quest-icon svg {width:24px;height:24px;color:inherit}
+#view-root .home-dashboard .home-schedule .is-next .quest-info b {font-weight:850;font-size:20px;color:var(--trail-ink)}
+#view-root .home-schedule .is-next .quest-reward {display:block;grid-column:2;grid-row:2;font-size:14px;color:#546879;justify-self:start}
+#view-root .quest-reward b {color:var(--trail-action)}
+#view-root .home-dashboard .home-schedule .is-next [data-quest-primary] {
+  grid-row:3;grid-column:1/-1;margin-top:12px;font-size:16px;min-height:48px;
+}
+#view-root .home-dashboard .home-schedule .is-next .quest-action:not(:disabled),
+#view-root .quest-results .quest-action:not(:disabled),
+#view-root .creature-card .ability-button:not(:disabled),
+.auth-screen .auth-form .primary-button {
+  background:var(--trail-action);color:white;box-shadow:none;border:0;border-radius:12px;font-weight:800;
+}
+#view-root .home-dashboard .home-schedule .home-today-more {margin:0;border-top:1px solid var(--trail-line);border-bottom:none}
+#view-root .home-dashboard .home-schedule .journey-heading {margin:0}
+#view-root .home-dashboard .home-schedule {padding:12px 20px}
+#view-root .home-dashboard .home-view-all {color:var(--trail-action)}
+#view-root .home-dashboard .home-submit-failure,#view-root .home-schedule .quest-submit-failure {grid-row:auto}
+#view-root .quest-toolbar {margin:8px 0}
+#view-root .quest-results .quest-row {padding:16px 0}
+#view-root .quest-results .quest-info b {font-size:17px}
+#view-root .quest-results .quest-row .quest-action {min-height:44px}
+#view-root .creature-quick-links button {min-height:48px;padding:8px 12px;gap:6px}
+#view-root .creature-art::after {display:none}
+#view-root .creature-art {background:color-mix(in srgb,var(--coat) 18%,white)}
+#view-root .creature-art .mascot-svg {width:100%;max-width:160px;height:auto}
+#view-root .creature-card p {color:#45586a;font-size:14px}
+#view-root .creature-card .creature-xp-line {color:#39594a;font-size:13px}
+#view-root .creature-card .creature-tag {font-size:12px;text-transform:none}
+#view-root .curse-banner {background:#f4effb;border:1px solid #ddd0eb;box-shadow:none;padding:16px}
+#view-root .curse-banner .curse-heading b,#view-root .curse-banner .curse-task span {font-size:16px;font-weight:850}
+#view-root .curse-banner .curse-task b,#view-root .curse-banner .curse-note {font-size:14px;line-height:1.45}
+#view-root .curse-banner .curse-task small,#view-root .curse-banner .curse-lock {font-size:13px;color:#5a436b}
+#view-root .curse-banner .curse-item {padding:12px;gap:12px;flex-wrap:wrap}
+#view-root .curse-banner .curse-submit {font-size:14px;min-height:44px;border-radius:12px;padding:10px 16px}
+#view-root .curse-banner .curse-heading {flex-wrap:wrap;gap:8px}
+#view-root .curse-banner .curse-heading small {display:none}
+#view-root :is(button,a,summary):focus-visible {outline:3px solid #2376c1;outline-offset:3px}
+#view-root button:enabled:active {transform:scale(.985)}
+@media(prefers-reduced-motion:no-preference) {
+  #view-root button {transition:background-color .16s ease,transform .16s ease}
+  .trail-friend:hover .mascot-svg {transform:rotate(-5deg)}
+  .trail-friend .mascot-svg {transition:transform .18s ease-out}
+}
+@media(min-width:1000px){
+  #view-root .action-home-intro {padding:32px 40px;background-size:auto 132%;background-position:right 38%;min-height:256px}
+}
+@media(max-width:760px){
+  #view-root .action-home-intro,#view-root .adventure-banner-creatures,
+  #view-root .ranking-prize-spotlight[data-prize-period="season"] {
+    padding:16px;min-height:156px;
+    background-image:linear-gradient(90deg, #112949 0%, #11294988 48%, transparent 76%),var(--landscape);
+    background-size:100% 100%,auto 100%;
+  }
+  #view-root .action-home-intro {margin:4px 0 12px;min-height:176px}
+  .trail-progress {width:176px;margin-top:16px}
+  .trail-progress > div {font-size:13px}
+  .trail-progress .trail-wallet {gap:8px;margin-top:8px}
+  #view-root .home-dashboard .home-schedule {padding:8px 16px}
+  #view-root .home-dashboard .home-schedule .is-next .quest-row-compact {padding:8px 0 12px}
+  #view-root .home-dashboard .home-schedule .is-next .quest-info b {font-size:18px}
+  #view-root .quest-toolbar .quest-status-filters {display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  #view-root .quest-toolbar .quest-status-filter {display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0;padding:4px;font-size:13px}
+  #view-root .quest-toolbar .quest-filter-icon {display:none}
+  #view-root .quest-toolbar .quest-status-filter b {background:none;font-size:13px}
+  #view-root .quest-toolbar .quest-difficulty-tools {margin:0}
+  #view-root .quest-results .quest-row {padding:12px 0;gap:4px 12px;grid-template-columns:44px minmax(0,1fr)}
+  #view-root .quest-results .quest-row .quest-action {margin-top:4px}
+  #view-root .curse-banner .curse-item {display:grid;grid-template-columns:44px minmax(0,1fr)}
+  #view-root .curse-banner .curse-submit {grid-column:1/-1;width:100%}
+}
+@media(max-width:370px){
+  #view-root .action-home-intro h1 {font-size:22px}
+  #view-root .action-home-intro:has(.home-admin-review) {padding-bottom:64px}
+  #view-root .action-home-intro .home-admin-review {left:16px;right:auto}
+  #view-root .ranking-prize-spotlight[data-prize-period="season"] .ranking-prize-copy {max-width:70%}
+}
+
