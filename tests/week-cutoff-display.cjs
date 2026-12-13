@@ -111,6 +111,9 @@ function fixture(withOpenQuest) {
         await page.locator(`${width<760?'.mobile-nav':'.main-nav'} [data-view="uppdrag"]`).click();
         const challenge=page.locator('.quest-family-challenge');
         assert.equal(await challenge.locator('.level-chip').innerText(),'Sista dagen');
+        const result=challenge.getByRole('progressbar',{name:'Veckans familjeutmaning'});
+        assert.match(await result.getAttribute('aria-valuetext'),/^\d+ av \d+ godkända$/);
+        assert.match(await challenge.locator('> p').innerText(),/före söndag 23.59/);
         if(scenario==='same-label') {
           assert.deepEqual(await page.locator('.quest-due-label').allInnerTexts(), ['Senast idag kl. 23:59','Senast idag kl. 23:59']);
         }
@@ -124,6 +127,7 @@ function fixture(withOpenQuest) {
           await page.clock.runFor(1);
         }
         assert.equal(await challenge.locator('.level-chip').innerText(),'Veckan stängd',`${width}: ${scenario}`);
+        assert.match(await challenge.locator('> p').innerText(),/skickats in i tid kan fortfarande godkännas/);
         if(scenario==='same-label') {
           assert.equal(await page.locator('[data-quest="grace"],[data-quest="late"]').count(),0);
           assert.match(await page.locator('.quest-expired-list summary').innerText(),/Förfallna sysslor \(2\)/);

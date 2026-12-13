@@ -142,7 +142,7 @@ function homeSchedule(){
    if(!item.is_active||item.round_closed_at||!item.active_cycle_id||(day&&day!==today)) continue;
    const held=(remote.choreBankReservations||[]).filter(row=>row.item_id===item.id&&row.cycle_id===item.active_cycle_id);
    if(!held.some(row=>row.user_id===remote.member?.user_id)) continue;
-   groups.today.push({title:item.title,day,reservation:true,
+   groups.today.push({title:item.title,day,reservation:true,itemId:item.id,
     deadline:Infinity,endOfDay:day===today,
     info:`Reserverad · ${held.length} av ${Math.max(1,Number(item.required_people)||1)} platser tagna`});
   }
@@ -156,7 +156,7 @@ function homeSchedule(){
   const regular=rawQuest&&!entry.reservation;
   return `<li class="quest-path-step ${highlight?'is-next':''} ${blocked?'is-locked':''}">${regular
    ? questRow({...rawQuest,homeScheduleInfo:info,homeNext:highlight},'home')
-   : `<div class="home-schedule-summary"><div><b>${esc(title)}</b>${info?`<small>${esc(info)}</small>`:''}</div>${entry.reservation?`<a href="#uppdrag" data-view="uppdrag" data-home-bank class="home-bank-link" aria-label="Visa reservation för ${esc(title)}">Sysselbanken <span aria-hidden="true">→</span></a>`:''}</div>`}</li>`;
+   : `<div class="home-schedule-summary"><div><b>${esc(title)}</b>${info?`<small>${esc(info)}</small>`:''}</div>${entry.reservation?`<a href="#uppdrag" data-view="uppdrag" data-home-bank data-home-bank-item="${esc(entry.itemId)}" class="home-bank-link" aria-label="Visa reservation för ${esc(title)}">Sysselbanken <span aria-hidden="true">→</span></a>`:''}</div>`}</li>`;
  };
  // Reservations are useful context, but they must not hide the next actionable chore.
  const highlight=blocked?undefined:groups.today.find(entry=>entry.q&&!entry.reservation);
@@ -289,17 +289,21 @@ function choreBankCard(){
   const day=item.scheduled_for?`${datedBooking?'Sista bokningsdag':'Bokningsdag'}: ${bankDisplayDate(item.scheduled_for)}`:'Ingen fast bokningsdag';
   const places=remaining===0?'Fullbokat':mine?(remaining===1?'1 person till behövs':`${remaining} personer till behövs`):remaining===1?'1 plats kvar':`${remaining} platser kvar`;
   const expires=datedBooking?'<small class="bank-booking-expiry">Bokningen löper ut om gruppen inte blir full den dagen.</small>':'';
-  const busy=bank?.isBankActionPending?.(item.id)?' disabled':'';
-  const action=full?'':mine?'<button class="filter-tab" type="button" data-cancel-bank-reservation="'+esc(item.id)+'" data-bank-round="'+esc(item.round_version||'')+'"'+busy+'>Lämna platsen</button>'
+  const busy=Boolean(bank?.isBankActionPending?.(item.id));
+  const reservation=needed>1||item.scheduled_for>today;
+  const bankButton=(cancel,label,pending)=>`<button class="${cancel?'filter-tab':'primary-button'}" type="button" ${cancel?'data-cancel-bank-reservation':'data-claim-bank-chore'}="${esc(item.id)}" data-bank-round="${esc(item.round_version||'')}" data-bank-idle-label="${label}" data-bank-pending-label="${pending}"${busy?' disabled aria-busy="true"':''}>${busy?pending:label}</button>`;
+  const action=full?'':mine?bankButton(true,'Lämna platsen','Lämnar platsen…')
    :cooling?`<span class="level-chip">Tillbaka ${esc(new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'}).format(new Date(item.cooldown_until)))}</span>`
-   :`<button class="primary-button" type="button" data-claim-bank-chore="${esc(item.id)}" data-bank-round="${esc(item.round_version||'')}"${busy}>${needed>1||item.scheduled_for>today?'Reservera plats':'Ta sysslan'}</button>`;
-  return `<article class="chore-bank-offer"${mine&&!full?' data-bank-reserved':''}><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${mine&&!full?'Din plats är bokad':places}</strong>${mine&&!full?`<span>${places}</span>`:''}`}</p>${expires}</div>${action}</article>`;
+   :bankButton(false,reservation?'Reservera plats':'Ta sysslan',reservation?'Bokar plats…':'Tar sysslan…');
+  return `<article class="chore-bank-offer"${mine&&!full?` data-bank-reserved data-bank-reservation-id="${esc(item.id)}" aria-label="${esc(item.title)}"`:''}><div class="chore-bank-copy"><b>${esc(item.title)}</b>${item.description?`<small>${esc(item.description)}</small>`:''}<small>${esc(facts)}</small><p class="bank-v2-booking"><span>${esc(day)}</span>${cooling?'':`<strong>${mine&&!full?'Din plats är bokad':places}</strong>${mine&&!full?`<span>${places}</span>`:''}`}</p>${expires}</div>${action}</article>`;
  };
  const group=(title,rows,empty='')=>rows.length||empty?`<section class="bank-v2-group" aria-label="${title}"><h3>${title}</h3>${rows.length?`<div class="chore-bank-list">${rows.map(row).join('')}</div>`:`<p>${empty}</p>`}</section>`:'';
  return `<section id="sysselbanken" class="card chore-bank-card bank-v2" aria-label="Sysselbanken"><div class="chore-bank-heading"><div><h2 class="bank-title"><span aria-hidden="true">${uiIcon('basket')}</span>Sysselbanken</h2><p>En gruppsyssla delas ut när alla platser är fyllda.</p></div></div>
  ${assigned.length?`<section class="bank-v2-group"><h3>Mina tilldelade sysslor</h3><div class="chore-bank-list">${assigned.map(quest=>{
-  const date=quest.scheduledFor?`Bokningsdag: ${bankDisplayDate(quest.scheduledFor)}`:'Ingen fast bokningsdag';
-  return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(quest.title)}</b><p class="bank-v2-booking"><span>${esc(date)}</span><strong>Tilldelad</strong></p></div><a class="filter-tab bank-v2-quest-link" href="#quest-${encodeURIComponent(quest.id)}" data-bank-quest-link="${esc(quest.id)}" aria-label="Visa sysslan: ${esc(quest.title)}">Visa sysslan</a></article>`;
+  const group=ownBankQuestGroup(quest,today);
+  const label={open:'Att göra',planned:'Planerad',pending:'Väntar på godkännande',approved:'Godkänd',returned:'Gör om',expired:'Förfallen'}[group];
+  const date=quest.scheduledFor?bankDisplayDate(quest.scheduledFor):'Ingen fast dag';
+  return `<article class="chore-bank-offer"><div class="chore-bank-copy"><b>${esc(quest.title)}</b><p class="bank-v2-booking"><strong data-bank-assignment-status="${group}">${label}</strong><span>${esc(date)}</span></p></div><a class="filter-tab bank-v2-quest-link" href="#quest-${encodeURIComponent(quest.id)}" data-bank-quest-link="${esc(quest.id)}" aria-label="Visa sysslan: ${esc(quest.title)}">Visa sysslan</a></article>`;
  }).join('')}</div></section>`:''}
  ${group('Mina bokningar',reserved)}
  ${group('Hitta en syssla',available,'Inga lediga extrasysslor just nu.')}
@@ -323,17 +327,24 @@ function weeklyFamilyChallenge() {
  const localQuests=live?[]:allQuests();
  const assigned=live?(progress?.assigned||0):localQuests.length;
  const completed=Math.min(assigned,live?(progress?.completed||0):localQuests.filter(q=>state.completed.includes(q.id)).length);
- const pending=live?(remote.memberProgress||[]).reduce((sum,member)=>sum+member.pending,0):0;
+ const pending=live?Math.min(assigned-completed,(remote.memberProgress||[]).reduce((sum,member)=>sum+(Number(member.pending)||0),0)):0;
  const closed=live&&(remote.plan?.status==='closed'||Date.parse(remote.plan?.auto_close_due_at)<=Date.now());
  const today=window.familyCalendar.dayNumber();
  const daysLeft=window.familyCalendar.mondayOf(today)+6-today;
  const timeLabel=closed?'Veckan stängd':daysLeft===0?'Sista dagen':daysLeft===1?'1 dag kvar':daysLeft+' dagar kvar';
  const percent=assigned?Math.round(completed/assigned*100):0;
- const description=assigned?live
-  ? 'Alla veckans sysslor behöver skickas in före söndag 23.59 och bli godkända för att familjen ska få diamantkistor.'+(pending?' '+pending+' väntar på godkännande.':'')
-  : 'Följ framstegen i den lokala förhandsvisningen.'
-  : 'Veckans framsteg visas här när sysslor har tilldelats.';
- return `<section class="card family-card quest-family-challenge" style="margin-top:15px" aria-labelledby="quest-challenge-title"><div class="section-head"><h2 id="quest-challenge-title">${uiIcon('sparkle')} Veckans familjeutmaning</h2><span class="level-chip">${timeLabel}</span></div><p style="font-size:11px;color:var(--muted)">${description}</p>${assigned?`<div class="progress" aria-hidden="true"><span style="width:${percent}%"></span></div><div class="xp-label"><span>${completed} av ${assigned} sysslor godkända</span><b>${percent}%</b></div>`:''}</section>`;
+ const status=pending?`${pending} väntar på godkännande.`:'';
+ const description=!assigned?'Inga sysslor har tilldelats den här veckan.'
+  :!live?'Följ framstegen i förhandsvisningen.'
+  :completed===assigned?'Alla veckans sysslor är godkända!'
+  :closed?'Ny inlämning är stängd. Sysslor som skickats in i tid kan fortfarande godkännas.'
+  :'Skicka in veckans sysslor före söndag 23.59. Alla behöver godkännas för att familjen ska få diamantkistor.';
+ const progressLabel=`${completed} av ${assigned} godkända`;
+ return `<section class="card family-card quest-family-challenge" aria-labelledby="quest-challenge-title">
+  <div class="section-head"><h2 id="quest-challenge-title">${uiIcon('sparkle')} Veckans familjeutmaning</h2><span class="level-chip">${timeLabel}</span></div>
+  ${assigned?`<div class="quest-challenge-count"><strong>${progressLabel}</strong>${status?`<span>${status}</span>`:''}</div><div class="progress" role="progressbar" aria-labelledby="quest-challenge-title" aria-valuemin="0" aria-valuemax="${assigned}" aria-valuenow="${completed}" aria-valuetext="${progressLabel}"><span style="width:${percent}%"></span></div>`:''}
+  <p>${description}</p>
+ </section>`;
 }
 const questTimeLabel = new Intl.DateTimeFormat('sv-SE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'});
 const questDateTimeLabel = new Intl.DateTimeFormat('sv-SE',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'});
@@ -384,10 +395,13 @@ function questsView() {
     approved:'<circle cx="12" cy="12" r="8"/><path d="m8.6 12 2.3 2.4 4.7-5"/>',
     returned:'<path d="M5 10V5m0 5h5m-5 0 2.3-2.3A7 7 0 1 1 6 16"/>'
   };
-  const items = groups[selected.id];
-  const visible = questFilter === 'Alla' ? items : items.filter(quest => quest.difficulty === questFilter);
-  const previous = pendingOutsideCurrentTasks(all.map(quest=>String(quest.id)));
-  const previousVisible = selected.id==='pending' ? previous.filter(item=>questFilter==='Alla'||item.difficulty===questFilter) : [];
+  const matchesDifficulty=item=>questFilter==='Alla'||item.difficulty===questFilter;
+  const items=groups[selected.id];
+  const visible=items.filter(matchesDifficulty);
+  const previous=pendingOutsideCurrentTasks(all.map(quest=>String(quest.id)));
+  const filteredPrevious=previous.filter(matchesDifficulty);
+  const previousVisible=selected.id==='pending'?filteredPrevious:[];
+  const nextRedo=groups.returned.find(matchesDifficulty);
   const total = visible.length+previousVisible.length;
   const filteredOut = !total && (items.length > 0 || (selected.id==='pending' && previous.length>0));
   const empty = filteredOut ? 'Inga uppdrag matchar den här svårighetsgraden.' : selected.empty;
@@ -398,14 +412,14 @@ function questsView() {
   const focusRow=(quest,content)=>focus&&String(quest.id)===bankQuestFocus
    ?`<div class="bank-v2-quest-target" tabindex="-1" data-bank-quest-target="${esc(quest.id)}">${content}</div>`:content;
   const statusButton=(option,attention=false)=>`<button type="button" class="quest-status-filter${attention?' quest-redo-filter':''}" data-quest-group="${option.id}" aria-pressed="${option.id===selected.id}">
-    <span class="quest-filter-label"><svg class="quest-filter-icon" data-status-icon="${option.id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${statusIcons[option.id]}</svg><span>${option.label}</span></span><b>${groups[option.id].length+(option.id==='pending'?previous.length:0)}</b>
+    <span class="quest-filter-label"><svg class="quest-filter-icon" data-status-icon="${option.id}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${statusIcons[option.id]}</svg><span>${option.label}</span></span><b>${groups[option.id].filter(matchesDifficulty).length+(option.id==='pending'?filteredPrevious.length:0)}</b>
   </button>`;
   return `${pageHeader}
   ${window.curseBanner(state)}
   ${focus?`<div class="quest-bank-back"><button type="button" class="filter-tab" data-bank-quest-close>Tillbaka till Sysselbanken</button></div>`:''}
   ${groups.returned.length||selected.id==='returned'?`<div class="quest-redo-area">
     ${statusButton(questStatusOptions.at(-1),true)}
-    ${selected.id==='open'&&groups.returned.length?`<section class="quest-redo-preview" aria-label="Syssla att göra om">${questRow({...groups.returned[0],dueLabel:displayQuestDue(dueByQuest.get(groups.returned[0].id),today)})}</section>`:''}
+    ${selected.id==='open'&&nextRedo?`<section class="quest-redo-preview" aria-label="Syssla att göra om">${questRow({...nextRedo,dueLabel:displayQuestDue(dueByQuest.get(nextRedo.id),today)})}</section>`:''}
   </div>`:''}
   <div class="quest-toolbar">
     <div class="quest-status-filters" role="group" aria-label="Filtrera efter status">
@@ -516,7 +530,7 @@ function profileAvatarPicker(){
     <div class="avatar-category-tabs" role="group" aria-label="Karaktärskategori">${Object.entries(avatarCategories).map(([key,label])=>`<button type="button" class="filter-tab" data-avatar-category="${key}" aria-pressed="${key===selectedCategory}">${label}</button>`).join('')}</div>
     <div class="profile-avatar-options">${Object.entries(playerAvatars).map(([key,[label,category]])=>`<label class="profile-avatar-option" data-avatar-option-category="${category}" ${category===selectedCategory?'':'hidden'}><input type="radio" name="avatar" value="${key}" aria-label="${label}" ${key===selected?'checked':''} required><span class="profile-avatar-tile">${playerAvatar(key)}</span><span class="profile-avatar-name" aria-hidden="true">${label}</span></label>`).join('')}</div>
    </fieldset>
-   <div class="profile-avatar-actions"><button class="primary-button" type="submit" ${playerAvatarSaving?'disabled':''}>Spara avatar</button><span data-avatar-result role="status">${playerAvatarSaving?'Sparar…':''}</span></div>
+   <div class="profile-avatar-actions"><button class="primary-button" type="submit" ${playerAvatarSaving?'disabled':''}>Spara avatar</button><span data-avatar-result role="status" tabindex="-1">${playerAvatarSaving?'Sparar…':''}</span></div>
   </form>
  </details>`;
 }
@@ -547,7 +561,8 @@ function captureAvatarPicker(root){
  const inside=form.contains(active);
  return {category:form.querySelector('[data-avatar-category][aria-pressed="true"]')?.dataset.avatarCategory,
          key:form.querySelector('input[name="avatar"]:checked')?.value,
-         focus:inside?(active.dataset.avatarCategory?['category',active.dataset.avatarCategory]:active.name==='avatar'?['avatar',active.value]:active.type==='submit'?['save']:null):null};
+         status:form.querySelector('[data-avatar-result]').textContent,
+         focus:inside?(active.dataset.avatarCategory?['category',active.dataset.avatarCategory]:active.name==='avatar'?['avatar',active.value]:active.type==='submit'?['save']:active.hasAttribute('data-avatar-result')?['status']:null):null};
 }
 function restoreAvatarPicker(root,snapshot){
  const form=root.querySelector('.profile-avatar-picker[open] form');
@@ -557,9 +572,10 @@ function restoreAvatarPicker(root,snapshot){
   const input=form.querySelector(`input[name="avatar"][value="${snapshot.key}"]`);
   if(input&&!input.checked){input.checked=true;previewPlayerAvatar(input);}
  }
+ if(!playerAvatarSaving&&snapshot.status!=='Sparar…')form.querySelector('[data-avatar-result]').textContent=snapshot.status;
  if(!snapshot.focus||document.querySelector('dialog[open]'))return;
  const [type,key]=snapshot.focus;
- const target=type==='category'?form.querySelector(`[data-avatar-category="${key}"]`):type==='avatar'?form.querySelector(`input[name="avatar"][value="${key}"]`):form.querySelector('button[type="submit"]');
+ const target=type==='category'?form.querySelector(`[data-avatar-category="${key}"]`):type==='avatar'?form.querySelector(`input[name="avatar"][value="${key}"]`):form.querySelector(type==='status'?'[data-avatar-result]':'button[type="submit"]');
  target?.focus({preventScroll:true});
 }
 document.addEventListener('toggle',event=>{
@@ -568,13 +584,13 @@ document.addEventListener('toggle',event=>{
  const key=currentPlayerAvatar();
  const card=picker.closest('.profile-card');
  const preview=card.querySelector('.profile-big-avatar');
+ if(!playerAvatarSaving)picker.querySelector('[data-avatar-result]').textContent='';
  if(!preview.hasAttribute('data-avatar-preview'))return;
  preview.innerHTML=playerAvatar(key);
  preview.removeAttribute('data-avatar-preview');
  const saved=picker.querySelector(`input[name="avatar"][value="${key}"]`);
  if(saved)saved.checked=true;
  filterPlayerAvatarCategory(picker,playerAvatars[key][1]);
- picker.querySelector('[data-avatar-result]').textContent='';
 },true);
 function setAvatarFormBusy(form,busy){
  if(!form)return;
@@ -590,8 +606,9 @@ document.addEventListener('submit',async event=>{
  const status=event.target.querySelector('[data-avatar-result]');
  if(key===currentPlayerAvatar()){status.textContent='Redan vald.';return;}
  playerAvatarSaving=true;
- setAvatarFormBusy(event.target,true);
  status.textContent='Sparar…';
+ if(event.target.contains(document.activeElement))status.focus({preventScroll:true});
+ setAvatarFormBusy(event.target,true);
  try{
   if(window.remoteFamily?.familyId&&!window.demoSandbox?.active){
    await window.saveFamilyPlayerAvatar(key);
@@ -599,17 +616,20 @@ document.addEventListener('submit',async event=>{
    state.avatarKey=key;
    save();
   }
-  const restoreFocus=event.target.contains(document.activeElement);
+  const restoreFocus=document.activeElement.matches('#player-avatar-form [data-avatar-result]');
   playerAvatarSaving=false;
   render();
-  const updated=document.getElementById('player-avatar-form');
+  const updated=document.querySelector('.profile-avatar-picker[open] #player-avatar-form');
   updated?.querySelector('[data-avatar-result]').replaceChildren('Sparad.');
-  if(restoreFocus)updated?.querySelector('button').focus({preventScroll:true});
+  if(restoreFocus)updated?.querySelector('button[type="submit"]').focus({preventScroll:true});
  }catch(error){
-  document.querySelector('#player-avatar-form [data-avatar-result]')?.replaceChildren('Avatarvalet kunde inte sparas. Försök igen.');
+  const picker=document.querySelector('.profile-avatar-picker');
+  picker?.querySelector('[data-avatar-result]').replaceChildren(picker.open?'Avatarvalet kunde inte sparas. Försök igen.':'');
  }finally{
   playerAvatarSaving=false;
-  setAvatarFormBusy(document.getElementById('player-avatar-form'),false);
+  const form=document.getElementById('player-avatar-form');
+  setAvatarFormBusy(form,false);
+  if(form?.querySelector('[data-avatar-result]')===document.activeElement)form.querySelector('button[type="submit"]').focus({preventScroll:true});
  }
 });
 function rankingContext(period) {
@@ -968,9 +988,12 @@ function adminView(){
  const details=root.querySelector('.creature-library');
  if(!details) return null;
  const input=details.querySelector('[data-library-search]');
- const searchFocused=input===document.activeElement;
+ const active=document.activeElement;
+ const searchFocused=input===active;
  return {open:details.open,query:input.value,category:details.querySelector('[data-library-category][aria-pressed="true"]')?.dataset.libraryCategory,
   tabsScroll:details.querySelector('.library-tabs').scrollLeft,searchFocused,
+  focusedCategory:details.contains(active)?active.dataset.libraryCategory:undefined,
+  summaryFocused:details.querySelector(':scope > summary')===active,
   selection:searchFocused?[input.selectionStart,input.selectionEnd,input.selectionDirection]:null};
 }
 function restoreCreatureLibrary(root,snapshot){
@@ -982,9 +1005,14 @@ function restoreCreatureLibrary(root,snapshot){
  input.value=snapshot.query;
  if(snapshot.category!=='all'||snapshot.query) window.filterCreatureLibrary(details.querySelector('.library-browser'),snapshot.category);
  details.querySelector('.library-tabs').scrollLeft=snapshot.tabsScroll;
- if(snapshot.searchFocused && !document.querySelector('dialog[open]')){
+ if(document.querySelector('dialog[open]')) return;
+ if(snapshot.summaryFocused){
+  details.querySelector(':scope > summary')?.focus({preventScroll:true});
+ }else if(snapshot.searchFocused && snapshot.open){
   input.focus({preventScroll:true});
   if(snapshot.selection)input.setSelectionRange(...snapshot.selection);
+ }else if(snapshot.focusedCategory && snapshot.open){
+  [...details.querySelectorAll('[data-library-category]')].find(button=>button.dataset.libraryCategory===snapshot.focusedCategory)?.focus({preventScroll:true});
  }
 }
 function capturePlayerDisclosures(root){
@@ -1293,13 +1321,17 @@ document.addEventListener('click',e=>{
   }
   if(view.hasAttribute('data-home-bank')){
    const bank=document.querySelector('.chore-bank-card');
-   bank?.setAttribute('tabindex','-1');
-   bank?.focus({preventScroll:true});
-   window.scrollTo({top:0,left:0,behavior:'instant'});
+   const itemId=view.dataset.homeBankItem;
+   const reservation=itemId&&bank&&[...bank.querySelectorAll('[data-bank-reservation-id]')].find(card=>card.dataset.bankReservationId===itemId);
+   const target=reservation||bank;
+   target?.setAttribute('tabindex','-1');
+   target?.focus({preventScroll:true});
+   if(reservation)reservation.scrollIntoView({block:'center',behavior:'instant'});
+   else window.scrollTo({top:0,left:0,behavior:'instant'});
   }
   return;
  }
- const libraryTab=e.target.closest('[data-library-category]');if(libraryTab){window.filterCreatureLibrary(libraryTab.closest('.library-browser'),libraryTab.dataset.libraryCategory);return}const libraryCreature=e.target.closest('[data-library-creature]');if(libraryCreature){showCreatureDetails(libraryCreature.dataset.libraryCreature);return}const period=e.target.closest('[data-ranking-period]');if(period){currentRankingPeriod=period.dataset.rankingPeriod;render();document.querySelector('.ranking-period-tabs [aria-pressed="true"]')?.focus({preventScroll:true});return}const group=e.target.closest('[data-quest-group]');if(group){questStatusFilter=group.dataset.questGroup;render();document.querySelector('#view-root [data-quest-group][aria-pressed="true"]')?.focus({preventScroll:true});return}const f=e.target.closest('[data-filter]');if(f){questFilter=f.dataset.filter;render();document.querySelector('.quest-difficulty-filters [aria-pressed="true"]')?.focus({preventScroll:true});return}const q=e.target.closest('[data-quest]');if(q){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const id=q.dataset.quest,latest=latestQuestSubmission(id);if(latest?.status==='pending_approval'){toast('Uppgiften väntar på klartecken.');return}if(state.started.some(startedId=>String(startedId)===id)||latest?.status==='rejected'){submitQuest(id)}else{state.started.push(id);save();render();toast('Uppdraget är påbörjat. När du är klar trycker du på Markera som klar.')}return}const chest=e.target.closest('[data-chest]');if(chest){chestOpen(chest.dataset.chest,Number(chest.dataset.price));return}const ability=e.target.closest('[data-ability]');if(ability){if(window.remoteFamily?.familyId)return;const c=state.creatures.find(x=>x.id===ability.dataset.ability);if(!c||c.ready===false||c.isCursed)return;const definition=creatureDefinition(c.name);const cooldown=definition?.cooldownHours??24;c.ready=false;if(cooldown===0){state.creatures=state.creatures.filter(x=>x.id!==c.id);toast(`${c.name} har använt sin engångskraft!`)}else{c.cooldownUntil=Date.now()+cooldown*3600000;toast(`${c.name}: ${definition?.abilityDescription||c.ability} · vilar i ${cooldown} timmar.`)}save();render();return}const curseSubmit=e.target.closest('[data-curse-submit]');if(curseSubmit){submitCurseForApproval(curseSubmit.dataset.curseSubmit);return}const questDecision=e.target.closest('[data-quest-decision]');if(questDecision){const row=questDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideQuestSubmission(questDecision.dataset.submission,approver,questDecision.dataset.questDecision,questDecision.dataset.questDecision==='rejected'?reason:'');return}const curseDecision=e.target.closest('[data-curse-decision]');if(curseDecision){const row=curseDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideCurse(curseDecision.dataset.curseId,approver,curseDecision.dataset.curseDecision,curseDecision.dataset.curseDecision==='rejected'?reason:'');return}const pause=e.target.closest('[data-curse-pause]');if(pause&&state.role==='admin'){const curse=state.curses.find(c=>c.id===pause.dataset.cursePause&&(c.status==='active'||c.status==='paused'));if(curse){curse.status=curse.status==='paused'?'active':'paused';save();render();toast(curse.status==='paused'?'Förbannelsen är pausad.':'Förbannelsen är återupptagen.')}return}const remove=e.target.closest('[data-curse-remove]');if(remove&&state.role==='admin'){const curse=state.curses.find(c=>c.id===remove.dataset.curseRemove&&(c.status==='active'||c.status==='paused'));if(curse){curse.status='removed';curse.removedAt=Date.now();state.creatures=state.creatures.filter(c=>c.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,action:'removed',at:curse.removedAt});save();render();toast('Förbannelsen har tagits bort av administratör.')}return}if(e.target.closest('.notification-button')){showNotifications();return}const modalClose=e.target.closest('.modal [data-close]');if(modalClose||e.target.classList.contains('modal-backdrop')){closeAppModal();return}if(e.target.closest('#reset-game')){state=defaultState();save();currentView='hem';render();toast('Äventyret har börjat om!') }});
+ const libraryTab=e.target.closest('[data-library-category]');if(libraryTab){window.filterCreatureLibrary(libraryTab.closest('.library-browser'),libraryTab.dataset.libraryCategory);return}const libraryCreature=e.target.closest('[data-library-creature]');if(libraryCreature){showCreatureDetails(libraryCreature.dataset.libraryCreature);return}const period=e.target.closest('[data-ranking-period]');if(period){currentRankingPeriod=period.dataset.rankingPeriod;render();document.querySelector('.ranking-period-tabs [aria-pressed="true"]')?.focus({preventScroll:true});return}const group=e.target.closest('[data-quest-group]');if(group){questStatusFilter=group.dataset.questGroup;render();document.querySelector('#view-root [data-quest-group][aria-pressed="true"]')?.focus({preventScroll:true});return}const f=e.target.closest('[data-filter]');if(f){const fromEmpty=f.hasAttribute('data-clear-quest-filter');questFilter=f.dataset.filter;render();const focus=fromEmpty?document.getElementById('quest-results-title'):document.querySelector('.quest-difficulty-filters [aria-pressed="true"]');if(fromEmpty)focus?.setAttribute('tabindex','-1');focus?.focus({preventScroll:true});return}const q=e.target.closest('[data-quest]');if(q){if(window.curseBlocksQuests(state)){toast('Slutför först alla förbannelseuppgifter! ☠');return}const id=q.dataset.quest,latest=latestQuestSubmission(id);if(latest?.status==='pending_approval'){toast('Uppgiften väntar på klartecken.');return}if(state.started.some(startedId=>String(startedId)===id)||latest?.status==='rejected'){submitQuest(id)}else{state.started.push(id);save();render();toast('Uppdraget är påbörjat. När du är klar trycker du på Markera som klar.')}return}const chest=e.target.closest('[data-chest]');if(chest){chestOpen(chest.dataset.chest,Number(chest.dataset.price));return}const ability=e.target.closest('[data-ability]');if(ability){if(window.remoteFamily?.familyId)return;const c=state.creatures.find(x=>x.id===ability.dataset.ability);if(!c||c.ready===false||c.isCursed)return;const definition=creatureDefinition(c.name);const cooldown=definition?.cooldownHours??24;c.ready=false;if(cooldown===0){state.creatures=state.creatures.filter(x=>x.id!==c.id);toast(`${c.name} har använt sin engångskraft!`)}else{c.cooldownUntil=Date.now()+cooldown*3600000;toast(`${c.name}: ${definition?.abilityDescription||c.ability} · vilar i ${cooldown} timmar.`)}save();render();return}const curseSubmit=e.target.closest('[data-curse-submit]');if(curseSubmit){submitCurseForApproval(curseSubmit.dataset.curseSubmit);return}const questDecision=e.target.closest('[data-quest-decision]');if(questDecision){const row=questDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideQuestSubmission(questDecision.dataset.submission,approver,questDecision.dataset.questDecision,questDecision.dataset.questDecision==='rejected'?reason:'');return}const curseDecision=e.target.closest('[data-curse-decision]');if(curseDecision){const row=curseDecision.closest('.approval-row'),approver=row.querySelector('[data-approver]')?.value,reason=row.querySelector('[data-reason]')?.value||'';window.clearAdminRejection?.(row.dataset.approvalKey);decideCurse(curseDecision.dataset.curseId,approver,curseDecision.dataset.curseDecision,curseDecision.dataset.curseDecision==='rejected'?reason:'');return}const pause=e.target.closest('[data-curse-pause]');if(pause&&state.role==='admin'){const curse=state.curses.find(c=>c.id===pause.dataset.cursePause&&(c.status==='active'||c.status==='paused'));if(curse){curse.status=curse.status==='paused'?'active':'paused';save();render();toast(curse.status==='paused'?'Förbannelsen är pausad.':'Förbannelsen är återupptagen.')}return}const remove=e.target.closest('[data-curse-remove]');if(remove&&state.role==='admin'){const curse=state.curses.find(c=>c.id===remove.dataset.curseRemove&&(c.status==='active'||c.status==='paused'));if(curse){curse.status='removed';curse.removedAt=Date.now();state.creatures=state.creatures.filter(c=>c.id!==curse.id);state.curseHistory.push({name:curse.name,task:curse.task,action:'removed',at:curse.removedAt});save();render();toast('Förbannelsen har tagits bort av administratör.')}return}if(e.target.closest('.notification-button')){showNotifications();return}const modalClose=e.target.closest('.modal [data-close]');if(modalClose||e.target.classList.contains('modal-backdrop')){closeAppModal();return}if(e.target.closest('#reset-game')){state=defaultState();save();currentView='hem';render();toast('Äventyret har börjat om!') }});
 document.addEventListener('submit',e=>{const coinForm=e.target.closest('#admin-self-token-form');if(coinForm){e.preventDefault();if(state.role!=='admin')return;const amount=Math.floor(Number(new FormData(coinForm).get('amount')));if(!Number.isInteger(amount)||amount<1||amount>1000){toast('Ange mellan 1 och 1 000 mynt.');return}state.tokens+=amount;save();render();toast(`${amount} mynt lades till på ditt konto.`);return}const form=e.target.closest('#admin-create-quest');if(!form)return;e.preventDefault();if(state.role!=='admin')return;const data=new FormData(form);const title=String(data.get('title')||'').trim();if(!title)return;const difficulty=String(data.get('difficulty')||'Lätt');const reward=window.choreDifficultyRewards[difficulty]||window.choreDifficultyRewards.Lätt;state.customQuests.push({id:Date.now(),title,detail:String(data.get('detail')||'Familjeuppdrag').trim(),icon:'dish',color:'green',difficulty,xp:reward.xp,tokens:reward.tokens});save();render();toast('Nytt familjeuppdrag skapat!')});
 
 render();

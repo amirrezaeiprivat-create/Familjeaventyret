@@ -2745,3 +2745,17 @@ dialog:is(.admin-weekly-info,.readiness-task-dialog) {
   color:var(--ui-readable,var(--ink));
 }
 #view-root .quest-results .quest-reward-pending b { color:inherit; }
+
+
+/* Keep the weekly challenge readable without competing with the chore list. */
+#view-root .quest-family-challenge { margin-top: 16px; }
+#view-root .quest-family-challenge .section-head { flex-wrap: wrap; gap: 8px; }
+#view-root .quest-family-challenge .quest-challenge-count {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+  margin: 0 0 8px; font-size: .875rem; line-height: 1.45;
+}
+#view-root .quest-family-challenge .quest-challenge-count span,
+#view-root .quest-family-challenge > p { color: var(--muted); }
+#view-root .quest-family-challenge > p {
+  margin: 8px 0 0; font-size: .875rem; line-height: 1.5;
+}

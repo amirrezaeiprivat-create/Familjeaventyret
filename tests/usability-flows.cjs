@@ -389,11 +389,16 @@ const fixture = (mode,width) => {
           const animation=el.getAnimations().find(a=>a.animationName==='admin-shortcut-fade');
           return style.animationName==='admin-shortcut-fade'&&animation?.effect.getKeyframes().every(k=>!k.transform);
         })));
-        await trigger.tap();
-        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>{
-          const animation=el.getAnimations().find(a=>a.animationName==='admin-shortcut-fade-out');
-          return animation?.effect.getKeyframes().every(k=>!k.transform);
-        })));
+        // Sample in the same frame as the close: this fade only lasts 150 ms.
+        const reducedClose=await shortcuts.evaluate(overlay=>{
+          document.querySelector('.admin-quick-trigger').click();
+          const buttons=[...overlay.querySelectorAll('button')];
+          return overlay.hasAttribute('data-closing')&&buttons.length===4&&buttons.every(el=>{
+            const animation=el.getAnimations().find(a=>a.animationName==='admin-shortcut-fade-out');
+            return animation?.effect.getKeyframes().every(k=>!k.transform);
+          });
+        });
+        assert.ok(reducedClose,'reduced-motion close fades without moving icons');
         await shortcuts.waitFor({state:'hidden',timeout:1500});
         await page.emulateMedia({reducedMotion:'no-preference'});
         await trigger.press('Enter');
@@ -716,7 +721,14 @@ const fixture = (mode,width) => {
       await search.fill('SHÉLLY');
       assert.equal(await page.locator('.library-card:visible').count(),1);
       assert.equal(await page.locator('[data-library-results-count]').innerText(),'1 träff');
-      await page.getByRole('button',{name:/Legendariska/}).click();
+      const legendary=page.getByRole('button',{name:/Legendariska/});
+      const allCategories=page.getByRole('button',{name:/^Alla/});
+      await legendary.focus();
+      await legendary.press('Enter');
+      await allCategories.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await allCategories.evaluate(el=>el===document.activeElement),true);
+      assert.equal(await legendary.getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('.library-card:visible').count(),0);
       assert.equal(await page.locator('[data-library-empty]').isVisible(),true);
       await page.getByRole('button',{name:/^Alla/}).click();
@@ -736,6 +748,12 @@ const fixture = (mode,width) => {
       await page.getByRole('button',{name:'Rensa',exact:true}).click();
       assert.equal(await search.inputValue(),'');
       assert.ok(await page.locator('.library-card:visible').count()>50);
+      const librarySummary=page.locator('.creature-library > summary');
+      await librarySummary.focus();
+      await librarySummary.press('Enter');
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await librarySummary.evaluate(el=>el===document.activeElement && !el.parentElement.open),true);
+      await librarySummary.press('Enter');
       assert.match(await page.locator('[data-chest-shop-balance]').innerText(),/70 mynt/);
       const silver=page.getByRole('button',{name:'Öppna silverkista för 70 mynt'});
       const gold=page.getByRole('button',{name:'Öppna guldkista för 110 mynt'});
@@ -1156,7 +1174,12 @@ const fixture = (mode,width) => {
       assert.match(await difficultySummary.innerText(),/Svår/);
       assert.equal(await past.count(),0);
       assert.match(await results.innerText(),/Inga uppdrag matchar/);
-      await page.locator('.quest-difficulty-filters [data-filter="Alla"]').click();
+      assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'0');
+      assert.equal(await page.locator('[data-quest-group="returned"] b').innerText(),'0');
+      await page.getByRole('button',{name:'Visa alla svårighetsgrader'}).press('Enter');
+      assert.equal(await page.locator('#quest-results-title').evaluate(el=>el===document.activeElement),true);
+      assert.equal(await past.count(),1);
+      assert.equal(await page.locator('[data-quest-group="pending"] b').innerText(),'1');
       await page.locator('[data-quest-group="planned"]').click();
       assert.equal(await results.getByText('Skura trappan').count(),0);
       await page.locator('[data-quest-group="pending"]').click();
@@ -1185,7 +1208,16 @@ const fixture = (mode,width) => {
       assert.equal(await results.count(),0);
       await page.evaluate(()=>window.renderGame());
       assert.equal(await bankShortcut.getAttribute('aria-pressed'),'true');
-      await mineTab.press('Enter');
+      assert.equal(await bankShortcut.evaluate(e=>e===document.activeElement),true,
+        'A background render must not drop keyboard focus from the selected bank tab');
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await mineTab.evaluate(e=>e===document.activeElement),true);
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await mineTab.evaluate(e=>e===document.activeElement),true,
+        'A background render preserves focus on the inactive tab without switching views');
+      assert.equal(await bankShortcut.getAttribute('aria-pressed'),'true');
+      await page.keyboard.press('Enter');
+      assert.equal(await mineTab.evaluate(e=>e===document.activeElement),true);
       assert.equal(await page.locator('[data-quest-group="open"]').getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('#sysselbanken').count(),0);
       await returnedFilter.click();
@@ -1265,23 +1297,38 @@ const fixture = (mode,width) => {
       await categories.getByRole('button',{name:'Djur',exact:true}).click();
       await fox.check();
       const saveAvatar=picker.getByRole('button',{name:'Spara avatar',exact:true});
-      await saveAvatar.click();
+      await saveAvatar.press('Enter');
       await picker.getByText('Sparar…',{exact:true}).waitFor();
       await page.evaluate(()=>window.renderGame());
       try{
         assert.equal(await picker.locator('[data-avatar-result]').textContent(),'Sparar…');
+        assert.equal(await picker.locator('[data-avatar-result]').evaluate(el=>el===document.activeElement),true);
+        if(width===320){
+          await page.keyboard.press('Shift+Tab');
+          assert.equal(await avatarSummary.evaluate(el=>el===document.activeElement),true);
+        }
         assert.equal(await saveAvatar.isDisabled(),true);
         assert.equal(await fox.isDisabled(),true);
         assert.equal(await fox.isChecked(),true);
       }finally{releaseAvatarFailure();}
-      await picker.getByText('Avatarvalet kunde inte sparas. Försök igen.',{exact:true}).waitFor();
+      const avatarError=picker.getByText('Avatarvalet kunde inte sparas. Försök igen.',{exact:true});
+      await avatarError.waitFor();
+      const expectedAvatarFocus=width===320?avatarSummary:saveAvatar;
+      assert.equal(await expectedAvatarFocus.evaluate(el=>el===document.activeElement),true);
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await avatarError.isVisible(),true);
       assert.equal(await preview.locator('[data-player-avatar]').getAttribute('data-player-avatar'),'fox');
       assert.equal(await preview.getAttribute('data-avatar-preview'),'');
       assert.equal(await page.locator('.top-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'explorer');
       assert.equal(await fox.isChecked(),true);
-      await saveAvatar.click();
+      await saveAvatar.press('Enter');
       await picker.getByText('Sparad.',{exact:true}).waitFor();
+      assert.equal(await saveAvatar.evaluate(el=>el===document.activeElement),true);
       assert.equal(await preview.getAttribute('data-avatar-preview'),null);
+      await avatarSummary.press('Enter');
+      await page.waitForFunction(()=>document.querySelector('[data-avatar-result]').textContent==='');
+      await avatarSummary.press('Enter');
+      assert.equal(await picker.locator('[data-avatar-result]').textContent(),'');
       assert.equal(await page.locator('.profile-big-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'fox');
       await page.reload();
       await page.locator('body.supabase-active').waitFor();

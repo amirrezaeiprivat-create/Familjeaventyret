@@ -17,6 +17,13 @@
   data.isBankActionPending = itemId => pendingBankActions.has(bankActionKey(itemId));
   const bankActionSelector = '[data-cancel-bank-reservation], [data-claim-bank-chore]';
   const bankActionItemId = button => button.dataset.cancelBankReservation || button.dataset.claimBankChore;
+  function setBankButtonBusy(button,busy){
+    button.disabled=busy;
+    if(busy)button.setAttribute('aria-busy','true');
+    else button.removeAttribute('aria-busy');
+    const label=busy?button.dataset.bankPendingLabel:button.dataset.bankIdleLabel;
+    if(label)button.textContent=label;
+  }
   function bankActionError(error, cancel) {
     const message = error?.message || '';
     if (/omgången har ändrats|omgången är stängd|hittades inte|finns inte längre|all slots|alla platser|already claimed|not available/i.test(message)) {
@@ -33,7 +40,7 @@
     const stillCurrent = () => scope === bankActionScope() && !window.demoSandbox.active;
     if (pendingBankActions.has(key) || !stillCurrent()) return;
     pendingBankActions.add(key);
-    button.disabled = true;
+    setBankButtonBusy(button,true);
     const cancel = Boolean(button.dataset.cancelBankReservation);
     const round = button.dataset.bankRound;
     try {
@@ -53,7 +60,7 @@
     } finally {
       pendingBankActions.delete(key);
       if (stillCurrent()) document.querySelectorAll(bankActionSelector).forEach(entry => {
-        if (bankActionItemId(entry) === itemId) entry.disabled = false;
+        if (bankActionItemId(entry) === itemId) setBankButtonBusy(entry,false);
       });
     }
   }
