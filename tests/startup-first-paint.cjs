@@ -18,8 +18,11 @@ const mock=`window.supabase={createClient(){return {
   assert.ok(up);
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
   const outputs=process.env.STARTUP_CHECK_SHOTS;
-  for(const mobile of [false,true]){
-   const page=await browser.newPage(mobile?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:390,height:844}});
+  for(const [mobile,reducedMotion] of [[false,'no-preference'],[true,'no-preference'],[false,'reduce'],[true,'reduce']]){
+   const page=await browser.newPage({
+     ...(mobile?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1280,height:800}}),
+     reducedMotion
+   });
    const errors=[];page.on('pageerror',e=>errors.push(String(e)));
    const css=gate(),cdn=gate(),html=gate();let cssRequested=false,htmlRequested=false;
    await page.route('**/*',async route=>{
@@ -40,13 +43,49 @@ const mock=`window.supabase={createClient(){return {
    assert.equal(await splash.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(237, 240, 255)');
    const art=await splash.locator('.startup-art').boundingBox();
    assert.ok(art.width>=200&&art.width<=224);
-   await page.waitForFunction(()=>document.querySelector('.startup-chest')?.getAnimations().length===1);
+   if(reducedMotion==='reduce'){
+     // Check the visible first paint with game CSS, auth and the phone iframe held back.
+     assert.equal(await splash.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+     assert.equal(await splash.locator('.startup-chest').evaluate(el=>getComputedStyle(el).opacity),'1');
+     assert.match(await splash.getByRole('status').innerText(),/Laddar familjens äventyr/);
+   }else{
+     await page.waitForFunction(()=>document.querySelector('.startup-chest')?.getAnimations().length===1);
+     const frames=await splash.evaluate(screen=>{
+       const chest=screen.querySelector('.startup-chest');
+       const shadow=screen.querySelector('.startup-shadow');
+       const animation=chest.getAnimations()[0];
+       const shadeAnimation=shadow.getAnimations()[0];
+       const originalTime=animation.currentTime;
+       const originalShadeTime=shadeAnimation.currentTime;
+       const duration=animation.effect.getTiming().duration;
+       try {
+         return [0,100,180,duration*.38,duration*.72,duration-1,duration].map(time=>{
+           animation.currentTime=time;
+           shadeAnimation.currentTime=time;
+           const style=getComputedStyle(chest);
+           const matrix=new DOMMatrixReadOnly(style.transform);
+           return { x:matrix.e, y:matrix.f, opacity:Number(style.opacity), shadow:Number(getComputedStyle(shadow).opacity) };
+         });
+       } finally {
+         animation.currentTime=originalTime;
+         shadeAnimation.currentTime=originalShadeTime;
+       }
+     });
+     const [opening,early,rising,right,left,beforeLoop,loop]=frames;
+     assert.ok(Math.abs(opening.x)<.1&&Math.abs(opening.y)<.1&&opening.opacity===1,
+       'first HTML frame matches the centred, fully visible iOS launch art');
+     assert.ok(early.y<0&&rising.y<early.y,'the first lift starts without a pause');
+     assert.ok(right.x>20&&left.x<-10,'the chest still hops along the path');
+     assert.ok(frames.every(frame=>frame.opacity===1&&frame.shadow>.5),'no flash at the cycle boundary');
+     assert.ok(Math.abs(beforeLoop.x-loop.x)<.2&&Math.abs(beforeLoop.y-loop.y)<.2,'the loop does not jump');
+
+   }
    if(mobile){
      const frame=page.locator('#phone-app');
      assert.equal(await frame.evaluate(e=>getComputedStyle(e).visibility),'hidden');
      for(let i=0;i<40&&!htmlRequested;i++)await new Promise(r=>setTimeout(r,25));
      assert.ok(htmlRequested,'mobile wrapper shows the chest while the frame document is still blocked');
-     if(outputs)await page.screenshot({path:path.join(outputs,'Familjeaventyret-start-direkt.png')});
+     if(outputs&&reducedMotion==='no-preference')await page.screenshot({path:path.join(outputs,'Familjeaventyret-start-direkt.png')});
      html.open();
    }
    for(let i=0;i<40&&!cssRequested;i++)await new Promise(r=>setTimeout(r,25));
@@ -72,7 +111,7 @@ const mock=`window.supabase={createClient(){return {
    await game.locator('#auth-form').waitFor();
    assert.deepEqual(errors,[]);
    await page.close();
-   console.log(mobile?'Phone first paint and white safe areas passed':'Initial paint before CSS or CDN passed');
+   console.log((mobile?'Phone':'Desktop')+' initial paint passed ('+reducedMotion+')');
   }
  }finally{await browser?.close();server.kill();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

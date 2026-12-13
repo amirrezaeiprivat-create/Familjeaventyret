@@ -75,16 +75,20 @@ const origin='http://127.0.0.1:8832';
         const frames=await chest.evaluate(el=>{
           const anim=el.getAnimations()[0];
           anim.pause();
-          const positions=[100,216,468,684,918,1152,1386].map(t=>{
-            anim.currentTime=t;
-            const m=new DOMMatrix(getComputedStyle(el).transform);
-            return [m.e,m.f];
+          const duration=anim.effect.getTiming().duration;
+          const positions=[0,.09,.18,.27,.38,.50,.61,.72,.81,.91,1].map(fraction=>{
+            anim.currentTime=fraction*duration;
+            const style=getComputedStyle(el);
+            const m=new DOMMatrixReadOnly(style.transform);
+            return [m.e,m.f,Number(style.opacity)];
           });
           anim.play();
           return positions;
         });
-        assert.ok(frames.every(([x],n)=>n===0||x>frames[n-1][0]),'the chest moves forward along the path');
-        assert.ok(frames[1][1]<frames[2][1]&&frames[3][1]<frames[4][1]&&frames[5][1]<frames[6][1],'the chest rises and lands three times');
+        assert.ok(frames.slice(0,5).every(([x],n)=>n===0||x>frames[n-1][0]),'the chest starts by hopping forward along the path');
+        assert.ok(frames[1][1]<frames[2][1]&&frames[3][1]<frames[4][1]&&frames[5][1]<frames[6][1],'the chest rises and lands repeatedly');
+        assert.ok(frames.every(frame=>frame[2]===1),'the chest stays visible through the return');
+        assert.deepEqual(frames[0],frames.at(-1),'the next loop has the same starting pose');
         const dots=screen.locator('.startup-caption-dots');
         assert.equal(await dots.getAttribute('aria-hidden'),'true');
         assert.deepEqual(await dots.locator('i').evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).animationDelay)),['0s','0.12s','0.24s']);
