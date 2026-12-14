@@ -346,11 +346,20 @@ const fixture = (mode,width) => {
         }));
         assert.ok(icons.every(icon=>icon.hasName&&icon.hit),'Icon-only buttons stay accessible and clickable');
 
+        // Sample the brief closing phase in the real key event, after the
+        // document handler, so slow test runners can't miss the animation.
+        await shortcuts.evaluate(overlay=>{
+          window.addEventListener('keydown',event=>{
+            window.testAdminEscapeClose=event.key==='Escape'
+              && overlay.inert && overlay.hasAttribute('data-closing') && !overlay.hidden
+              && [...overlay.querySelectorAll('button')].every(button=>
+                getComputedStyle(button).animationName==='admin-shortcut-close');
+          },{once:true});
+        });
         await page.keyboard.press('Escape');
         assert.equal(await trigger.getAttribute('aria-expanded'),'false');
         assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
-        assert.equal(await shortcuts.evaluate(el=>el.inert&&el.hasAttribute('data-closing')&&!el.hidden),true);
-        assert.ok(await shortcuts.locator('button').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).animationName==='admin-shortcut-close')));
+        assert.equal(await page.evaluate(()=>window.testAdminEscapeClose),true);
         await shortcuts.waitFor({state:'hidden',timeout:1500});
         assert.equal(await page.locator('#view-root').evaluate(el=>el.inert),false);
         assert.equal(await notificationButton.evaluate(el=>!el.closest('[inert]')),true);
@@ -751,7 +760,15 @@ const fixture = (mode,width) => {
         await page.locator('.library-search-label').evaluate(el=>el.scrollIntoView({block:'start'}));
         await page.screenshot({path:process.env.SCREENSHOT_PREFIX+'-sok.png'});
       }
-      await page.getByRole('button',{name:'Rensa',exact:true}).click();
+      await shelly.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await shelly.evaluate(el=>el===document.activeElement),true,'Refreshing the library must keep keyboard focus on the same creature');
+      const clearSearch=page.getByRole('button',{name:'Rensa',exact:true});
+      await clearSearch.focus();
+      await page.evaluate(()=>window.renderGame());
+      assert.equal(await clearSearch.evaluate(el=>el===document.activeElement),true,'Refreshing the library must keep focus on Clear');
+      await page.keyboard.press('Enter');
+      assert.equal(await search.evaluate(el=>el===document.activeElement),true);
       assert.equal(await search.inputValue(),'');
       assert.equal(await categoryCount('all'),String(await page.locator('.library-card:visible').count()));
       assert.ok(await page.locator('.library-card:visible').count()>50);
@@ -1362,6 +1379,51 @@ const fixture = (mode,width) => {
         assert.equal(await myRank.locator('.rank-avatar [data-player-avatar]').getAttribute('data-player-avatar'),'fox');
         assert.equal(await page.locator('.podium-person').count(),0);
       }
+      // The demo should preview the live one-tap completion without writing to the family.
+      if(width<=760){
+        await page.locator('.admin-quick-trigger').click();
+        await page.locator('[data-admin-shortcut="panel"]').click();
+      }else await page.locator('.admin-nav-item[data-view="admin"]').click();
+      await page.locator('[data-admin-group="more"]').click();
+      await page.locator('[data-admin-section="tools"]').click();
+      await page.locator('[data-demo-start]').click();
+      await page.locator('body.demo-mode').waitFor();
+      // A reload restores the mock's original pending curse on mobile.
+      // Keep that fixture intact; isolate this check in the demo copy.
+      await page.evaluate(()=>{
+        if(window.gameState===window.demoSandbox.snapshot)throw Error('Demo must hold a separate state');
+        window.gameState.curses=[];
+        window.renderGame();
+      });
+      const submissionsBeforeDemo=rpc.filter(name=>name==='submit_chore').length;
+      await navigate('uppdrag');
+      await page.locator('[data-quest-workspace="bank"]').click();
+      const offer=page.locator('.demo-chore-bank [data-demo-bank-reserve]').first();
+      const offerId=await offer.getAttribute('data-demo-bank-reserve');
+      const slots=page.locator('.demo-chore-bank [data-demo-bank-reserve]').and(page.locator(`[data-demo-bank-reserve="${offerId}"]`));
+      await slots.filter({hasText:'Testadmin'}).click();
+      // The fixture uses either a one-person demo listing or an existing shared listing.
+      while(await slots.filter({hasText:/^Anslut:/}).count() &&
+        !await page.evaluate(()=>window.gameState.customQuests.some(q=>String(q.id).startsWith('demo-bank-task-')))){
+        await slots.filter({hasText:/^Anslut:/}).first().click();
+      }
+      await page.locator('[data-quest-workspace="mine"]').click();
+      await page.locator('[data-quest-group="open"]').click();
+      const demoQuest=page.locator('[data-quest^="demo-bank-task-"]').first();
+      const demoId=await demoQuest.getAttribute('data-quest');
+      assert.match(await demoQuest.getAttribute('aria-label'),/^Markera som klar:/);
+      await demoQuest.click();
+      assert.equal(await page.evaluate(id=>window.gameState.questSubmissions.find(row=>row.questId===id)?.status,demoId),
+        'pending_approval','The labeled demo action must submit the chore on the first tap');
+      await page.locator('[data-quest-group="pending"]').click();
+      const submittedDemoRow=page.locator(`[data-quest="${demoId}"]`).locator('..');
+      assert.equal(await submittedDemoRow.getAttribute('data-quest-status'),'pending');
+      assert.match(await submittedDemoRow.innerText(),/Inskickad/);
+      assert.equal(rpc.filter(name=>name==='submit_chore').length,submissionsBeforeDemo);
+      await page.locator('[data-demo-exit]').click();
+      await page.locator('body:not(.demo-mode)').waitFor();
+      assert.equal(await page.evaluate(id=>window.gameState.questSubmissions.some(row=>row.questId===id),demoId),false);
+
       assert.equal(rpc.filter(name=>name==='set_my_player_avatar').length,2);
       assert.deepEqual(errors,[]);
       assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request','set_my_player_avatar','open_creature_chest'].includes(name)),rpc.join(', '));
