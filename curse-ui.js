@@ -15,22 +15,30 @@
     const input=browser.querySelector('[data-library-search]');
     const chosen=nextCategory||browser.querySelector('[data-library-category][aria-pressed="true"]')?.dataset.libraryCategory||'all';
     const words=searchKey(input.value).trim().split(/\s+/).filter(Boolean);
-    let shown=0;
+    const matchesByCategory=new Map();
+    let shown=0,totalMatches=0;
+    for(const group of browser.querySelectorAll('[data-library-group]')){
+      const key=group.dataset.libraryGroup;
+      const categoryMatches=chosen==='all'||key===chosen;
+      let matching=0;
+      for(const entry of group.querySelectorAll('[data-library-creature]')){
+        const textMatches=words.every(word=>entry.dataset.librarySearchKey.includes(word));
+        entry.hidden=!(categoryMatches && textMatches);
+        if(textMatches) matching++;
+      }
+      group.hidden=!categoryMatches||!matching;
+      matchesByCategory.set(key,matching);
+      totalMatches+=matching;
+      if(categoryMatches) shown+=matching;
+    }
     for(const button of browser.querySelectorAll('[data-library-category]')){
-      const selected=button.dataset.libraryCategory===chosen;
+      const key=button.dataset.libraryCategory;
+      const selected=key===chosen;
       button.classList.toggle('active',selected);
       button.setAttribute('aria-pressed',String(selected));
-    }
-    for(const group of browser.querySelectorAll('[data-library-group]')){
-      const categoryMatches=chosen==='all'||group.dataset.libraryGroup===chosen;
-      let inGroup=0;
-      for(const entry of group.querySelectorAll('[data-library-creature]')){
-        const visible=categoryMatches && words.every(word=>entry.dataset.librarySearchKey.includes(word));
-        entry.hidden=!visible;
-        if(visible) inGroup++;
-      }
-      group.hidden=!inGroup;
-      shown+=inGroup;
+      const badge=button.querySelector('small');
+      const count=String(key==='all'?totalMatches:matchesByCategory.get(key)||0);
+      if(badge.textContent!==count) badge.textContent=count;
     }
     browser.querySelector('[data-library-search-clear]').hidden=!input.value;
     browser.querySelector('[data-library-results-count]').textContent=words.length?`${shown} ${shown===1?'träff':'träffar'}`:'';

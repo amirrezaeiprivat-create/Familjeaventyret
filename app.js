@@ -1320,9 +1320,10 @@ document.addEventListener('click',e=>{
    questFilter='Alla';
   }
   render();
-  if(enteringAdmin||changed&&primaryNav){
+  const openingAllQuests=view.hasAttribute('data-home-all');
+  if(openingAllQuests||enteringAdmin||changed&&primaryNav){
    window.scrollTo({top:0,left:0,behavior:'instant'});
-   if(enteringAdmin||e.detail===0){
+   if(openingAllQuests||enteringAdmin||e.detail===0){
     const heading=document.querySelector('#view-root h1');
     heading?.setAttribute('tabindex','-1');
     heading?.focus({preventScroll:true});

@@ -721,6 +721,11 @@ const fixture = (mode,width) => {
       await search.fill('SHÉLLY');
       assert.equal(await page.locator('.library-card:visible').count(),1);
       assert.equal(await page.locator('[data-library-results-count]').innerText(),'1 träff');
+      const categoryCount=key=>page.locator(`[data-library-category="${key}"] small`).innerText();
+      const shellyCategory=await shelly.evaluate(el=>el.closest('[data-library-group]').dataset.libraryGroup);
+      assert.equal(await categoryCount('all'),'1');
+      assert.equal(await categoryCount(shellyCategory),'1');
+      assert.equal(await categoryCount('Legendary'),'0');
       const legendary=page.getByRole('button',{name:/Legendariska/});
       const allCategories=page.getByRole('button',{name:/^Alla/});
       await legendary.focus();
@@ -729,6 +734,7 @@ const fixture = (mode,width) => {
       await page.evaluate(()=>window.renderGame());
       assert.equal(await allCategories.evaluate(el=>el===document.activeElement),true);
       assert.equal(await legendary.getAttribute('aria-pressed'),'true');
+      assert.equal(await categoryCount('all'),'1','Other categories still show potential matches');
       assert.equal(await page.locator('.library-card:visible').count(),0);
       assert.equal(await page.locator('[data-library-empty]').isVisible(),true);
       await page.getByRole('button',{name:/^Alla/}).click();
@@ -747,6 +753,7 @@ const fixture = (mode,width) => {
       }
       await page.getByRole('button',{name:'Rensa',exact:true}).click();
       assert.equal(await search.inputValue(),'');
+      assert.equal(await categoryCount('all'),String(await page.locator('.library-card:visible').count()));
       assert.ok(await page.locator('.library-card:visible').count()>50);
       const librarySummary=page.locator('.creature-library > summary');
       await librarySummary.focus();
@@ -908,7 +915,7 @@ const fixture = (mode,width) => {
       await choosePrize.press('Enter');
       const signupPrize=page.locator('#admin-prizes-form [name="season_prize"]');
       await signupPrize.waitFor();
-      assert.equal(await signupPrize.evaluate(el=>el===document.activeElement),true);
+      await page.waitForFunction(()=>document.activeElement===document.querySelector('#admin-prizes-form [name="season_prize"]'),null,{timeout:3000});
       assert.equal(await page.locator('.admin-workspace').getAttribute('data-section'),'prizes');
       await page.evaluate(value=>{window.remoteFamily.prizes.season_prize=value;window.renderGame();},chosenPrize);
       await navigate('uppdrag');
@@ -1152,6 +1159,19 @@ const fixture = (mode,width) => {
       assert.equal(await bankTitle.inputValue(),'Spara ett bankutkast');
       assert.equal(await bank.locator('[name="cooldownDays"]').inputValue(),'0');
       assert.equal(await bank.locator('[name="cooldownDays"]').isVisible(),true);
+      await navigate('hem');
+      const homeAll=page.getByRole('link',{name:'Alla uppdrag'});
+      await homeAll.focus();
+      await page.evaluate(()=>{
+        document.querySelector('.home-extras').open=true;
+        window.scrollTo({top:document.scrollingElement.scrollHeight,behavior:'instant'});
+      });
+      assert.ok(await page.evaluate(()=>window.scrollY)>0,'Home was scrolled before navigating');
+      await homeAll.press('Enter');
+      const questsHeading=page.locator('#view-root h1');
+      assert.equal(await questsHeading.evaluate(el=>el===document.activeElement),true,'Home all link focuses the new view heading');
+      assert.equal(await page.evaluate(()=>window.scrollY),0,'The new view starts at the top');
+      assert.equal(await page.locator('[data-quest-group="open"]').getAttribute('aria-pressed'),'true');
       await navigate('hem');
       const pendingFromHome=page.getByRole('link',{name:/Visa väntande inskick/});
       assert.match(await pendingFromHome.innerText(),/Väntar på godkännande\s*1/);
