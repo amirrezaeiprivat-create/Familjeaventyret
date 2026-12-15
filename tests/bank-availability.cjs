@@ -153,6 +153,9 @@ let time='2026-12-05T15:00:00+01:00';
   const focusedBooking=card(slow,row1.title);
   assert.equal(await focusedBooking.evaluate(el=>el===document.activeElement),true);
   assert.equal(await focusedBooking.getAttribute('aria-label'),row1.title);
+  await slow.evaluate(()=>window.renderGame());
+  assert.equal(await focusedBooking.evaluate(el=>el===document.activeElement),true,
+   'A refresh must not steal focus from the reservation opened from Home');
   assert.equal(await slow.locator('[data-quest-workspace="bank"]').getAttribute('aria-pressed'),'true');
   const stale=holdBankCall('cancel_chore_bank_reservation',row1.id,()=>{
    row1.round_version+='-new';
@@ -194,6 +197,9 @@ let time='2026-12-05T15:00:00+01:00';
  assert.equal(await card(page,row1.title).getByRole('button',{name:'Lämna platsen'}).count(),0);
  await link(page,row1.title);await status(page,'chore-today','ready');
  assert.equal(await target(page,'chore-today').evaluate(el=>el===document.activeElement),true);
+ await page.evaluate(()=>window.renderGame());
+ assert.equal(await target(page,'chore-today').evaluate(el=>el===document.activeElement),true,
+  'A refresh must not steal focus from the assigned bank chore');
  await target(page,'chore-today').getByRole('button',{name:'Markera som klar'}).click();
  await page.getByText('Sysslan är skickad och väntar på godkännande.',{exact:true}).waitFor();
  await openBank(page);

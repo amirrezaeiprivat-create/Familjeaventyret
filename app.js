@@ -1058,17 +1058,25 @@ function restorePlayerDisclosures(root,snapshot){
   if(saved.focus)details.querySelector(':scope > summary')?.focus({preventScroll:true});
  }
 }
-const playerFilterKeys=['data-ranking-period','data-quest-group','data-filter','data-quest-workspace'];
-function capturePlayerFilterFocus(root){
+const bankJumpFocusKeys=['data-bank-reservation-id','data-bank-quest-target'];
+const playerFocusKeys=['data-ranking-period','data-quest-group','data-filter','data-quest-workspace',...bankJumpFocusKeys];
+function capturePlayerViewFocus(root){
  const active=document.activeElement;
- if(!root.contains(active)||!active.matches('.ranking-period-tabs button,.quest-status-filter,.quest-difficulty-filters button,.quest-workspace-tab'))return null;
- const key=playerFilterKeys.find(attribute=>active.hasAttribute(attribute));
+ if(!root.contains(active)||!active.matches('.ranking-period-tabs button,.quest-status-filter,.quest-difficulty-filters button,.quest-workspace-tab,[data-bank-reservation-id],[data-bank-quest-target]'))return null;
+ const key=playerFocusKeys.find(attribute=>active.hasAttribute(attribute));
  return key?[key,active.getAttribute(key)]:null;
 }
-function restorePlayerFilterFocus(root,snapshot){
+function restorePlayerViewFocus(root,snapshot){
  if(!snapshot||document.querySelector('dialog[open]'))return;
  const [key,value]=snapshot;
- [...root.querySelectorAll(`button[${key}]`)].find(button=>button.getAttribute(key)===value)?.focus({preventScroll:true});
+ const target=[...root.querySelectorAll(`[${key}]`)].find(element=>element.getAttribute(key)===value);
+ if(bankJumpFocusKeys.includes(key)){
+  if(currentView!=='uppdrag')return;
+  if(target?.getClientRects().length){
+   target.setAttribute('tabindex','-1');
+   target.focus({preventScroll:true});
+  }else root.querySelector('[data-quest-workspace][aria-pressed="true"]')?.focus({preventScroll:true});
+ }else target?.focus({preventScroll:true});
 }
 const adminQuickTrigger=document.querySelector('.admin-quick-trigger');
 const adminQuickActions=document.getElementById('admin-quick-actions');
@@ -1202,7 +1210,7 @@ document.addEventListener('keydown',event=>{
  setAdminQuickExpanded(false,{focus:true,animate:true});
 });
 window.matchMedia('(max-width:760px)').addEventListener('change',()=>setAdminQuickExpanded(false));
-function render(){syncAdminQuickNav();window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const avatarPicker=currentView==='profil'?captureAvatarPicker(root):null;const filterFocus=capturePlayerFilterFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restoreAvatarPicker(root,avatarPicker);restorePlayerFilterFocus(root,filterFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView&&!(currentView==='admin'&&adminQuickMode==='approvals');b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
+function render(){syncAdminQuickNav();window.beforeAdminComposerRender?.();state.creatures.forEach(c=>{if(c.cooldownUntil&&Date.now()>=c.cooldownUntil)c.ready=true});const root=document.getElementById('view-root');const library=currentView==='varelser'?creatureLibrarySnapshot(root):null;const disclosures=capturePlayerDisclosures(root);const avatarPicker=currentView==='profil'?captureAvatarPicker(root):null;const viewFocus=capturePlayerViewFocus(root);const views={hem:home,uppdrag:questsView,varelser:creaturesView,ranking:rankingView,profil:profileView,admin:adminView};root.innerHTML=views[currentView]();restoreCreatureLibrary(root,library);restorePlayerDisclosures(root,disclosures);restoreAvatarPicker(root,avatarPicker);restorePlayerViewFocus(root,viewFocus);scheduleQuestDeadlineRender();const labels={hem:'Översikt',uppdrag:'Uppdrag',varelser:'Varelser',ranking:'Familjeranking',profil:'Min profil',admin:'Adminpanel'};document.getElementById('crumb-label').textContent=labels[currentView];document.querySelectorAll('[data-view]').forEach(b=>{const selected=b.dataset.view===currentView&&!(currentView==='admin'&&adminQuickMode==='approvals');b.classList.toggle('active',selected);if(b.matches('.main-nav button,.mobile-nav button,.admin-nav-item')){if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}});document.getElementById('streak-value').textContent=state.streak;const streak=document.querySelector('.streak-pill');streak?.setAttribute('aria-label',`${state.streak} ${state.streak===1?'dags':'dagars'} svit`);updateNotificationBell();showNotifications({existingOnly:true});if(window.applySeasonLabels)window.applySeasonLabels();}
 const modalRoot = document.getElementById('modal-root');
 let appModalReturn = null;
 const modalReturnKeys = [

@@ -11,6 +11,9 @@ const files = {
   '/mobile.html': ['mobile.html', 'text/html'],
   '/favicon.ico': ['favicon.ico', 'image/x-icon'],
   '/assets/favicon.svg': ['assets/favicon.svg', 'image/svg+xml'],
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
+  '/assets/manifest-icon-192.png': ['assets/manifest-icon-192.png', 'image/png'],
+  '/assets/manifest-icon-512.png': ['assets/manifest-icon-512.png', 'image/png'],
 };
 
 (async () => {
@@ -77,7 +80,35 @@ const files = {
           assert.equal(dimensions[0], dimensions[1]);
           assert.ok(icon.type ? dimensions[0] === 64 : sizes.includes(dimensions[0]));
         }
-        console.log(pathname + ': SVG and ICO decoded; icon links verified.');
+        const manifestUrl = await page.locator('head link[rel="manifest"]').evaluate(link => link.href);
+        assert.equal(manifestUrl, origin + '/manifest.webmanifest');
+        const manifest = await page.evaluate(async url => {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Manifest returned ' + response.status);
+          return response.json();
+        }, manifestUrl);
+        assert.equal(manifest.display, 'standalone');
+        assert.equal(new URL(manifest.start_url, manifestUrl).href, origin + '/');
+        for (const size of [192, 512]) {
+          const icon = manifest.icons.find(entry =>
+            entry.type === 'image/png' && entry.sizes.split(/\s+/).includes(size + 'x' + size) &&
+            (entry.purpose ?? 'any').split(/\s+/).includes('any'));
+          assert.ok(icon, 'missing general-purpose ' + size + 'px install icon');
+          const iconUrl = new URL(icon.src, manifestUrl);
+          assert.equal(iconUrl.origin, origin);
+          const dimensions = await page.evaluate(async url => {
+            const response = await fetch(url);
+            if (!response.ok || response.headers.get('content-type') !== 'image/png') {
+              throw new Error('Install icon not served as PNG: ' + url);
+            }
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            return [img.naturalWidth, img.naturalHeight];
+          }, iconUrl.href);
+          assert.deepEqual(dimensions, [size, size]);
+        }
+        console.log(pathname + ': browser icons and standalone install icons decoded.');
       } finally {
         await page.close();
       }

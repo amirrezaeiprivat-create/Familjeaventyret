@@ -110,6 +110,21 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   await open(a); await a.keyboard.press('Escape');
   await a.waitForFunction(()=>document.activeElement?.matches('.notification-button'));
   const child=await boot('p1',Number(process.env.NOTIFICATIONS_PLAYER_WIDTH)||390);await open(child);
+  // A native dialog's close event can arrive after the next open. The
+  // stale close must neither remove the reopened inbox nor steal focus.
+  await child.evaluate(async()=>{
+    const inbox=document.querySelector('dialog.notice-inbox[open]');
+    const nativeClose=new Promise(resolve=>inbox.addEventListener('close',resolve,{once:true}));
+    inbox.close();
+    document.querySelector('.notification-button').click();
+    await nativeClose;
+  });
+  assert.equal(await child.locator(dialog).count(),1);
+  assert.equal(await child.locator('[data-notifications-close]').evaluate(el=>el===document.activeElement),true);
+  await child.keyboard.press('Escape');
+  await child.locator('dialog.notice-inbox').waitFor({state:'detached'});
+  assert.equal(await child.locator('.notification-button').evaluate(el=>el===document.activeElement),true);
+  await open(child);
   assert.equal(await child.locator('[data-notification-action]').count(),0);
   assert.equal(await child.locator('[data-unread]').count(),1);
   assert.equal(await child.getByRole('group',{name:'Typ av avisering'}).count(),0);
