@@ -452,14 +452,19 @@
   async function loadFamilyMembers(familyId) {
     const columns='family_id,user_id,display_name,role,xp,tokens,shards,streak,is_active';
     const load=select=>client.from('family_members').select(select).eq('family_id',familyId).eq('is_active',true);
-    const result=await load(columns+',avatar_key');
-    if(result.error){
-      if(!['42703','PGRST204'].includes(result.error.code)||!/avatar_key/i.test(result.error.message||''))throw result.error;
-      data.avatarAvailable=false;
-      return call(load(columns));
+    let avatars=true, streakDays=true;
+    for (;;) {
+      const result=await load(columns+(avatars?',avatar_key':'')+(streakDays?',last_streak_date,streak_v2_best':''));
+      if (!result.error) {
+        data.avatarAvailable=avatars;
+        data.streakDaysAvailable=streakDays && result.data.some(member=>Number.isInteger(member.streak_v2_best));
+        return result.data;
+      }
+      if (!['42703','PGRST204'].includes(result.error.code)) throw result.error;
+      if (avatars && /avatar_key/i.test(result.error.message||'')) avatars=false;
+      else if (streakDays && /last_streak_date|streak_v2_best/i.test(result.error.message||'')) streakDays=false;
+      else throw result.error;
     }
-    data.avatarAvailable=true;
-    return result.data;
   }
   window.saveFamilyPlayerAvatar=async key=>{
     if(!data.familyId||!data.member||!data.avatarAvailable||window.demoSandbox.active)throw new Error('Avatarvalet är inte tillgängligt.');
@@ -498,13 +503,24 @@
     ]);
     const approved = submissions.filter(row => row.user_id === data.member.user_id &&
       row.status === 'approved' && row.chores?.kind === 'weekly');
-    const best = longestStreak(approved.map(row => row.decided_at));
+    const mine=members.find(member=>member.user_id===data.member.user_id)||data.member;
+    const best=data.streakDaysAvailable
+      ? mine.streak_v2_best || 0
+      : Math.max(longestStreak(approved.map(row=>row.decided_at)),mine.streak||0);
+    data.streakInputs=data.streakDaysAvailable ? {
+      count:mine.streak || 0,
+      last:mine.last_streak_date,
+      approved:approved.map(row=>row.submitted_at),
+      pending:submissions.filter(row=>row.user_id===mine.user_id &&
+        row.status==='pending_approval' && row.chores?.kind==='weekly').map(row=>row.submitted_at),
+      effects:creatureEffects
+    } : null;
     const localDate = atDay(day), month = localDate.getUTCMonth(), year = localDate.getUTCFullYear();
     const startMonth = month - (month + 1) % 3;
     const seasonStart = window.activeSeason?.key === 'christmas' ? monthDay(year,11,18) : monthDay(year,startMonth);
     state.profileAwards = [
       ['sprout', 'Första steget', 'Ett godkänt uppdrag', approved.length >= 1],
-      ['flame', 'På gång!', 'Fem dagars svit', Math.max(best, members.find(m => m.user_id === data.member.user_id)?.streak || 0) >= 5],
+      ['flame', 'På gång!', 'Fem dagars svit', best >= 5],
       ['paw', 'Ny vän', 'Hitta en varelse', creatures.length > 0],
       ['star', 'Guldstjärna', 'Tio godkända uppdrag', approved.length >= 10],
       ['people', 'Laget först', 'Få veckans familjebelöning', weeklyRewards.length > 0],

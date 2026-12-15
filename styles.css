@@ -2759,3 +2759,11 @@ dialog:is(.admin-weekly-info,.readiness-task-dialog) {
 #view-root .quest-family-challenge > p {
   margin: 8px 0 0; font-size: .875rem; line-height: 1.5;
 }
+
+.streak-pill[data-streak-note="true"] { position:relative; }
+.streak-pill[data-streak-note="true"]::after {
+  content:""; position:absolute; inset-block-start:1px; inset-inline-end:1px;
+  inline-size:7px; block-size:7px; border-radius:50%;
+  background:var(--deep); box-shadow:0 0 0 2px var(--card); pointer-events:none;
+}
+.profile-streak-note:not([hidden]) { display:block; margin-top:4px; color:var(--deep); }

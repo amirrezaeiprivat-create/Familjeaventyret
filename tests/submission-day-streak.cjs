@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const context={window:{}};
+vm.runInNewContext(fs.readFileSync(require.resolve('../calendar.js'),'utf8'),context);
+const {streakFromDates,streakPresentation}=context.window.familyCalendar;
+const sun='2026-12-13T22:59:00Z', mon='2026-12-13T23:00:00Z', tue='2026-12-15T22:59:00Z';
+const run=streakFromDates([tue,mon,sun,mon]);
+assert.equal(run.count,3);
+assert.equal(run.best,3);
+assert.equal(run.last,'2026-12-15');
+const now=Date.parse('2026-12-14T12:00:00Z');
+assert.equal(streakPresentation({count:5,last:'2026-12-12',pending:[sun]},now).count,5);
+assert.equal(streakPresentation({count:5,last:'2026-12-12',pending:[sun]},now).note,'Väntar på godkännande');
+assert.equal(streakPresentation({count:5,last:'2026-12-12',pending:[]},now).count,0);
+assert.equal(streakPresentation({count:4,last:'2026-12-13',approved:[sun],pending:[sun]},now).note,'');
+assert.equal(streakPresentation({count:4,last:'2026-12-12',effects:[{effect_key:'streak_shield',uses_remaining:1,starts_at:'2026-12-12T12:00:00Z'}]},now).note,'Svitskydd aktivt');
+console.log('PASS approved, waiting, missed, deduplicated and protected display');

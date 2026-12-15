@@ -47,3 +47,9 @@ belöningar varje minut. Tidigare veckor utan automatiskt stoppdatum
 före stoppet; en ofullständig eller nekad vecka ger ingen familjekista.
 En veckobelöning skapar högst en kistkredit per aktiv familjemedlem.
 Popupens kvittens är inte samma sak som att lösa in kistan.
+
+## Sviter på inskickningsdagen
+
+Efter migrationen `20261215161637_submission_day_streak.sql` räknas godkända veckosysslor på inskickningsdagen, svensk tid. Högst en dag per datum räknas. Sent godkännande kan knyta ihop dagar även om uppgifterna godkänns i omvänd ordning. Befintliga sviter och femdagarsmärken bevaras. Dagar från före bytet som täcks av det tidigare svitsaldot räknas inte om. XP och mynt delas fortfarande ut först när en administratör godkänner sysslan.
+
+Kör migrationen separat i Supabase; en GitHub-push aktiverar inte serverregeln. Klienten fortsätter visa den gamla räknaren tills migrationen är installerad. Kör databastestet lokalt med `node tests/submission-day-streak-db.mjs` och PGlite.

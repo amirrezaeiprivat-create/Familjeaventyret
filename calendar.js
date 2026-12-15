@@ -32,7 +32,7 @@
   const keyOfDay = (day) => atDay(day).toISOString().slice(0, 10);
   const mondayOf = (day) => day - ((atDay(day).getUTCDay() + 6) % 7);
   const monthDay = (year, month, day = 1) => Date.UTC(year, month, day) / msPerDay;
-  const longestStreak = (timestamps) => {
+  const streakFromDates = (timestamps) => {
     const days = [...new Set(timestamps.filter(at => at != null).map(dayNumber).filter(Number.isFinite))].sort((a,b) => a-b);
     let previous, run = 0, best = 0;
     for (const day of days) {
@@ -40,7 +40,30 @@
       best = Math.max(best, run);
       previous = day;
     }
-    return best;
+    return { count:run, best, last:previous == null ? '' : keyOfDay(previous) };
   };
-  window.familyCalendar = {dayKey, hour, nextDayStart, dayNumber, atDay, keyOfDay, mondayOf, monthDay, longestStreak};
+  const longestStreak = timestamps => streakFromDates(timestamps).best;
+  const streakPresentation = ({count,last,approved=[],pending=[],effects=[]},at=Date.now()) => {
+    const today = dayNumber(at), yesterday = today-1;
+    const lastDay = last ? dayNumber(last+'T12:00:00Z') : NaN;
+    const approvedDays = new Set(approved.map(dayNumber));
+    const pendingDays = new Set(pending.map(dayNumber)
+      .filter(day => Number.isFinite(day) && day<=today && !approvedDays.has(day)));
+    let waiting = pendingDays.has(today) || pendingDays.has(yesterday);
+    let covered = lastDay>=yesterday;
+    if (!covered && Number.isFinite(lastDay)) {
+      // Older pending days can keep a previously approved run in play.
+      const missing = yesterday-lastDay;
+      covered = missing>0 && missing<=pendingDays.size &&
+        Array.from({length:missing},(_,i)=>lastDay+i+1).every(day=>pendingDays.has(day));
+      waiting ||= covered;
+    }
+    const shield = effects.some(effect=>['streak_shield','streak_shield_plus'].includes(effect.effect_key) &&
+      effect.uses_remaining>0 && Date.parse(effect.starts_at)<=at && (!effect.expires_at || Date.parse(effect.expires_at)>at));
+    return {
+      count: covered || shield ? count : 0,
+      note: waiting ? 'Väntar på godkännande' : !covered && shield && count>0 ? 'Svitskydd aktivt' : ''
+    };
+  };
+  window.familyCalendar = {dayKey, hour, nextDayStart, dayNumber, atDay, keyOfDay, mondayOf, monthDay, longestStreak, streakFromDates, streakPresentation};
 })();
