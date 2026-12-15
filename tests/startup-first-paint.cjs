@@ -99,5 +99,38 @@ const mock=`window.supabase={createClient(){return {
    await page.close();
    console.log((mobile?'Phone':'Desktop')+' initial paint passed ('+reducedMotion+')');
   }
+  for(const mobile of [false,true]){
+   const page=await browser.newPage(mobile?devices['iPhone 13']:{viewport:{width:1280,height:800}});
+   let fail=true;
+   if(mobile)await page.clock.install();
+   await page.route('**/*',route=>{
+     const url=new URL(route.request().url());
+     if(url.origin===origin){
+       if(mobile&&fail&&url.pathname==='/index.html')return route.abort('failed');
+       return route.continue();
+     }
+     if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/@supabase/supabase-js')){
+       if(fail)return route.abort('failed');
+       return route.fulfill({contentType:'text/javascript',body:mock});
+     }
+     return route.abort();
+   });
+   await page.goto(origin+(mobile?'/mobile.html':'/'));
+   const screen=page.locator('#startup-screen');
+   if(mobile){
+     assert.ok(await screen.isVisible(),'a failed mobile frame must not replace the splash with a blank screen');
+     await page.clock.runFor(10001);
+     assert.match(await screen.innerText(),/lite längre tid/);
+   }
+   const retry=screen.getByRole('button',{name:'Försök igen'});
+   await retry.waitFor();
+   fail=false;
+   await retry.click();
+   const game=mobile?page.frameLocator('#phone-app'):page;
+   await game.locator('#auth-form').waitFor();
+   await screen.waitFor({state:'hidden'});
+   await page.close();
+   console.log((mobile?'Phone':'Desktop')+' recovers from a startup failure when retry is pressed.');
+  }
  }finally{await browser?.close();server.kill();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

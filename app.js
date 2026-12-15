@@ -156,16 +156,16 @@ function homeSchedule(){
   const regular=rawQuest&&!entry.reservation;
   return `<li class="quest-path-step ${highlight?'is-next':''} ${blocked?'is-locked':''}">${regular
    ? questRow({...rawQuest,homeScheduleInfo:info,homeNext:highlight},'home')
-   : `<div class="home-schedule-summary"><div><b>${esc(title)}</b>${info?`<small>${esc(info)}</small>`:''}</div>${entry.reservation?`<a href="#uppdrag" data-view="uppdrag" data-home-bank data-home-bank-item="${esc(entry.itemId)}" class="home-bank-link" aria-label="Visa reservation för ${esc(title)}">Sysselbanken <span aria-hidden="true">→</span></a>`:''}</div>`}</li>`;
+   : `<div class="home-schedule-summary"><div><b>${esc(title)}</b>${info?`<small>${esc(info)}</small>`:''}</div>${entry.reservation?`<a href="#uppdrag" data-view="uppdrag" data-home-bank data-home-bank-item="${esc(entry.itemId)}" class="home-bank-link" aria-label="Visa reservation för ${esc(title)}">Visa bokning <span aria-hidden="true">→</span></a>`:''}</div>`}</li>`;
  };
- // Reservations are useful context, but they must not hide the next actionable chore.
- const highlight=blocked?undefined:groups.today.find(entry=>entry.q&&!entry.reservation);
+ // Prefer an assigned chore, but surface the booking when there is no chore to do.
+ const highlight=blocked?undefined:(groups.today.find(entry=>entry.q&&!entry.reservation)||groups.today.find(entry=>entry.reservation));
  const list=items=>`<ol class="quest-path">${items.map(entry=>row(entry,entry===highlight)).join('')}</ol>`;
  const extra=blocked?[]:groups.today.filter(entry=>entry!==highlight);
  const extraChores=extra.filter(entry=>!entry.reservation).length;
  const bookings=extra.length-extraChores;
  const extraLabel=[extraChores?`${extraChores} till idag`:'',bookings?`${bookings} ${bookings===1?'bokning':'bokningar'}`:''].filter(Boolean).join(' · ');
- const empty=blocked?'Dina andra sysslor är låsta.':pendingCount?'Inget mer att göra idag.':bookings?'Inga tilldelade sysslor idag.':'Klart för idag';
+ const empty=blocked?'Dina andra sysslor är låsta.':pendingCount?'Inget mer att göra idag.':'Klart för idag';
  const showBank=questWorkspaceAvailable()&&!blocked;
  const statusLinks=[
   ...(groups.next.length?[`<a href="#uppdrag" data-view="uppdrag" data-home-planned><span>Planerade</span><b>${groups.next.length}</b><span aria-hidden="true">›</span></a>`]:[]),
@@ -771,6 +771,7 @@ function notificationActions(){
  const curses=state.curses.filter(c=>c.status==='pending').map(c=>({id:c.id,kind:'curse',title:c.name||c.task,by:c.submittedBy,at:c.submittedAt}));
  return [...curses,...tasks,...(live?window.familyAbilityNoticeActions?.()||[]:[])].sort(sort);
 }
+const recentNotifications=()=>[...state.notifications].sort((a,b)=>b.createdAt-a.createdAt).slice(0,20);
 function updateNotificationBell(){
  const bell=document.querySelector('.notification-button');
  if(!bell) return;
@@ -781,13 +782,13 @@ function updateNotificationBell(){
   const shortcut=badge.closest('[data-admin-shortcut="approvals"]');
   if(shortcut)shortcut.setAttribute('aria-label',pending ? `Godkännanden, ${pending} väntar` : 'Godkännanden');
  }
- const unread=state.notifications.some(n=>!n.readAt);
+ const unread=recentNotifications().some(n=>!n.readAt);
  bell.querySelector('i')?.toggleAttribute('hidden',!(pending||unread));
  bell.setAttribute('aria-label', ['Aviseringar',pending?`${pending} behöver svar`:'',unread?'olästa nyheter':''].filter(Boolean).join(', '));
 }
 function showNotifications({ existingOnly=false }={}){
  const root=document.getElementById('modal-root');
- const notices=[...state.notifications].sort((a,b)=>b.createdAt-a.createdAt).slice(0,20);
+ const notices=recentNotifications();
  const actions=notificationActions();
  let dialog=root.querySelector('.notifications-dialog');
  if(!dialog){

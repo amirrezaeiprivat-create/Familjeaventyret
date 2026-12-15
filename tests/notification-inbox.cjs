@@ -116,7 +116,8 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
     const inbox=document.querySelector('dialog.notice-inbox[open]');
     const nativeClose=new Promise(resolve=>inbox.addEventListener('close',resolve,{once:true}));
     inbox.close();
-    document.querySelector('.notification-button').click();
+    // Reopen synchronously so a network refresh cannot win this race.
+    window.showNotifications();
     await nativeClose;
   });
   assert.equal(await child.locator(dialog).count(),1);
@@ -156,6 +157,22 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   assert.equal(notes.find(n=>n.id==='a01').read_at,null);
   await child.reload();await child.locator('body.supabase-active').waitFor();await open(child);
   assert.equal(await child.locator('[data-unread]').count(),0);
+  // A local history can exceed the server's 20-item limit. An unread
+  // entry older than the displayed history must not leave a stuck bell.
+  await child.evaluate(()=>{
+    const recent=Array.from({length:20},(_,i)=>({
+      id:'recent-'+i,message:'Läst nyhet '+i,createdAt:Date.now()-i,readAt:Date.now()
+    }));
+    window.gameState.notifications=[
+      {id:'old-unread',message:'Gammal oläst nyhet',createdAt:Date.now()-10000,readAt:null},
+      ...recent
+    ];
+    window.renderGame();
+  });
+  assert.equal(await child.locator(dialog+' .notice-row').count(),20);
+  assert.equal(await child.locator(mark).count(),0);
+  assert.equal(await child.locator('.notification-button i').getAttribute('hidden'),'');
+  assert.equal(await child.locator('.notification-button').getAttribute('aria-label'),'Aviseringar');
   const cSame=await boot('p1');await open(cSame);assert.equal(await cSame.locator('[data-unread]').count(),0);
   missingRpc=true;
   const b=await boot('a2',320);await open(b);

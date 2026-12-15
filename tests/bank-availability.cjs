@@ -148,8 +148,11 @@ let time='2026-12-05T15:00:00+01:00';
   await wait(slow,row1.title,'Din plats är bokad');
   const nav=width<761?'.mobile-nav':'.main-nav';
   await slow.locator(nav+' [data-view="hem"]').click();
-  await slow.locator('.home-today-more > summary').click();
-  await slow.getByRole('link',{name:'Visa reservation för '+row1.title}).press('Enter');
+  const bookingLink=slow.locator('.home-schedule-group > .quest-path')
+    .getByRole('link',{name:'Visa reservation för '+row1.title});
+  assert.equal(await bookingLink.isVisible(),true,'When no chore is assigned, show the booked one directly on Home');
+  assert.equal(await slow.locator('.home-next-empty').count(),0);
+  await bookingLink.press('Enter');
   const focusedBooking=card(slow,row1.title);
   assert.equal(await focusedBooking.evaluate(el=>el===document.activeElement),true);
   assert.equal(await focusedBooking.getAttribute('aria-label'),row1.title);
