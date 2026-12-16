@@ -50,17 +50,30 @@ const origin='http://127.0.0.1:8809';
    assert.equal(await pill.getAttribute('aria-label'),legacy?'4 dagars svit':'4 dagars svit · Väntar på godkännande');
    await page.locator(width<761?'.top-avatar':'.sidebar-player').click();
    assert.equal(await page.locator('[data-profile-streak-note]').isVisible(),!legacy);
+   const record=page.locator('[data-profile-streak-record]');
+   const awards=page.locator('.profile-awards');
+   await awards.locator('summary').click();
+   const streakAward=awards.locator('.achievement').filter({hasText:'Fem dagars svit'}).locator('.award-state');
+   assert.equal(await streakAward.getAttribute('data-unlocked'),'false');
+   if(legacy) assert.equal(await record.count(),0,'no historical record without a reliable source');
    if(!legacy){
+    assert.equal(await record.innerText({timeout:1500}),'Rekord: 4 dagar');
     await page.evaluate(()=>window.testApprove());
     await page.waitForFunction(()=>document.querySelector('.streak-pill').getAttribute('aria-label')==='5 dagars svit');
     assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'5');
     assert.equal(await page.locator('[data-profile-streak-note]').isVisible(),false);
+    assert.equal(await record.innerText({timeout:1500}),'Rekord: 5 dagar');
+    assert.equal(await streakAward.innerText(),'Upplåst');
+    const box=await record.boundingBox();
+    assert.ok(box&&box.x>=0&&box.x+box.width<=width,'record text fits viewport');
     await page.clock.setSystemTime(new Date('2026-12-14T22:59:58Z'));
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     assert.equal(await pill.getAttribute('aria-label'),'5 dagars svit');
     await page.clock.runFor(2100);
     assert.equal(await pill.getAttribute('aria-label'),'0 dagars svit');
     assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'0');
+    assert.equal(await record.innerText({timeout:1500}),'Rekord: 5 dagar');
+    assert.equal(await streakAward.innerText(),'Upplåst');
     // A home-screen web app can be suspended past midnight and resume without window focus.
     await page.clock.setSystemTime(new Date('2026-12-14T22:59:58Z'));
     await page.evaluate(()=>{
@@ -77,10 +90,12 @@ const origin='http://127.0.0.1:8809';
     });
     assert.equal(await pill.getAttribute('aria-label'),'0 dagars svit');
     assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'0');
+    assert.equal(await record.innerText({timeout:1500}),'Rekord: 5 dagar');
+    assert.equal(await streakAward.innerText(),'Upplåst');
    }
    assert.deepEqual(errors,[]);
    await page.close();
   }
-  console.log('PASS profile and header waiting/approval/reset/resume, plus previous schema fallback at 320/390/1280px');
+  console.log('PASS profile and header waiting/approval/reset/resume and historical record, plus previous schema fallback at 320/390/1280px');
  }finally{await browser?.close();server.kill();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

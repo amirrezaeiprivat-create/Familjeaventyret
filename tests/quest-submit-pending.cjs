@@ -30,7 +30,7 @@ const shim = `window.supabase={createClient(){
  for(const width of [320,390,1280]){
   const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<761,timezoneId:'Europe/Stockholm'});
   const calls=[],errors=[];
-  let release,entered;
+  let release,entered,otherFailed=false;
   const gate=new Promise(resolve=>{release=resolve;});
   const first=new Promise(resolve=>{entered=resolve;});
   page.on('pageerror',err=>errors.push(String(err)));
@@ -41,7 +41,8 @@ const shim = `window.supabase={createClient(){
     const {name,args}=r.request().postDataJSON();
     if(name==='submit_chore'){
      calls.push(args.p_chore_id);
-     if(calls.length===1){entered();await gate;return r.fulfill({json:{data:null,error:{message:'Technical text that should not be exposed'}}});}
+     if(args.p_chore_id==='other'&&!otherFailed){otherFailed=true;return r.fulfill({json:{data:null,error:{message:'Technical text that should not be exposed'}}});}
+     if(args.p_chore_id==='task'&&calls.filter(id=>id==='task').length===1){entered();await gate;return r.fulfill({json:{data:null,error:{message:'Technical text that should not be exposed'}}});}
     }
     return r.fulfill({json:{data:null,error:null}});
    }
@@ -51,6 +52,7 @@ const shim = `window.supabase={createClient(){
    return r.fulfill({path:path.join(__dirname,'..',name)});
   });
   const button=page.locator('[data-quest=task]'), otherButton=page.locator('[data-quest=other]');
+  const failureMessage=button.locator('..').locator('.quest-submit-failure');
   const assertFeedbackVisible = async text => {
    const toast=page.locator('#toast.show').filter({hasText:text});
    await toast.waitFor();
@@ -72,12 +74,22 @@ const shim = `window.supabase={createClient(){
   assert.ok(choreAction.width>=44&&choreAction.height>=44,'primary action stays thumb-friendly');
   const shot=async label=>{
    if(process.env.AUDIT_CHORE_SHOTS&&width===390){
-    if(label==='Uppdrag-Forsok-igen') await page.locator('.quest-submit-failure').evaluate(el=>el.scrollIntoView({block:'center'}));
+    if(label==='Uppdrag-Forsok-igen') await failureMessage.evaluate(el=>el.scrollIntoView({block:'center'}));
     else await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:path.join(process.env.AUDIT_CHORE_SHOTS,label+'.png'),animations:'disabled',style:'#toast{visibility:hidden!important}'});
    }
   };
   await shot('Spelare-Hem');
+  await page.locator('.home-today-more > summary').click();
+  await otherButton.click();
+  const retryOther=page.getByRole('button',{name:'Försök igen: Duka bordet',exact:true});
+  await retryOther.waitFor();
+  assert.equal(await retryOther.locator('[data-quest-retry-icon]').isVisible(),true,'secondary Home action should switch from checkmark to retry');
+  assert.equal(await retryOther.locator('img').count(),0,'retry no longer looks like the mark-as-done checkmark');
+  assert.equal(await retryOther.locator('..').getByRole('status').innerText(),'Kunde inte bekräfta inskicket.');
+  assert.deepEqual(calls,['other']);
+  await page.locator('.home-today-more > summary').click();
+  calls.length=0;
   await button.click();
   await first;
   try{
@@ -98,7 +110,7 @@ const shim = `window.supabase={createClient(){
    assert.deepEqual(calls,['task']);
   } finally {release();}
   await assertFeedbackVisible('Kunde inte bekräfta inskicket.');
-  const feedback=page.locator('.quest-submit-failure');
+  const feedback=failureMessage;
   assert.equal(await feedback.innerText(),'Kunde inte bekräfta inskicket.');
   await page.evaluate(()=>window.renderGame());
   assert.equal(await feedback.isVisible(),true,'unconfirmed submit feedback survives a rerender');

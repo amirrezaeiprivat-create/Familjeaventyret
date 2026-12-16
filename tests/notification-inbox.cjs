@@ -129,6 +129,7 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   assert.equal(await child.locator('[data-notification-action]').count(),0);
   assert.equal(await child.locator('[data-unread]').count(),1);
   assert.equal(await child.getByRole('group',{name:'Typ av avisering'}).count(),0);
+  assert.equal(await child.locator(mark).innerText(),'Markera som läst');
   failNextMark=true;
   const feedback=child.locator(dialog+' [data-notice-read-error]');
   await child.locator(mark).click();
@@ -174,6 +175,27 @@ const defs=(id,notices=false)=>`window.supabase={createClient(){
   assert.equal(await child.locator('.notification-button i').getAttribute('hidden'),'');
   assert.equal(await child.locator('.notification-button').getAttribute('aria-label'),'Aviseringar');
   const cSame=await boot('p1');await open(cSame);assert.equal(await cSame.locator('[data-unread]').count(),0);
+  notes.push(
+   {id:'p02',user_id:'p1',message:'Nyhet två',created_at:'2026-12-05T10:00:00+01:00',read_at:null},
+   {id:'p03',user_id:'p1',message:'Nyhet tre',created_at:'2026-12-05T10:30:00+01:00',read_at:null},
+  );
+  for(const width of [320,1280]){
+   for(const note of notes.filter(n=>['p02','p03'].includes(n.id)))note.read_at=null;
+   const bulk=await boot('p1',width);
+   await open(bulk);
+   const button=bulk.getByRole('button',{name:'Markera alla som lästa',exact:true});
+   await button.waitFor({timeout:2000});
+   assert.equal(await bulk.locator('[data-unread]').count(),2);
+   assert.equal(await bulk.locator(dialog).evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+   assert.ok(await button.evaluate(el=>el.offsetHeight>=44&&el.offsetWidth>=44));
+   await button.click();
+   await button.waitFor({state:'hidden'});
+   assert.equal(await bulk.locator('[data-unread]').count(),0);
+   const receipt=mutations.at(-1).args;
+   assert.equal(receipt.p_family_id,'family');
+   assert.deepEqual([...receipt.p_notification_ids].sort(),['p02','p03']);
+   await bulk.close();
+  }
   missingRpc=true;
   const b=await boot('a2',320);await open(b);
   await b.getByRole('button',{name:/^Senaste nytt/}).click();

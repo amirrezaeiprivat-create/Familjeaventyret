@@ -510,6 +510,7 @@
     data.streakInputs=data.streakDaysAvailable ? {
       count:mine.streak || 0,
       last:mine.last_streak_date,
+      best:mine.streak_v2_best,
       approved:approved.map(row=>row.submitted_at),
       pending:submissions.filter(row=>row.user_id===mine.user_id &&
         row.status==='pending_approval' && row.chores?.kind==='weekly').map(row=>row.submitted_at),
