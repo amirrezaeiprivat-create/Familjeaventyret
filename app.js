@@ -81,7 +81,15 @@ function currentStreakView(){
    pending:weekly.filter(entry=>entry.status==='pending_approval').map(entry=>entry.submittedAt)
  });
 }
+let streakMidnightTimer;
 function renderStreakIndicator(){
+ // The header and profile can stay open outside the date-sensitive chore views.
+ clearTimeout(streakMidnightTimer);
+ if(!document.hidden){
+   const now=Date.now();
+   const midnight=window.familyCalendar.nextDayStart(now);
+   if(midnight>now) streakMidnightTimer=setTimeout(renderStreakIndicator,midnight-now);
+ }
  const {count,note}=currentStreakView();
  const label=count+' '+(count===1?'dags':'dagars')+' svit'+(note?' · '+note:'');
  const pill=document.querySelector('.streak-pill');

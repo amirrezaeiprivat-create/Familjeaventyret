@@ -73,5 +73,20 @@ try {
   assert.equal(await uses(expired),1);
   await exec(migration);
   await expect(q,4,'2026-12-19',4,5);
+  // The pending day blocks shield consumption until an admin rejects it.
+  const secondSunday=await put(q,'2026-12-20T20:00:00Z');
+  const secondMonday=await put(q,'2026-12-21T20:00:00Z');
+  const secondTuesday=await put(q,'2026-12-22T20:00:00Z');
+  await decide(secondMonday);
+  await expect(q,1,'2026-12-21',4,6);
+  await exec('reset role');
+  assert.equal(await uses(power),1,'A pending Sunday must not spend the shield');
+  await as(a);
+  await decide(secondSunday,'rejected');
+  await expect(q,4,'2026-12-21',4,6);
+  await decide(secondTuesday);
+  await expect(q,5,'2026-12-22',5,7);
+  await exec('reset role');
+  assert.equal(await uses(power),0,'The shield bridges the rejected day once');
   console.log('PASS Stockholm midnight and DST, reverse approvals, same day, retry, rejection, curse, legacy badge, protected gap, role and family authorization, and intact XP/coins');
 } finally { await db.close(); }

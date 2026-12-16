@@ -13,7 +13,7 @@ const origin='http://127.0.0.1:8809';
   for(const [width,legacy] of [[320,false],[390,true],[1280,false]]){
    const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<761,timezoneId:'America/New_York'});
    const errors=[];page.on('pageerror',err=>errors.push(err.message));
-   await page.clock.setFixedTime(new Date('2026-12-14T08:30:00Z'));
+   await page.clock.install({time:new Date('2026-12-14T08:30:00Z')});
    await page.route('**/*',route=>{
     const url=route.request().url();
     if(url.startsWith(origin+'/'))return route.continue();
@@ -55,13 +55,32 @@ const origin='http://127.0.0.1:8809';
     await page.waitForFunction(()=>document.querySelector('.streak-pill').getAttribute('aria-label')==='5 dagars svit');
     assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'5');
     assert.equal(await page.locator('[data-profile-streak-note]').isVisible(),false);
-    await page.clock.setFixedTime(new Date('2026-12-14T23:00:00Z'));
+    await page.clock.setSystemTime(new Date('2026-12-14T22:59:58Z'));
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert.equal(await pill.getAttribute('aria-label'),'5 dagars svit');
+    await page.clock.runFor(2100);
     assert.equal(await pill.getAttribute('aria-label'),'0 dagars svit');
+    assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'0');
+    // A home-screen web app can be suspended past midnight and resume without window focus.
+    await page.clock.setSystemTime(new Date('2026-12-14T22:59:58Z'));
+    await page.evaluate(()=>{
+     window.dispatchEvent(new Event('focus'));
+     Object.defineProperty(document,'hidden',{configurable:true,value:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await pill.getAttribute('aria-label'),'5 dagars svit');
+    await page.clock.setSystemTime(new Date('2026-12-15T07:30:00Z'));
+    assert.equal(await pill.getAttribute('aria-label'),'5 dagars svit');
+    await page.evaluate(()=>{
+     Object.defineProperty(document,'hidden',{configurable:true,value:false});
+     document.dispatchEvent(new Event('visibilitychange'));
+    });
+    assert.equal(await pill.getAttribute('aria-label'),'0 dagars svit');
+    assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'0');
    }
    assert.deepEqual(errors,[]);
    await page.close();
   }
-  console.log('PASS profile and header waiting/approval/reset, plus previous schema fallback at 320/390/1280px');
+  console.log('PASS profile and header waiting/approval/reset/resume, plus previous schema fallback at 320/390/1280px');
  }finally{await browser?.close();server.kill();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

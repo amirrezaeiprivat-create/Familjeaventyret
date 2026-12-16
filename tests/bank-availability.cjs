@@ -126,7 +126,7 @@ let time='2026-12-05T15:00:00+01:00';
  await wait(page,full.title,'Fullbokat');
  assert.equal(await card(page,full.title).getByRole('button').count(),0);
  // Realtime can replace the original button while its request is still in flight.
- for (const width of [390,1250]){
+ for (const width of [320,390,1250]){
   const slow=await boot('a',width);
   const selector=()=>card(slow,row1.title).getByRole('button',{name:'Reservera plats'});
   const delayed=holdBankCall('claim_chore_bank_round',row1.id);
@@ -152,6 +152,31 @@ let time='2026-12-05T15:00:00+01:00';
     .getByRole('link',{name:'Visa reservation för '+row1.title});
   assert.equal(await bookingLink.isVisible(),true,'When no chore is assigned, show the booked one directly on Home');
   assert.equal(await slow.locator('.home-next-empty').count(),0);
+  const bookingBounds=await bookingLink.boundingBox();
+  assert.ok(bookingBounds.height>=44&&bookingBounds.width>=44,'The booking link needs a 44px touch target');
+  assert.ok(await bookingLink.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.left>=0&&rect.right<=document.documentElement.clientWidth;
+  }),'The booking shortcut must fit within the screen');
+
+  // A fresh assignment must replace the reservation as the next action,
+  // but leave the reservation available under today's other items.
+  const real=chore('real-today','Plocka ur diskmaskinen','2026-12-05',['a']);
+  delete real.bank_round_id;
+  chores.push(real);
+  try{
+   await slow.evaluate(()=>window.fireFixture('chores'));
+   const priority=slow.locator('.home-schedule-group > .quest-path .is-next');
+   await priority.getByText(real.title,{exact:true}).waitFor();
+   assert.equal(await priority.locator('[data-quest-primary]').isVisible(),true);
+   assert.equal(await bookingLink.count(),0,'An assignment should take precedence over a reservation');
+   const more=slow.locator('.home-today-more');
+   assert.equal(await more.evaluate(el=>el.open),false);
+   await more.locator('summary').click();
+   await more.getByRole('link',{name:'Visa reservation för '+row1.title}).waitFor({state:'visible'});
+  }finally{chores.splice(chores.indexOf(real),1);}
+  await slow.evaluate(()=>window.fireFixture('chores'));
+  await bookingLink.waitFor();
   await bookingLink.press('Enter');
   const focusedBooking=card(slow,row1.title);
   assert.equal(await focusedBooking.evaluate(el=>el===document.activeElement),true);
@@ -252,6 +277,6 @@ let time='2026-12-05T15:00:00+01:00';
  assert.equal(await expiredTarget.getByRole('button',{name:'Markera som klar'}).count(),0);
  assert.match(await expiredTarget.innerText(),/Tiden för inlämning har gått ut|Veckan är stängd/);
  assert.deepEqual(errors,[]);
- console.log('Pass: distinct current slots, stale cycles ignored, full, reserve/cancel, reload, assignment on realtime, ready/pending/approved focus, this-week/next-week planned, disabled early action, own-only for player/admin, expired assignment has no submit after cutoff; pending buttons survive rerenders, retry after request failure and refresh after stale cancellation at 390/1250.');
+ console.log('Pass: distinct current slots, stale cycles ignored, full, reserve/cancel, reload, assignment on realtime, ready/pending/approved focus, this-week/next-week planned, disabled early action, own-only for player/admin, expired assignment has no submit after cutoff; pending buttons survive rerenders, retry after request failure and refresh after stale cancellation at 320/390/1250.');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exit(1)});
