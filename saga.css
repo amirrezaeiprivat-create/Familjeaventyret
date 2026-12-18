@@ -1,0 +1,178 @@
+/* Shared interface for the family and planner. */
+:root,html:root[data-season]{
+ --ink:#192242;--muted:#586481;--line:#e1e6f4;--bg:#f3f5fc;--card:#fff;
+ --blueberry:#4542d5;--deep:#3734b5;--green:#4241ca;--pale:#edeeff;
+ --ui-readable:#475474;--ui-accent-line:#d8dcf8;--trail-ink:var(--ink);
+ --trail-action:var(--blueberry);--trail-line:var(--line);
+ --paper:0 2px 3px #1e2c5706,0 8px 26px #1e2c5709;
+ --round:ui-rounded,"Nunito",system-ui,sans-serif;
+ --copy:-apple-system,BlinkMacSystemFont,"Nunito",system-ui,sans-serif;
+}
+html:root[data-season=spring]{--trail-action:#246644}
+html:root[data-season=summer]{--trail-action:#116854}
+html:root[data-season=autumn]{--trail-action:#903f27}
+html:root[data-season=christmas]{--trail-action:#963346}
+html body,body .main-area,body #view-root {background:var(--bg);color:var(--ink);font-family:var(--copy)}
+body :is(button,input,textarea,select){font-family:inherit;accent-color:var(--blueberry);caret-color:var(--blueberry)}
+body :is(button,summary,a,select){touch-action:manipulation}
+::selection{background:#d6d8ff;color:#232153}
+body :is(input,textarea,select,button,summary,a):focus-visible{outline:3px solid #6762f4;outline-offset:3px}
+body :is(h1,h2,h3,.brand,button,summary,.mobile-nav-item,.nav-item){font-family:var(--round)}
+body #view-root :is(h1,.page-title){font-size:clamp(28px,3vw,40px);font-weight:950;letter-spacing:-.035em;line-height:1.13}
+body #view-root h2{font-weight:900;letter-spacing:-.024em}
+body #view-root :is(.card,.home-schedule,.home-folds,.trail-friend,.admin-section,.quest-results,.profile-card,.chore-bank-card,.ranking-card,.achievement-card,.shop-card,.creature-card){
+ background:white;color:var(--ink);border:0;border-radius:26px;box-shadow:var(--paper)
+}
+body #view-root .home-folds .card{border-radius:0;box-shadow:none}
+body #view-root .home-folds{overflow:hidden}
+body .topbar,body .sidebar{background:#fff;border-color:var(--line)}
+body .topbar{box-shadow:0 2px 18px #18214704}
+body :is(.mobile-brand,.brand){color:var(--ink);letter-spacing:-.035em;font-weight:950}
+body .brand-mark.brand-mark--trail{background:#4945dc;box-shadow:inset 0 -3px #3533ad;border-radius:11px}
+body .sidebar .nav-item{font-size:16px;min-height:50px;color:#515e7a;font-weight:750;border-radius:16px}
+body .sidebar .nav-item.active,body .sidebar .nav-item:hover{background:var(--pale);color:var(--deep);box-shadow:none}
+body .sidebar .nav-item .desktop-nav-glyph{color:inherit;filter:none}
+body .sidebar .nav-label{font-size:12px;color:#64718b}
+html:root[data-season] body .mobile-nav--adventure{background:#fff;border-color:#e6e8f4;box-shadow:0 -6px 24px #19224208}
+body .mobile-nav--adventure .mobile-nav-item{color:#596681;font-weight:750}
+body .mobile-nav--adventure .mobile-nav-item.active{color:var(--blueberry)}
+body .mobile-nav--adventure .mobile-nav-item.active .mobile-nav-icon{background:var(--pale);color:var(--blueberry)}
+html:root body .mobile-nav--adventure .admin-quick-trigger .mobile-nav-icon{background:var(--blueberry);color:white;box-shadow:0 3px #312caa}
+body #view-root .action-home-intro{isolation:isolate;border-radius:28px;background-color:#112949;box-shadow:0 6px 14px #14316d18}
+body #view-root .action-home-intro h1{font-size:clamp(24px,3vw,38px);font-weight:950}
+.trail-copy{position:relative;z-index:1;min-width:0}
+.guide-fox{position:absolute;width:clamp(100px,24%,214px);right:19%;bottom:-3px;pointer-events:none;filter:drop-shadow(0 5px 6px #0f1b3d42)}
+.trail-progress{--filled:#63f1c0;--track:#ffffff40}
+body #view-root .trail-progress progress{height:11px;margin:8px 0}
+.daily-tools,.new-task,body #view-root .daily-tools .home-admin-review{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
+.daily-tools{margin:0 0 16px;gap:10px}
+.daily-tools:empty{display:none}
+.daily-tools>*{flex:1}
+body #view-root :is(.daily-tools .home-admin-review,.new-task){min-height:46px;padding:8px 12px;border:0;border-radius:16px;background:#fff;color:var(--blueberry);box-shadow:var(--paper);font-size:15px;font-weight:900}
+body #view-root .new-task{background:#e5e7ff;color:#3934be;box-shadow:none}
+body #view-root .daily-tools .home-admin-review b{background:#ffead8;color:#963c0b}
+body #view-root .quests-page-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+body #view-root .home-dashboard .home-schedule{padding:16px 21px}
+body #view-root .home-schedule .journey-heading h2{font-size:22px}
+body #view-root .home-dashboard .home-schedule .journey-heading .home-view-all{color:var(--blueberry);font-weight:800;font-size:14px}
+body #view-root .home-dashboard .home-schedule .is-next .quest-info b{font-size:22px;letter-spacing:-.02em;line-height:1.2}
+body #view-root .home-dashboard .home-schedule .is-next .home-next-tag{color:#524ec8;font-weight:800}
+body #view-root :is(.home-dashboard .home-schedule .is-next,.quest-results .quest-row) .quest-icon{background:#fff0d9;color:#aa5100;border-radius:16px;box-shadow:inset 0 -3px #ffc46850}
+body #view-root .quest-results .quest-row:nth-child(even) .quest-icon{background:#def7ee;color:#08765d;box-shadow:inset 0 -3px #80dab744}
+body #view-root .quest-results .quest-row .quest-info b{font-size:18px;font-weight:850}
+body #view-root .quest-row .quest-reward b{color:#087051;font-weight:900}
+body #view-root .home-dashboard .home-schedule .is-next [data-quest-primary]{min-height:50px;font-size:17px}
+body #view-root .home-dashboard .home-schedule .is-next .quest-action:enabled,
+body #view-root .quest-results .quest-row .quest-action:enabled,
+body #view-root .creature-card .ability-button:enabled,
+body #view-root :is(.admin-quest-form,.admin-section,.shop-card,.chore-bank-card) :is(.primary-button,.buy-button):enabled,
+body #modal-root :is(.auth-form,.modal) .primary-button:enabled{
+ background:var(--trail-action);border:0;color:white;border-radius:16px;box-shadow:0 4px color-mix(in srgb,var(--trail-action) 78%,black);font-weight:900;min-height:46px;margin-bottom:4px
+}
+body #view-root .is-next [data-quest-primary]:enabled:before{content:"";display:inline-block;width:14px;height:7px;border:solid currentColor;border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg);margin-right:9px}
+body #view-root .home-dashboard .home-schedule .home-today-more summary{font-size:15px;font-weight:850;color:#485572}
+body #view-root .home-dashboard .home-schedule .home-today-more .quest-info b{font-size:16px}
+body #view-root .trail-friend,body #view-root .trail-week{padding:12px 18px;gap:14px}
+body #view-root .trail-friend strong,body #view-root .trail-week strong{font-size:17px}
+body #view-root .trail-week{--filled:#14ac82}
+body #view-root .trail-friend > svg{width:64px;height:64px}
+body #view-root :is(.quest-workspace-tabs,.ranking-period-tabs,.admin-week-nav){background:#e4e8f6;padding:5px;border:none;box-shadow:none;border-radius:24px}
+body #view-root :is(.quest-workspace-tabs,.ranking-period-tabs,.admin-week-nav) button{font-weight:800;color:#4f5b77;background:transparent;box-shadow:none;border:0}
+body #view-root :is(.quest-workspace-tabs,.ranking-period-tabs,.admin-week-nav) :is(button[aria-pressed=true],button.active){color:var(--deep);background:white;box-shadow:0 2px 6px #19224216}
+body #view-root .quest-status-filters .quest-status-filter[aria-pressed=true]{background:var(--blueberry);color:white;border-color:transparent;box-shadow:none}
+body #view-root .quest-status-filter[aria-pressed=true] :is(span,b){color:inherit}
+body #view-root .quest-results .quest-row{border-color:var(--line);padding-block:18px}
+body #view-root .chore-bank-offer{border:0;background:#f4f6fd;border-radius:20px;padding:16px}
+body #view-root .chore-bank-copy b{font-size:18px}
+body #view-root .creature-quick-links button{color:var(--deep);border:0;border-radius:18px;box-shadow:var(--paper);font-size:16px}
+body #view-root .creature-card .creature-tag{color:#433ca9;background:#efefff;box-shadow:none;font-weight:900;letter-spacing:.03em}
+body #view-root .creature-card h3{font-size:19px;font-weight:900}
+body #view-root .creature-art{border-radius:20px}
+body #view-root .profile-layout .profile-card{background:linear-gradient(160deg,#e1e5ff,white 60%);padding:22px}
+body #view-root .profile-card>h2{font-size:26px}
+body #view-root .profile-card .profile-stats{background:var(--pale);border:0;border-radius:18px;padding:14px 6px}
+body #view-root .profile-avatar-option[aria-pressed=true]{background:#e7e8ff;border-color:var(--blueberry)}
+body #view-root .ranking-layout .ranking-card h2{font-size:20px}
+body #view-root .ranking-layout .ranking-row .rank-number{background:var(--pale);color:var(--deep);font-size:15px;min-width:28px;border-radius:10px;padding:4px}
+body #view-root .profile-card .profile-level-progress .progress span{background:var(--blueberry)}
+body #view-root .home-today-more summary>span{min-width:0;flex:1}
+.upcoming-names{display:block;color:#54617d;font-size:14px;font-weight:650;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.home-today-more[open] .upcoming-names{display:none}
+body #view-root .home-today-more:not([open]) summary{padding-block:10px}
+body #modal-root .auth-form label{font-size:15px;color:var(--ink);font-weight:750}
+body #view-root .admin-section .task-suggestions{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+body #view-root .admin-section form:has(input[name=title]:not(:placeholder-shown)) .task-suggestions{display:none}
+body #view-root .admin-section form[data-simple-bank-composer]{row-gap:8px}
+body #view-root .admin-section form[data-simple-bank-composer] [data-composer-reward]{padding:6px;font-size:13px;text-align:center}
+body #view-root .admin-section .task-suggestions button{flex:1;line-height:1.15;padding-inline:6px;min-width:0;font-size:13px}
+body #view-root .admin-section .task-suggestions button:hover{background:#dce1ff}
+body #view-root .ranking-layout .rank-info b{font-size:17px}
+body #view-root .admin-workspace button{font-weight:800}
+body #view-root .admin-workspace button.active,body #view-root .admin-week-toolbar .admin-week-add:enabled{background:var(--blueberry);color:#fff;border-color:transparent}
+body #view-root .admin-section .section-head h2{font-size:20px}
+body #view-root .admin-section .admin-list-row{border-color:var(--line);padding-block:14px}
+body #view-root .admin-list-copy b{font-size:16px}
+body #view-root .admin-quick-heading .admin-quick-back{color:var(--deep);font-weight:800}
+body #view-root .admin-section form :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select),body #modal-root :is(input:not([type=checkbox],[type=radio]),select,textarea){
+ background:#f4f6fc;color:var(--ink);border:1px solid #dfe4f2;border-radius:14px;font-size:16px;min-height:50px;padding:12px
+}
+body #view-root .admin-section form [aria-invalid=true]{outline:2px solid #bd3344}
+body #view-root .admin-section form label{font-size:15px;color:#334260;font-weight:800}
+.task-suggestions{gap:6px;grid-column:1/-1}
+.task-suggestions button{font-size:14px;font-weight:800;min-height:44px;background:var(--pale);color:var(--deep);border-radius:14px;padding:7px 12px;border:0;overflow-wrap:anywhere;max-width:100%}
+body #view-root .admin-section form [data-composer-reward]{background:#daf7ee;color:#056649;border-radius:14px;padding:10px 12px;font-weight:900}
+body #view-root .admin-section form :is(.composer-reuse,.admin-form-options)>summary{color:var(--deep);font-size:15px;min-height:44px}
+body #modal-root .auth-screen{background:#edf1ff}
+body #modal-root .auth-card{border:0;border-radius:30px;box-shadow:0 16px 55px #25337b16;padding:24px}
+body #modal-root .auth-card:before{content:"";display:block;height:130px;border-radius:21px;margin-bottom:20px;background:url("assets/guide.svg") 20% bottom/115px auto no-repeat,var(--landscape) right center/cover no-repeat #112949}
+body #modal-root .auth-card h1{font-size:29px;font-weight:950;letter-spacing:-.035em}
+body :is(.modal,.notifications-dialog,dialog){border-radius:28px;box-shadow:0 16px 58px #14205624}
+body .modal-backdrop,dialog::backdrop{background:#0b153961;backdrop-filter:blur(7px)}
+body #modal-root .modal h2,body dialog h2{font-size:23px;font-weight:900;letter-spacing:-.025em}
+body #modal-root .modal .modal-close{background:var(--pale);color:var(--deep);border:0;border-radius:50%}
+body #modal-root .notifications-dialog [data-notice-view][aria-pressed=true]{background:var(--blueberry);color:#fff}
+body #modal-root .auth-family-choices button{border:0;border-radius:18px;background:var(--pale);color:var(--ink);padding:18px}
+body #modal-root .auth-family-choices button b{font-size:18px;color:var(--deep)}
+body #modal-root .auth-switch{color:var(--deep);min-height:44px;font-weight:750}
+.password-entry{display:grid;grid-template-columns:1fr auto;row-gap:6px;min-width:0}
+.password-entry label{grid-column:1/-1}
+body #modal-root .auth-form .password-entry input{grid-area:2/1/3/3;width:100%;padding-right:70px;min-width:0}
+.password-entry button{grid-area:2/2;position:relative;background:transparent;color:var(--deep);font-size:15px;font-weight:850;border:0;padding:0 14px}
+body #modal-root .auth-screen{align-items:safe center}
+body #view-root .profile-stats div b{font-weight:950;font-size:21px;color:var(--deep)}
+body #view-root .profile-stats div small{font-size:13px;font-weight:700}
+body #view-root .admin-section .approval-row{padding-block:16px;border-color:var(--line)}
+body #view-root .admin-section .approval-row .admin-approval-actions .primary-button:enabled{background:#067654;box-shadow:0 3px #04563e;color:white;border:0}
+body #view-root .admin-section .approval-row .admin-approval-actions :is(.primary-button,.filter-tab){font-size:14px;font-weight:800;border-radius:15px;min-height:44px}
+body #view-root .admin-quick-heading[data-admin-quick-mode=approvals]{background:transparent;border:0;padding:0;box-shadow:none}
+body #view-root .admin-section .section-head .level-chip{font-size:12px;padding:5px 9px}
+body #view-root .admin-section .approval-row .admin-list-copy b{font-size:17px}
+body #view-root .admin-quick-heading[data-admin-quick-mode=approvals]::after{display:none}
+html:root[data-season] body .sidebar button.nav-item.active{color:var(--deep);background:var(--pale)}
+body #view-root .admin-section :is(input,textarea,select):focus-visible{outline:3px solid #736bec;outline-offset:1px;box-shadow:none}
+body #view-root .admin-section form select{font-weight:700}
+body #view-root .admin-section form input::placeholder{font-weight:500;color:#626e86}
+@media(max-height:740px){
+ body #modal-root .auth-card:before{height:78px;background-size:84px auto,cover;margin-bottom:12px}
+}
+@media(max-width:760px){
+ .guide-fox{right:1%;width:32%;max-width:148px}
+ body #view-root .home-dashboard .home-schedule{padding:10px 16px}
+ body #view-root .action-home-intro{margin-bottom:14px}
+ body #view-root .home-schedule .journey-heading h2{font-size:20px}
+ body #view-root .quests-page-head h1{margin:0}
+ body #view-root .admin-quick-heading h1{font-size:26px}
+}
+@media(max-width:370px){
+ body #view-root .action-home-intro h1{font-size:21px}
+ body #view-root .home-dashboard .home-schedule .journey-heading .home-view-all{font-size:13px}
+ body #view-root .new-task{padding-inline:8px}
+ .guide-fox{right:0;width:30%}
+}
+@media(prefers-reduced-motion:no-preference){
+ body :is(button,.trail-friend,.home-view-all){transition:transform 150ms cubic-bezier(.2,.8,.2,1),box-shadow 150ms ease-out}
+ body #view-root :is(.home-schedule,.quest-results,.admin-section,.creature-card) button:enabled:active{transform:translateY(2px) scale(.98);box-shadow:none}
+ .guide-fox{transform-origin:bottom}
+ .action-home-intro:hover .guide-fox{animation:peek .38s cubic-bezier(.18,.85,.32,1.14)}
+ @keyframes peek{from{transform:translateY(12px) rotate(-5deg)}}
+}

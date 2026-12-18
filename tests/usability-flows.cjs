@@ -444,6 +444,10 @@ const fixture = (mode,width) => {
         assert.equal(await create.locator('[name="xp"]').isVisible(),false);
         await shot('Familjeaventyret-admin-skapa');
         const titleInput=create.locator('[name="title"]');
+        await create.locator('.task-suggestions').getByText('Duka bordet').click();
+        assert.equal(await titleInput.inputValue(),'Duka bordet');
+        assert.ok(await create.locator('.task-suggestions').isHidden());
+        await titleInput.fill('');
         const submitChore=create.getByRole('button',{name:'Spara syssla',exact:true});
         await submitChore.click();
         await create.getByText('Skriv ett namn på sysslan.',{exact:true}).waitFor();
@@ -628,6 +632,7 @@ const fixture = (mode,width) => {
         assert.deepEqual(await page.locator('.mobile-nav > button:visible small').allInnerTexts(),['Hem','Uppdrag','Varelser','Ranking','Profil']);
         assert.equal(await trigger.isVisible(),false);
         assert.equal(await page.locator('[data-home-admin-review]').count(),0,'players never get an admin approval shortcut');
+        assert.equal(await page.locator('[data-new-task]').count(),0);
         await trigger.evaluate(el=>el.click());
         assert.equal(await shortcuts.isVisible(),false);
         await navigate('profil');
@@ -641,6 +646,11 @@ const fixture = (mode,width) => {
         await navigate('hem');
       }
       const homeExtras=page.locator('.home-extras');
+      const newTask=page.locator('[data-new-task]');
+      await newTask.click();
+      await page.locator('#admin-create-quest [name="title"]').waitFor({state:'visible'});
+      await page.locator('[data-admin-quick-back]').click();
+      assert.ok(await newTask.evaluate(el=>document.activeElement===el),'creation returns focus to Home');
       const homeExtrasToggle=homeExtras.locator(':scope > summary');
       const arrow=locator=>locator.evaluate(el=>{
         const indicator=getComputedStyle(el,'::after');

@@ -151,6 +151,12 @@ function pendingOutsideCurrentTasks(known){
 function submittedQuestLabel(time){
  return Number.isFinite(time)?`Inskickad ${questDateTimeLabel.format(time)}`:'Inskickad för godkännande';
 }
+function createChoreShortcut(){
+ if(state.role!=='admin'||!window.remoteFamily?.familyId||window.demoSandbox?.active)return '';
+ const next=window.remoteFamily.plan?.status!=='open';
+ if(next&&window.remoteFamily.nextPlan?.status!=='open')return '';
+ return `<button class="new-task" type="button" data-new-task="${next?'next':'create'}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>${next?'Planera nästa vecka':'Ny syssla'}</button>`;
+}
 function homeSchedule(){
  const calendar=window.familyCalendar,today=calendar.dayKey(),now=Date.now();
  const remote=window.remoteFamily,live=remote?.familyId&&!window.demoSandbox?.active;
@@ -213,7 +219,7 @@ function homeSchedule(){
  return `<section class="journey-section home-schedule" aria-labelledby="journey-title">
   <header class="journey-heading"><h2 id="journey-title">Dina sysslor</h2><a class="home-view-all" href="#uppdrag" data-view="uppdrag" data-home-all>Alla uppdrag <span aria-hidden="true">›</span></a></header>
   <div class="home-schedule-group">${highlight?list([highlight]):`<div class="home-next-empty"><p class="home-schedule-empty">${empty}</p>${showBank?`<a href="#uppdrag" data-view="uppdrag" data-home-bank>Se Sysselbanken <span aria-hidden="true">›</span></a>`:''}</div>`}
-  ${extra.length?`<details class="home-today-more" data-player-disclosure="home-today-more"><summary>${extraLabel}</summary>${list(extra)}</details>`:''}</div>
+  ${extra.length?`<details class="home-today-more" data-player-disclosure="home-today-more"><summary><span>${extraLabel}<small class="upcoming-names" aria-hidden="true">${extra.slice(0,2).map(item=>esc(item.q?.title||item.title)).join(' · ')}</small></span></summary>${list(extra)}</details>`:''}</div>
   ${statusLinks.length?`<div class="home-status-links">${statusLinks.join('')}</div>`:''}
  </section>`;
 }
@@ -246,7 +252,8 @@ function home(){
  const waitingForAdmin=notificationActions().length;
  return `<header class="welcome-row home-intro adventure-banner-home action-home-intro">
  <div class="trail-copy"><div class="home-date" id="current-date">Idag</div><h1>Dagens äventyr</h1>${trailProgress()}</div>
- ${waitingForAdmin?`<button type="button" class="home-admin-review" data-home-admin-review aria-label="Granska godkännanden, ${waitingForAdmin} behöver svar"><span>Granska</span><b>${waitingForAdmin}</b></button>`:''}</header>
+ <img class="guide-fox" src="assets/guide.svg" alt=""></header>
+ <div class="daily-tools">${createChoreShortcut()}${waitingForAdmin?`<button type="button" class="home-admin-review" data-home-admin-review aria-label="Granska godkännanden, ${waitingForAdmin} behöver svar"><span>Granska</span><b>${waitingForAdmin}</b></button>`:''}</div>
  <div class="grid-main home-dashboard">
   <div class="left-col">${window.curseBanner(state)}${homeSchedule()}</div>
   <div class="right-col">
@@ -424,7 +431,7 @@ function displayQuestDue(due,today){
 function questsView() {
   const hasBank=questWorkspaceAvailable();
   const bankActive=hasBank&&questWorkspace==='bank';
-  const pageHeader=`<header class="quests-page-head quests-intro"><h1>Uppdrag</h1></header>
+  const pageHeader=`<header class="quests-page-head quests-intro"><h1>Uppdrag</h1>${createChoreShortcut()}</header>
    ${hasBank?`<div class="quest-workspace-tabs" role="group" aria-label="Välj uppdragsvy">
     <button type="button" class="quest-workspace-tab" data-quest-workspace="mine" aria-pressed="${!bankActive}"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 9.5h.01M8 14.5h.01M11.5 9.5H16m-4.5 5H16"/></svg><span>Mina sysslor</span></button>
     <button type="button" class="quest-workspace-tab quest-bank-shortcut" data-quest-workspace="bank" aria-pressed="${bankActive}">${uiIcon('basket')}<span>Sysselbanken</span></button>
@@ -1324,6 +1331,11 @@ document.addEventListener('click',e=>{
   return;
  }
  if(e.target.closest('[data-view],[data-quest-group],[data-filter]'))bankQuestFocus='';
+ const newTask=e.target.closest('[data-new-task]');
+ if(newTask){
+  openAdminPlanning(newTask.dataset.newTask,{returnFocus:'[data-new-task]'});
+  return;
+ }
  if(e.target.closest('[data-home-admin-review]')){
   openAdminApprovals({returnFocus:'[data-home-admin-review]'});
   return;

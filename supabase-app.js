@@ -321,6 +321,7 @@
   }
 
   function showGate(content) {
+    window.applySeasonLabels?.();
     window.familyStartup?.hide();
     root.innerHTML = `<div class="auth-screen"><section class="auth-card"><div class="brand auth-brand"><span class="brand-mark brand-mark--trail" aria-hidden="true"><img src="assets/adventure-mark.svg" width="21" height="21" alt=""></span><span>familje<span class="brand-light">äventyret</span></span></div>${content}<p class="auth-error" aria-live="polite"></p></section></div>`;
   }
@@ -347,9 +348,20 @@
       <form id="auth-form" class="auth-form" data-auth-flow="${signup ? 'signup' : 'signin'}">
         ${signup ? '<label>Ditt namn<input name="displayName" autocomplete="name" minlength="1" maxlength="60" required></label>' : ''}
         <label>E-post<input name="email" type="email" autocomplete="email" required></label>
-        <label>Lösenord<input name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" ${signup ? 'minlength="8"' : ''} required></label>
+        <div class="password-entry"><label for="account-password">Lösenord${signup?' · minst 8 tecken':''}</label>
+          <input id="account-password" name="password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" ${signup ? 'minlength="8"' : ''} required>
+          <button type="button" aria-controls="account-password" aria-label="Visa lösenord" aria-pressed="false" data-password-toggle>Visa</button>
+        </div>
         <button class="primary-button" type="submit">${signup ? 'Skapa konto' : 'Logga in'}</button>
       </form><button type="button" class="auth-switch" data-auth-mode="${signup ? 'signin' : 'signup'}">${signup ? 'Har du redan ett konto? Logga in' : 'Nytt här? Skapa ett konto'}</button>`);
+    const toggle=root.querySelector('[data-password-toggle]');
+    toggle.addEventListener('click',()=>{
+      const field=root.querySelector('#account-password');
+      const reveal=field.type==='password';
+      field.type=reveal?'text':'password';
+      toggle.textContent=reveal?'Dölj':'Visa';
+      toggle.setAttribute('aria-pressed',String(reveal));
+    });
     if (focus) focusGateHeading();
   }
   function setFamilyNameLabels(name = 'Familjen') {
@@ -370,7 +382,7 @@
           <button type="submit" class="primary-button" name="action" value="${mode}">${join ? 'Gå med i familjen' : 'Skapa familj'}</button>
           <button class="auth-switch" type="button" data-family-mode="">Tillbaka till valen</button>` : `
           <div class="auth-family-choices">
-            <button type="button" data-family-mode="join"><b>Gå med med kod</b><span>Du har fått en inbjudan.</span></button>
+            <button type="button" data-family-mode="join"><b>Använd inbjudningskod</b><span>Gå med i en befintlig familj.</span></button>
             <button type="button" data-family-mode="create"><b>Skapa familj</b><span>Starta ett äventyr och bjud in familjen.</span></button>
           </div>`}
       </form><button class="auth-switch" type="button" data-signout>Logga ut</button>`);
@@ -890,6 +902,23 @@
       recent.push(name);
       if (recent.length === 4) break;
     }
+    const suggestions=document.createElement('div');
+    suggestions.className='task-suggestions';
+    suggestions.setAttribute('role','group');
+    suggestions.setAttribute('aria-label','Förslag på sysslor');
+    title.placeholder='Till exempel duka bordet';
+    for(const name of ['Duka bordet','Vattna blommorna','Bädda sängen']){
+      const option=document.createElement('button');
+      option.type='button';
+      option.textContent=name;
+      option.addEventListener('click',()=>{
+        title.value=name;
+        title.dispatchEvent(new Event('input',{bubbles:true}));
+        (form.elements.quickAssignee||form.elements.requiredPeople||title).focus();
+      });
+      suggestions.append(option);
+    }
+    title.closest('label').after(suggestions);
     if (recent.length) {
       const list = document.createElement('details');
       list.className = 'composer-reuse';
@@ -906,7 +935,7 @@
         });
         list.lastElementChild.append(button);
       }
-      title.closest('label').after(list);
+      suggestions.after(list);
     }
     const feedback = document.createElement('div');
     feedback.dataset.composerFeedback = '';
