@@ -72,6 +72,20 @@ const shim = `window.supabase={createClient(){
   const choreAction=await button.boundingBox();
   assert.ok(choreAction.y>=choreLabel.y+choreLabel.height,'primary action must not cover the title');
   assert.ok(choreAction.width>=44&&choreAction.height>=44,'primary action stays thumb-friendly');
+  for(const reducedMotion of ['no-preference','reduce']){
+   await page.emulateMedia({reducedMotion});
+   await page.mouse.move(choreAction.x+choreAction.width/2,choreAction.y+choreAction.height/2);
+   await page.mouse.down();
+   await button.evaluate(el=>el.getAnimations().forEach(a=>a.finish()));
+   const pressed=await button.boundingBox();
+   if(reducedMotion==='reduce') assert.deepEqual(pressed,choreAction);
+   else assert.ok(pressed.width<choreAction.width && pressed.y>choreAction.y,'primary action depresses immediately');
+   await page.mouse.move(1,1);
+   await page.mouse.up();
+   await page.waitForFunction(()=>!document.querySelector('[data-down]'));
+   assert.deepEqual(calls,[],'dragging off cancels the action');
+  }
+  await page.emulateMedia({reducedMotion:'no-preference'});
   const shot=async label=>{
    if(process.env.AUDIT_CHORE_SHOTS&&width===390){
     if(label==='Uppdrag-Forsok-igen') await failureMessage.evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -110,6 +124,7 @@ const shim = `window.supabase={createClient(){
    assert.deepEqual(calls,['task']);
   } finally {release();}
   await assertFeedbackVisible('Kunde inte bekräfta inskicket.');
+  assert.equal(await page.locator('#toast [data-kind=error]').count(),1);
   const feedback=failureMessage;
   assert.equal(await feedback.innerText(),'Kunde inte bekräfta inskicket.');
   await page.evaluate(()=>window.renderGame());
@@ -118,6 +133,8 @@ const shim = `window.supabase={createClient(){
   assert.equal(await button.isEnabled(),true);
   await page.getByRole('button',{name:'Försök igen: Töm diskmaskinen',exact:true}).click();
   await assertFeedbackVisible('Sysslan är skickad och väntar på godkännande.');
+  assert.equal(await page.locator('#toast [data-kind=sent]').count(),1);
+  assert.equal(await page.locator('#toast [data-kind=approved]').count(),0);
   assert.equal(await button.count(),0);
   assert.deepEqual(calls,['task','task']);
   await page.locator('[data-quest-group="pending"]').click();

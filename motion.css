@@ -1,0 +1,43 @@
+body{--snap:cubic-bezier(.23,1,.32,1);--spring:cubic-bezier(.24,1.52,.46,1)}
+body :is(button:enabled,a[href],summary,.profile-avatar-option){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body :is(button:enabled,a[href],summary,.profile-avatar-option):active,body [data-down]{filter:brightness(.91)}
+body #view-root .daily-tools :is(button.new-task,button.home-admin-review),body #view-root .task-suggestions button,body #view-root .creature-quick-links button{box-shadow:0 3px 0 #c9cdef,inset 0 1px 0 white;border:1px solid #dfe1fb}
+body #view-root :is(.home-dashboard .home-schedule .is-next,.quest-results .quest-row) .quest-action:enabled,body #view-root .admin-section form button.primary-button:enabled,body #view-root .creature-card .ability-button:enabled{
+ background:var(--trail-action);box-shadow:inset 0 2px #ffffff42,0 6px color-mix(in srgb,var(--trail-action) 69%,#060426),0 9px 12px #2425581c;margin-bottom:7px;min-height:50px}
+body #view-root .quest-results button.quest-action[aria-busy=true]{color:#39379c;background:#e6e7ff;box-shadow:0 2px #c5cbf2;opacity:1;min-height:50px}
+.action-result{pointer-events:none;width:100%;text-align:left;padding:14px 18px;display:flex;gap:13px;align-items:center;border-radius:21px;color:#fff;background:#272b68;box-shadow:0 10px 24px #151c4233}
+body #view-root .home-dashboard .home-schedule .is-next button[aria-busy=true]{background:#e8eaff;border:none;box-shadow:0 2px #cfd3fb;margin-bottom:7px}
+body #view-root .admin-section .task-suggestions{padding-bottom:5px}
+.action-result svg{width:38px;flex:none;padding:7px;border-radius:50%;background:#ffffff24}
+.action-result b{display:block;font:900 17px var(--round)}
+.action-result span{font-size:14px;font-weight:650}
+.action-result[data-kind=approved]{background:#00624d}
+body #view-root .action-result[data-kind=saved]{position:static;grid-column:1/-1;background:#d9f7e9;color:#07543f;box-shadow:none;margin:0 auto;width:100%;max-width:none;padding:10px 14px;border-radius:16px}
+.action-result[data-kind=saved] svg{background:#087550}
+body #view-root .admin-section .action-result[data-kind=saved]+.task-suggestions{display:none}
+body #view-root .admin-section form:is([data-simple-planner],[data-simple-bank-composer]) button.primary-button[aria-busy=true]{background:#e8eaff;color:#39379c;box-shadow:0 2px #cfd3fb;font-size:0}
+body #view-root .admin-section form:is([data-simple-planner],[data-simple-bank-composer]) button.primary-button[aria-busy=true]::after{content:"Sparar…";font-size:16px}
+body #view-root [data-composer-feedback=pending]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.action-result[data-kind=error]{background:#9e3046}
+@media(prefers-reduced-motion:no-preference){
+ body :is(button:enabled,a[href],summary,.profile-avatar-option):not([data-admin-shortcut]){
+ transition:scale 155ms var(--spring),translate 155ms var(--snap),filter 125ms var(--snap),box-shadow 130ms var(--snap),background-color 140ms var(--snap)}
+ body :is(button:enabled,a[href],summary,.profile-avatar-option):is(:active,[data-down]):not([data-admin-shortcut]){
+ scale:.965;translate:0 2px;transition-duration:65ms;transition-timing-function:var(--snap)}
+ body #view-root :is(.quest-action,.ability-button,.primary-button,.new-task,.home-admin-review,.task-suggestions button):enabled:is(:active,[data-down]){
+ transform:none;translate:0 5px;scale:.976;box-shadow:inset 0 2px 4px #12104c36,0 1px #26246255;filter:brightness(.9)}
+ body #view-root .home-dashboard .home-schedule .is-next .quest-action:enabled:is(:active,[data-down]){box-shadow:inset 0 2px 4px #12104c36,0 1px #26246255}
+ body :is(input,textarea,select){transition:background-color .15s,box-shadow .15s,outline-color .15s}
+ body .mobile-nav-item .mobile-nav-icon{transition:scale .18s var(--spring),background-color .16s}
+ body .mobile-nav-item:active .mobile-nav-icon{scale:.82}
+ /* Keep the planner toolbar aligned while switching weeks. */
+ body #view-root .admin-week-toolbar button:is(:active,[data-down]){translate:none;scale:none;transform:none;filter:brightness(.88)}
+ body .action-home-intro:hover .guide-fox{animation:none}
+}
+
+#toast:has(.action-result){padding:0;background:transparent;box-shadow:none;width:min(380px,calc(100% - 28px));z-index:1000}
+@media(min-width:761px){#toast:has(.action-result){bottom:36px;left:calc(50% + 120px)}}
+@media(prefers-reduced-motion:reduce){
+ body #view-root button:enabled:active{transform:none!important}
+ body :is(button,a,summary,.profile-avatar-option,.toast,.progress span){transition:none!important}
+}

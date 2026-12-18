@@ -37,6 +37,7 @@ const origin='http://127.0.0.1:8809';
        channel(){return {on(_,filter,callback){
         if(filter.table==='quest_submissions')window.testApprove=async()=>{
          sub.status='approved';sub.decided_at='2026-12-14T08:35:00Z';
+         sub.xp_reward=25;sub.token_reward=10;member.xp=25;member.tokens=10;
          member.streak=5;member.streak_v2_best=5;member.last_streak_date='2026-12-13';
          await callback();
         };return this;
@@ -58,7 +59,17 @@ const origin='http://127.0.0.1:8809';
    if(legacy) assert.equal(await record.count(),0,'no historical record without a reliable source');
    if(!legacy){
     assert.equal(await record.innerText({timeout:1500}),'Rekord: 4 dagar');
+    const reward=page.locator('#toast.show [data-kind=approved]');
+    assert.equal(await reward.count(),0,'no reward on initial sync');
     await page.evaluate(()=>window.testApprove());
+    await reward.waitFor({timeout:2500});
+    assert.match(await reward.innerText(),/\+25 XP · \+10 mynt/);
+    await page.evaluate(async()=>{
+     document.getElementById('toast').classList.remove('show');
+     await window.testApprove();
+     await new Promise(resolve=>requestAnimationFrame(resolve));
+    });
+    assert.equal(await reward.count(),0,'a repeated sync does not replay the reward');
     await page.waitForFunction(()=>document.querySelector('.streak-pill').getAttribute('aria-label')==='5 dagars svit');
     assert.equal(await page.locator('[data-profile-streak-count]').textContent(),'5');
     assert.equal(await page.locator('[data-profile-streak-note]').isVisible(),false);

@@ -601,6 +601,7 @@
     });
     state.notifications = await loadNotifications(familyId, data.member.user_id);
     data.loadedDay = today;
+    window.familyMotion?.trackApprovals(familyId, data.member.user_id, submissions);
   }
   const taskEffects = new Set(['remove_easy_once','remove_easy_repeat','remove_easy_or_request_medium','remove_easy_medium','request_remove_medium','request_remove_medium_streak','extend_easy_deadline','extend_medium_deadline','swap_easy','request_transfer_easy','request_transfer_easy_medium','deadline_grace']);
   const abilityDateLabel = new Intl.DateTimeFormat('sv-SE', {
@@ -2337,7 +2338,10 @@
         await call(client.rpc('submit_chore', { p_chore_id: choreId }));
         if (!stillCurrent()) return;
         await refresh();
-        if (stillCurrent()) window.showToast?.('Sysslan är skickad och väntar på godkännande.');
+        if (stillCurrent()) {
+          if (window.familyMotion) window.familyMotion.feedback('sent','Sysslan är skickad','och väntar på godkännande.');
+          else window.showToast?.('Sysslan är skickad och väntar på godkännande.');
+        }
       } catch (error) {
         if (!stillCurrent()) return;
         const message = error?.message || '';
@@ -2354,7 +2358,8 @@
             failedQuestSubmissions.set(key,feedback);
             if(failedQuestSubmissions.size>20) failedQuestSubmissions.delete(failedQuestSubmissions.keys().next().value);
           }
-          window.showToast?.(feedback);
+          if (window.familyMotion) window.familyMotion.feedback('error',feedback);
+          else window.showToast?.(feedback);
         }
       } finally {
         pendingQuestSubmissions.delete(key);
@@ -2422,6 +2427,7 @@
           if(top>window.innerHeight-64||top<72) window.scrollBy({top:top-previousTop,behavior:'instant'});
         }
         // Focus the row, not its approval control, so a held Enter cannot approve two items.
+        window.familyMotion?.showNext(next);
         if(usedKeyboard) next.focus({preventScroll:true});
       };
       try{
@@ -2429,7 +2435,8 @@
         if(questSubmitKey(String(submissionId))!==decisionKey)return;
         window.clearAdminRejection?.(key);
         await refreshDecisionQueue();
-        window.showToast?.(verdict==='approved'?'Sysslan godkändes.':'Sysslan skickades tillbaka.');
+        if (verdict==='approved' && window.familyMotion) window.familyMotion.feedback('approved','Sysslan godkändes.');
+        else window.showToast?.(verdict==='approved'?'Sysslan godkändes.':'Sysslan skickades tillbaka.');
       }catch(error){
         if(questSubmitKey(String(submissionId))!==decisionKey)return;
         if(/no longer pending/i.test(error.message||'')){
@@ -2823,7 +2830,9 @@
       if (form.get('repeatWeekly') === 'on') await call(client.rpc('admin_set_weekly_chore_recurrence', { p_chore_ids: choreIds, p_repeat: true }));
       await refresh();
       setComposerFeedback(event.target,'','');
-      window.showToast?.(form.get('scheduleMode') === 'quick' ? 'Sysslan lades till.'
+      if (form.get('scheduleMode') === 'quick' && window.familyMotion) {
+        window.familyMotion.feedback('saved','Sysslan lades till.','Sparad i veckoplanen');
+      } else window.showToast?.(form.get('scheduleMode') === 'quick' ? 'Sysslan lades till.'
         : mode === 'days' ? `${choreIds.length} ${choreIds.length===1?'dag har tilldelats en ansvarig':'dagar har tilldelats ansvariga'}.`
           : `${weeklyCount(choreIds.length)} har lagts till den här veckan.`);
     } catch (error) {
