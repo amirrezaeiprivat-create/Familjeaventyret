@@ -903,23 +903,7 @@
       recent.push(name);
       if (recent.length === 4) break;
     }
-    const suggestions=document.createElement('div');
-    suggestions.className='task-suggestions';
-    suggestions.setAttribute('role','group');
-    suggestions.setAttribute('aria-label','Förslag på sysslor');
     title.placeholder='Till exempel duka bordet';
-    for(const name of ['Duka bordet','Vattna blommorna','Bädda sängen']){
-      const option=document.createElement('button');
-      option.type='button';
-      option.textContent=name;
-      option.addEventListener('click',()=>{
-        title.value=name;
-        title.dispatchEvent(new Event('input',{bubbles:true}));
-        (form.elements.quickAssignee||form.elements.requiredPeople||title).focus();
-      });
-      suggestions.append(option);
-    }
-    title.closest('label').after(suggestions);
     if (recent.length) {
       const list = document.createElement('details');
       list.className = 'composer-reuse';
@@ -940,7 +924,7 @@
         });
         list.lastElementChild.append(button);
       }
-      suggestions.before(list);
+      title.closest('label').after(list);
     }
     const feedback = document.createElement('div');
     feedback.dataset.composerFeedback = '';

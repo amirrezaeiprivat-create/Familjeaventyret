@@ -100,12 +100,8 @@ body #view-root .home-today-more summary>span{min-width:0;flex:1}
 .home-today-more[open] .upcoming-names{display:none}
 body #view-root .home-today-more:not([open]) summary{padding-block:10px}
 body #modal-root .auth-form label{font-size:15px;color:var(--ink);font-weight:750}
-body #view-root .admin-section .task-suggestions{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
-body #view-root .admin-section form:has(input[name=title]:not(:placeholder-shown)) .task-suggestions{display:none}
 body #view-root .admin-section form[data-simple-bank-composer]{row-gap:8px}
 body #view-root .admin-section form[data-simple-bank-composer] [data-composer-reward]{padding:6px;font-size:13px;text-align:center}
-body #view-root .admin-section .task-suggestions button{flex:1;line-height:1.15;padding-inline:6px;min-width:0;font-size:13px}
-body #view-root .admin-section .task-suggestions button:hover{background:#dce1ff}
 body #view-root .ranking-layout .rank-info b{font-size:17px}
 body #view-root .admin-workspace button{font-weight:800}
 body #view-root .admin-workspace button.active,body #view-root .admin-week-toolbar .admin-week-add:enabled{background:var(--blueberry);color:#fff;border-color:transparent}
@@ -118,8 +114,6 @@ body #view-root .admin-section form :is(input:not([type=checkbox],[type=radio],[
 }
 body #view-root .admin-section form [aria-invalid=true]{outline:2px solid #bd3344}
 body #view-root .admin-section form label{font-size:15px;color:#334260;font-weight:800}
-.task-suggestions{gap:6px;grid-column:1/-1}
-.task-suggestions button{font-size:14px;font-weight:800;min-height:44px;background:var(--pale);color:var(--deep);border-radius:14px;padding:7px 12px;border:0;overflow-wrap:anywhere;max-width:100%}
 body #view-root .admin-section form [data-composer-reward]{background:#daf7ee;color:#056649;border-radius:14px;padding:10px 12px;font-weight:900}
 body #view-root .admin-section form .admin-form-options>summary{color:var(--deep);font-size:15px;min-height:44px}
 body #view-root .admin-section form .composer-reuse > summary {

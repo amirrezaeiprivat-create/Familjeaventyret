@@ -444,9 +444,9 @@ const fixture = (mode,width) => {
         assert.equal(await create.locator('[name="xp"]').isVisible(),false);
         await shot('Familjeaventyret-admin-skapa');
         const titleInput=create.locator('[name="title"]');
-        await create.locator('.task-suggestions').getByText('Duka bordet').click();
+        assert.equal(await create.locator('.task-suggestions').count(),0);
+        await titleInput.fill('Duka bordet');
         assert.equal(await titleInput.inputValue(),'Duka bordet');
-        assert.ok(await create.locator('.task-suggestions').isHidden());
         await titleInput.fill('');
         const submitChore=create.getByRole('button',{name:'Spara syssla',exact:true});
         await submitChore.click();
