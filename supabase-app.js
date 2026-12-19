@@ -923,7 +923,11 @@
     if (recent.length) {
       const list = document.createElement('details');
       list.className = 'composer-reuse';
-      list.innerHTML = '<summary>Använd tidigare namn</summary><div class="composer-reuse-list"></div>';
+      list.innerHTML = `<summary>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/>
+        </svg>Tidigare namn
+      </summary><div class="composer-reuse-list"></div>`;
       for (const name of recent) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -936,7 +940,7 @@
         });
         list.lastElementChild.append(button);
       }
-      suggestions.after(list);
+      suggestions.before(list);
     }
     const feedback = document.createElement('div');
     feedback.dataset.composerFeedback = '';

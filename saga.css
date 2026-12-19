@@ -121,7 +121,20 @@ body #view-root .admin-section form label{font-size:15px;color:#334260;font-weig
 .task-suggestions{gap:6px;grid-column:1/-1}
 .task-suggestions button{font-size:14px;font-weight:800;min-height:44px;background:var(--pale);color:var(--deep);border-radius:14px;padding:7px 12px;border:0;overflow-wrap:anywhere;max-width:100%}
 body #view-root .admin-section form [data-composer-reward]{background:#daf7ee;color:#056649;border-radius:14px;padding:10px 12px;font-weight:900}
-body #view-root .admin-section form :is(.composer-reuse,.admin-form-options)>summary{color:var(--deep);font-size:15px;min-height:44px}
+body #view-root .admin-section form .admin-form-options>summary{color:var(--deep);font-size:15px;min-height:44px}
+body #view-root .admin-section form .composer-reuse > summary {
+  color:#4942c5;
+  font-size:13px;
+  gap:6px;
+  padding:0 10px;
+  min-height:44px;
+  border-block:9px solid transparent;
+  border-radius:12px / 21px;
+  background:#eeedff padding-box;
+}
+body #view-root .composer-reuse[open] > summary {background-color:#dedcff}
+body #view-root .composer-reuse summary::before {order:1;width:5px;height:5px;margin:0 4px 3px;transform:rotate(45deg)}
+body #view-root .composer-reuse[open] summary::before {transform:translateY(3px) rotate(225deg)}
 body #modal-root .auth-screen{background:#edf1ff}
 body #modal-root .auth-card{border:0;border-radius:30px;box-shadow:0 16px 55px #25337b16;padding:24px}
 body #modal-root .auth-card:before{content:"";display:block;height:130px;border-radius:21px;margin-bottom:20px;background:url("assets/guide.svg") 20% bottom/115px auto no-repeat,var(--landscape) right center/cover no-repeat #112949}
