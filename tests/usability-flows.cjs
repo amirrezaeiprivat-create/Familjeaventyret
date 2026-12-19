@@ -220,6 +220,33 @@ const fixture = (mode,width) => {
         assert.ok(style.radius>=minRadius,`${selector}: wanted at least ${minRadius}px, got ${style.radius}px at ${width}px`);
         assert.ok(style.left>=-1&&style.right<=style.viewport+1&&style.doc<=style.viewport+1,`${selector}: horizontal overflow at ${width}px`);
       };
+      const assertRankingCards=async()=>{
+        await navigate('ranking');
+        for(const period of ['Dag','Vecka','Säsong']){
+          await page.getByRole('button',{name:period,exact:true}).click();
+          const rows=page.locator('.ranking-row');
+          await rows.first().waitFor({state:'visible'});
+          assert.equal(await rows.count(),3);
+          await assertShape('.ranking-row',16);
+          for(const row of await rows.all()){
+            const style=await row.evaluate(el=>{
+              const css=getComputedStyle(el);
+              return [css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth,css.boxShadow];
+            });
+            assert.deepEqual(style,['0px','0px','0px','0px','none'],`${period}: visible border or shadow at ${width}px`);
+          }
+        }
+        if(process.env.RANKING_SCREENSHOT_PREFIX){
+          await page.screenshot({path:`${process.env.RANKING_SCREENSHOT_PREFIX}-${width}.png`,fullPage:true});
+        }
+      };
+      await assertRankingCards();
+      await navigate('hem');
+      if(process.env.RANKING_ONLY){
+        assert.deepEqual(errors,[]);
+        await page.close();
+        continue;
+      }
       const panelRadius=width<=370?22:24;
       if(width<=760){
         await navigate('hem');

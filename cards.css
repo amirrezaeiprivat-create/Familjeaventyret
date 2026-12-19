@@ -31,8 +31,14 @@ body #view-root .home-today-more summary{min-height:44px}
 body #view-root .home-schedule .home-next-tag{font-size:11px!important;letter-spacing:.04em;text-transform:uppercase}
 body #view-root .home-status-links{padding-block:0!important}
 body #view-root .home-status-links button{min-height:44px}
-body #view-root :is(.member-line,.ranking-row,.activity-line,.profile-card,.achievement-card,.creature-card,.companion-card,.chest){border:1px solid #d5daed;box-shadow:0 2px #dce1f1}
-body #view-root :is(.member-line,.ranking-row,.activity-line){padding:9px;margin-block:8px;background:white}
+body #view-root :is(.member-line,.activity-line,.profile-card,.achievement-card,.creature-card,.companion-card,.chest){border:1px solid #d5daed;box-shadow:0 2px #dce1f1}
+body #view-root :is(.member-line,.activity-line){padding:9px;margin-block:8px;background:white}
+body #view-root .ranking-layout .ranking-row {
+ border:0;border-radius:16px;box-shadow:none;background:var(--pale);
+ background:color-mix(in srgb,var(--card,#fff) 60%,var(--pale) 40%);
+ padding:10px 12px;margin:0;
+}
+body #view-root .ranking-layout .ranking-row + .ranking-row { margin-top:8px; }
 body #view-root .is-next [data-quest-primary]:enabled:before{content:none}
 body #view-root .quest-row .quest-action[data-quest-primary]{white-space:normal!important;min-width:68px!important}
 body #view-root .quest-row .quest-info .quest-revision{overflow-wrap:anywhere}
