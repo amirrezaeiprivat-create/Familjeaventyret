@@ -76,6 +76,10 @@ const fixture = (mode,width) => {
 
   return {
     families: {name: 'Testfamilj'}, family_members: members, chores,
+    ...(process.env.SOFT_CARDS_ONLY?{chore_bank_items:[{
+      id:'style-test-offer', title:'Vattna testväxterna', is_active:true,
+      required_people:1, xp_reward:20, token_reward:10, difficulty:'Lätt'
+    }]}:{}),
     family_ranking_prizes:[{season_prize:'Välj nästa familjeutflykt',day_prize:'Välj kvällens musik',week_prize:'Bestäm lördagens film'}],
     weekly_plans: [current, { id: 'next', week_start: '2026-12-07', status: 'open' }],
     creature_ability_requests:[{id:'ability-waiting',requester_id:'p',chore_id:'urgent',status:'pending',request_type:'transfer',created_at:'2026-12-05T13:00:00Z'}],
@@ -240,6 +244,70 @@ const fixture = (mode,width) => {
           await page.screenshot({path:`${process.env.RANKING_SCREENSHOT_PREFIX}-${width}.png`,fullPage:true});
         }
       };
+      const assertSoftCards=async(selector,minRadius=16)=>{
+        const rows=page.locator(selector).filter({visible:true});
+        await rows.first().waitFor({state:'visible', timeout:4000});
+        for(const row of await rows.all()){
+          const style=await row.evaluate(el=>{
+            const css=getComputedStyle(el);
+            return [parseFloat(css.borderTopLeftRadius),css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth,css.boxShadow];
+          });
+          assert.ok(style[0]>=minRadius,`${selector}: radius ${style[0]} at ${width}px`);
+          assert.deepEqual(style.slice(1),['0px','0px','0px','0px','none'],`${selector}: decorative frame at ${width}px`);
+        }
+        await assertShape(selector,minRadius);
+      };
+      if(process.env.SOFT_CARDS_ONLY){
+        await navigate('hem');
+        // Fixture starts with a blocking curse on mobile. Let the example show the next chore.
+        await page.evaluate(()=>{window.gameState.curses=[];window.renderGame()});
+        await assertSoftCards('.home-schedule .is-next .quest-row',20);
+        await assertSoftCards('.home-today-more .quest-row',20);
+        await assertSoftCards('.daily-tools .new-task');
+        await assertSoftCards('.home-status-links',20);
+        const done=page.locator('.home-schedule .is-next .quest-action');
+        const inset=await done.evaluate(el=>el.closest('.quest-row').getBoundingClientRect().right-el.getBoundingClientRect().right);
+        assert.ok(inset>=8,`Klar should sit inside the card at ${width}px, got ${inset}px`);
+        await done.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        const outline=await done.evaluate(el=>[document.activeElement===el,el.matches(':focus-visible'),getComputedStyle(el).outlineStyle]);
+        assert.deepEqual(outline,[true,true,'solid'],`Klar keyboard focus at ${width}px`);
+        if(process.env.SOFT_CARDS_SCREENSHOT_PREFIX){
+          await done.blur();
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.screenshot({path:`${process.env.SOFT_CARDS_SCREENSHOT_PREFIX}-hem-${width}.png`,fullPage:true});
+        }
+        await page.locator('.home-extras > summary').click();
+        await assertSoftCards('.home-extras .member-line');
+        await page.locator('.activity-card summary').click();
+        await assertSoftCards('.activity-card .activity-line');
+        await navigate('uppdrag');
+        await assertSoftCards('.quest-results .quest-row',20);
+        await page.locator('[data-quest-workspace="bank"]').click();
+        await assertSoftCards('.chore-bank-offer',20);
+        await navigate('varelser');
+        await assertSoftCards('.chest',20);
+        await page.locator(width<=760?'.top-avatar':'.sidebar-player').click();
+        await assertSoftCards('.profile-layout .profile-card');
+        await page.locator('.notification-button').click();
+        await assertSoftCards('.notice-inbox .notice-row');
+        await page.locator('[data-notifications-close]').click();
+        if(width<=760){
+          await page.locator('.admin-quick-trigger').click();
+          await page.locator('[data-admin-shortcut="approvals"]').click();
+        }else await page.locator('[data-open-admin-approvals]').click();
+        const approval=page.locator('.admin-inbox [data-approval-key]').filter({visible:true}).first();
+        await approval.waitFor({state:'visible', timeout:4000});
+        const approvalStyle=await approval.evaluate(el=>{
+          const css=getComputedStyle(el);
+          return [css.borderTopWidth,css.borderLeftWidth,css.borderRightWidth,css.boxShadow];
+        });
+        assert.deepEqual(approvalStyle,['0px','0px','0px','none'],`Approval frame at ${width}px`);
+        await assertRankingCards();
+        assert.deepEqual(errors,[]);
+        await page.close();
+        continue;
+      }
       await assertRankingCards();
       await navigate('hem');
       if(process.env.RANKING_ONLY){
@@ -1477,6 +1545,8 @@ const fixture = (mode,width) => {
       assert.ok(rpc.every(name => ['expire_chore_bank_rounds','admin_list_family_creatures','list_unseen_weekly_chests','submit_chore','admin_create_chore_bank_listing','add_current_weekly_chores','add_assigned_weekly_chores','decide_quest_submission','decide_creature_ability_request','set_my_player_avatar','open_creature_chest'].includes(name)),rpc.join(', '));
       await page.close();
     }
-    console.log('Passed: usability flows at 320, 390 and 1280px.');
+    console.log(process.env.SOFT_CARDS_ONLY
+    ? 'Passed: soft-card and keyboard-focus checks at 320, 390 and 1280px.'
+    : 'Passed: usability flows at 320, 390 and 1280px.');
   } finally { await browser?.close(); server.kill(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
