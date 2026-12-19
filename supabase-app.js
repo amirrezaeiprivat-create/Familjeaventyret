@@ -556,6 +556,7 @@
     data.chestCredits = chestCredits;
     data.familyChallenges = familyChallenges;
     state.creatures = data.creatures.map((creature) => { const definition = creatureDefinition(creature.creature_name); return { id: creature.id, catalogId: creature.creature_id, name: creature.creature_name, rarity: creature.rarity.toUpperCase(), rarityKey: creature.rarity, level: creature.level, creatureXp: creature.creature_xp, isCursed: creature.is_cursed, consumedAt: creature.consumed_at, cooldownUntil: creature.cooldown_until ? new Date(creature.cooldown_until).getTime() : null, ready: !creature.consumed_at && (!creature.cooldown_until || new Date(creature.cooldown_until).getTime() <= Date.now()), ability: definition?.ability || '', abilityKey: definition?.abilityKey || '', minLevel: definition?.minLevel || 1, visualTheme: definition?.visualTheme || '' }; });
+    for(const row of [...chores,...bankItems]) if(row.kind!=='curse') ChoreArt.decode(row);
     const allChores = chores;
     data.allChores = allChores;
     data.choreBankItems = bankItems;
@@ -592,7 +593,7 @@
     const mapped = submissions.map((s) => ({ id: s.id, questId: s.chore_id, questTitle: s.chores?.title || 'Uppdrag', submittedBy: members.find((m) => m.user_id === s.user_id)?.display_name || 'Familjemedlem', userId: s.user_id, kind: s.chores?.kind || 'weekly', difficulty: s.chores?.difficulty, submittedAt: new Date(s.submitted_at).getTime(), decidedAt: s.decided_at ? new Date(s.decided_at).getTime() : null, status: s.status, xp: s.xp_reward, tokens: s.token_reward, reason: s.rejection_reason }));
     state.questSubmissions = mapped;
     state.completed = submissions.filter((s) => s.status === 'approved' && s.chores?.kind === 'weekly' && s.user_id === data.member.user_id).map((s) => s.chore_id);
-    state.customQuests = data.chores.filter((c) => c.kind === 'weekly' && (c.chore_assignments || []).some((item) => item.user_id === data.member.user_id)).map((c) => { const assignment = (c.chore_assignments || []).find((item) => item.user_id === data.member.user_id); return ({ id: c.id, title: c.title, detail: c.description, scheduledFor: assignment?.scheduled_for || null, deadlineAt: assignment?.deadline_at || c.deadline_at || null, weekClosesAt: c.weekly_plans?.auto_close_due_at || null, icon: 'dish', color: 'green', xp: c.xp_reward, tokens: c.token_reward, difficulty: c.difficulty || 'Lätt' }); });
+    state.customQuests = data.chores.filter((c) => c.kind === 'weekly' && (c.chore_assignments || []).some((item) => item.user_id === data.member.user_id)).map((c) => { const assignment = (c.chore_assignments || []).find((item) => item.user_id === data.member.user_id); return ({ id: c.id, art:c.art, title: c.title, detail: c.description, scheduledFor: assignment?.scheduled_for || null, deadlineAt: assignment?.deadline_at || c.deadline_at || null, weekClosesAt: c.weekly_plans?.auto_close_due_at || null, icon: 'dish', color: 'green', xp: c.xp_reward, tokens: c.token_reward, difficulty: c.difficulty || 'Lätt' }); });
     state.curses = allChores.filter((c) => c.kind === 'curse').map((c) => {
       const last = c.quest_submissions?.sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at))[0];
       const mine = (c.chore_assignments || []).some((a) => a.user_id === data.member.user_id);
@@ -802,7 +803,7 @@
     const members = data.members.length ? data.members : [{ user_id: data.member?.user_id || 'demo-admin', display_name: data.member?.display_name || 'Admin' }];
     const now = Date.now();
     const items = state.demoBankItems || [];
-    const html = `<section class="card chore-bank-card demo-chore-bank"><div class="chore-bank-heading"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p>Reservera en extrasyssla. När alla platser är fyllda får deltagarna uppgiften.</p></div><span class="chore-bank-mark">＋</span></div>${items.length ? `<div class="chore-bank-list">${items.filter((item) => item.is_active !== false).map((item) => { const reserved = Array.isArray(item.reserved_by) ? item.reserved_by : []; const needed = Math.max(1, Number(item.required_people) || 1); const until = item.cooldown_until ? new Date(item.cooldown_until).getTime() : 0; const cooling = until > now; const left = cooling ? Math.max(1, Math.ceil((until - now) / 86400000)) : 0; return `<article class="chore-bank-offer"><div class="chore-bank-icon">${uiIcon('basket')}</div><div class="chore-bank-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.description || 'Extra syssla')} · ${escHtml(item.difficulty || 'Lätt')}</small><span>+${item.xp_reward} XP · ${item.token_reward} mynt</span><small>${cooling ? `Vilar i ${left} dagar` : `${reserved.length}/${needed} personer reserverade`} · ${bankCooldownDays(item)} dagars vila</small></div><div class="bank-claim-actions">${cooling ? '<span class="level-chip">VILAR</span>' : members.map((member) => { const already = reserved.includes(member.user_id); return `<button class="filter-tab bank-join-button" type="button" data-demo-bank-reserve="${escHtml(item.id)}" data-demo-bank-user="${escHtml(member.user_id)}" ${already ? 'disabled' : ''}>${already ? 'Reserverad: ' : 'Anslut: '}${escHtml(member.display_name)}</button>`; }).join('')}</div></article>`; }).join('')}</div>` : `<div class="chore-bank-empty"><span>${uiIcon('sprout')}</span><b>Inga extrasysslor just nu</b><small>Skapa en syssla i adminpanelen för att prova banken.</small></div>`}</section>`;
+    const html = `<section class="card chore-bank-card demo-chore-bank"><div class="chore-bank-heading"><div><div class="eyebrow">EXTRA ÄVENTYR</div><h2>Sysselbanken</h2><p>Reservera en extrasyssla. När alla platser är fyllda får deltagarna uppgiften.</p></div><span class="chore-bank-mark">＋</span></div>${items.length ? `<div class="chore-bank-list">${items.filter((item) => item.is_active !== false).map((item) => { const reserved = Array.isArray(item.reserved_by) ? item.reserved_by : []; const needed = Math.max(1, Number(item.required_people) || 1); const until = item.cooldown_until ? new Date(item.cooldown_until).getTime() : 0; const cooling = until > now; const left = cooling ? Math.max(1, Math.ceil((until - now) / 86400000)) : 0; return `<article class="chore-bank-offer"><div class="chore-bank-icon">${uiIcon('basket')}</div><div class="chore-bank-copy"><b>${escHtml(item.title)}</b><small>${escHtml(item.description || 'Extra syssla')}</small><small>${cooling ? `Vilar i ${left} dagar` : `${reserved.length}/${needed} personer reserverade`} · ${bankCooldownDays(item)} dagars vila</small></div><div class="bank-claim-actions">${cooling ? '<span class="level-chip">VILAR</span>' : members.map((member) => { const already = reserved.includes(member.user_id); return `<button class="filter-tab bank-join-button" type="button" data-demo-bank-reserve="${escHtml(item.id)}" data-demo-bank-user="${escHtml(member.user_id)}" ${already ? 'disabled' : ''}>${already ? 'Reserverad: ' : 'Anslut: '}${escHtml(member.display_name)}</button>`; }).join('')}</div></article>`; }).join('')}</div>` : `<div class="chore-bank-empty"><span>${uiIcon('sprout')}</span><b>Inga extrasysslor just nu</b><small>Skapa en syssla i adminpanelen för att prova banken.</small></div>`}</section>`;
     const signature = JSON.stringify(items);
     if (current.dataset.demoBankSignature !== signature) { current.outerHTML = html; document.querySelector('#view-root .demo-chore-bank').dataset.demoBankSignature = signature; }
   }
@@ -926,6 +927,7 @@
       }
       title.closest('label').after(list);
     }
+    ChoreArt.attach(form);
     const feedback = document.createElement('div');
     feedback.dataset.composerFeedback = '';
     feedback.setAttribute('role','status');
@@ -1008,7 +1010,7 @@
     const button = form.querySelector('button[type="submit"]');
     const options = document.createElement('details');
     options.className = 'admin-form-options bank-composer-options';
-    options.innerHTML = '<summary>Beskrivning, tid och nya omgångar</summary>';
+    options.innerHTML = '<summary>Ikon, beskrivning och planering</summary>';
     form.insertBefore(options, button);
     options.append(form.elements.description.closest('label'), form.elements.estimatedMinutes.closest('label'), form.querySelector('.bank-v2-publish-options'));
     decorateComposerReward(form);
@@ -1016,6 +1018,7 @@
     form.elements.requiredPeople.closest('label').classList.add('composer-people');
     button.textContent = 'Lägg i Sysselbanken';
     decorateComposerTools(form);
+    options.querySelector('summary').after(form.querySelector('.art-panel'));
   }
   function enhanceWeeklyComposer(form,plan) {
     if(!form||!plan||form.hasAttribute('data-simple-planner')) return;
@@ -1129,7 +1132,7 @@
     const keys=new Map();
     const counts=new Map();
     for(const field of form.querySelectorAll('input[name],select[name],textarea[name]')){
-      if(field.readOnly || field.type==='hidden') continue;
+      if(field.readOnly || (field.type==='hidden' && field.name!=='choreArt')) continue;
       const keyField=field.type==='checkbox'||field.type==='radio';
       const index=counts.get(field.name)||0;
       counts.set(field.name,index+1);
@@ -1421,9 +1424,11 @@
     const toBank=field===week.elements.quickAssignee&&field.value===bankAssigneeValue;
     const toPerson=field.matches('[data-quick-bank-assignee]')&&field.value!==bankAssigneeValue;
     if(!toBank&&!toPerson)return;
-    // Keep approval/booking inputs in their original forms; copy only the common title.
+    // The title and icon follow the chore across assignment types.
     const source=toBank?week:bank,target=toBank?bank:week;
     if(source.elements.title.value||!target.elements.title.value)target.elements.title.value=source.elements.title.value;
+    target.elements.choreArt.value=source.elements.choreArt.value;
+    target.refreshArt();
     if(toBank){
       const last=adminDrafts.get(week.id)?.values.get(JSON.stringify(['quickAssignee',0]))?.value||'';
       field.value=last===bankAssigneeValue?'':last;
@@ -1635,6 +1640,7 @@
     adminDraftForms.forEach(id=>{
       const composer=document.getElementById(id);
       restoreAdminDraft(composer);
+      composer?.refreshArt?.();
       if(composerForm(composer)) paintComposerFeedback(composer);
     });
     const shortcutMode = document.querySelector('#view-root .admin-quick-heading')?.dataset.adminQuickMode;
@@ -1835,7 +1841,7 @@
       { id: 'demo-bank-plants', title: 'Vattna växterna', description: 'Ge familjens växter lite omsorg.', difficulty: 'Mellan', xp_reward: 35, token_reward: 15, is_active: true },
       { id: 'demo-bank-room', title: 'Gör fint i hallen', description: 'Ställ skor på plats och häng upp jackor.', difficulty: 'Svår', xp_reward: 50, token_reward: 25, is_active: true }
     ];
-    window.demoSandbox.weeklyChores = (data.weeklyChores || []).map((chore) => ({ id: chore.id, title: chore.title, detail: chore.description || '', xp: Number(chore.xp_reward)||0, tokens: Number(chore.token_reward)||0, difficulty: chore.difficulty || 'Lätt', assignedTo: (chore.chore_assignments || []).map((assignment) => data.members.find((member) => member.user_id === assignment.user_id)?.display_name).filter(Boolean).join(', ') }));
+    window.demoSandbox.weeklyChores = (data.weeklyChores || []).map((chore) => ({ id: chore.id, art:chore.art, title: chore.title, detail: chore.description || '', xp: Number(chore.xp_reward)||0, tokens: Number(chore.token_reward)||0, difficulty: chore.difficulty || 'Lätt', assignedTo: (chore.chore_assignments || []).map((assignment) => data.members.find((member) => member.user_id === assignment.user_id)?.display_name).filter(Boolean).join(', ') }));
     data.choreBankItems = JSON.parse(JSON.stringify(window.demoSandbox.bankItems));
     window.beginLocalDemo?.();
     decorateDemoAdmin(document.getElementById('admin-create-quest'));
@@ -1960,7 +1966,7 @@
           const participants = item.reserved_by.slice(0, required);
           participants.forEach((participantId) => {
             const member = data.members.find((entry) => entry.user_id === participantId);
-            demoState.customQuests.push({ id: `demo-bank-task-${item.id}-${participantId}-${Date.now()}`, title: item.title, detail: item.description || 'Extra syssla', icon: 'dish', color: 'green', difficulty: item.difficulty || 'Lätt', xp: Number(item.xp_reward) || 0, tokens: Number(item.token_reward) || 0, demoBankId: item.id, assignedTo: member?.display_name || 'Familjemedlem' });
+            demoState.customQuests.push({ id: `demo-bank-task-${item.id}-${participantId}-${Date.now()}`, art:item.art, title: item.title, detail: item.description || 'Extra syssla', icon: 'dish', color: 'green', difficulty: item.difficulty || 'Lätt', xp: Number(item.xp_reward) || 0, tokens: Number(item.token_reward) || 0, demoBankId: item.id, assignedTo: member?.display_name || 'Familjemedlem' });
           });
           const days = bankCooldownDays(item);
           item.cooldown_until = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null;
@@ -2531,7 +2537,7 @@
         const title = String(values.get('title') || '').trim();
         if (!title) return;
         demoState.demoBankItems = demoState.demoBankItems || [];
-        demoState.demoBankItems.unshift({ id: `demo-bank-${Date.now()}`, title, description: String(values.get('description')||'').trim(), difficulty: String(values.get('difficulty')||'Lätt'), xp_reward: Number(values.get('xp'))||0, token_reward: Number(values.get('tokens'))||0, required_people: Math.max(1, Number(values.get('requiredPeople'))||1), cooldown_days: Number(values.get('cooldownDays') ?? 7), reserved_by: [], is_active: true });
+        demoState.demoBankItems.unshift({ id: `demo-bank-${Date.now()}`, title, art:values.get("choreArt")||undefined, description: String(values.get('description')||'').trim(), difficulty: String(values.get('difficulty')||'Lätt'), xp_reward: Number(values.get('xp'))||0, token_reward: Number(values.get('tokens'))||0, required_people: Math.max(1, Number(values.get('requiredPeople'))||1), cooldown_days: Number(values.get('cooldownDays') ?? 7), reserved_by: [], is_active: true });
         window.demoSandbox.workingState = demoState; formElement.reset(); formElement.elements.xp.value = '15'; formElement.elements.tokens.value = '3'; formElement.elements.requiredPeople.value = '1'; formElement.elements.cooldownDays.value = '7'; window.renderGame?.(); window.showToast?.('Sysslan lades till i demolägets Sysselbank.'); return;
       }
       if (formElement.id === 'demo-edit-bank-item' && demoState) {
@@ -2575,7 +2581,7 @@
         await call(client.rpc('admin_update_chore_bank_item', {
           p_item_id: String(values.get('itemId')),
           p_title: String(values.get('title') || '').trim(),
-          p_description: String(values.get('description') || '').trim(),
+          p_description: ChoreArt.encode(String(values.get('description')||'').trim(),data.choreBankItems.find(x=>x.id===values.get('itemId'))?.art),
           p_xp: Number(values.get('xp')),
           p_tokens: Number(values.get('tokens')),
           p_difficulty: String(values.get('difficulty') || 'Lätt'),
@@ -2593,7 +2599,11 @@
       if (data.member.role !== 'admin') return;
       const values = new FormData(event.target);
       const title = String(values.get('title') || '').trim();
-      const description = String(values.get('description') || '').trim();
+      const description = ChoreArt.encode(String(values.get('description')||'').trim(),values.get('choreArt'));
+      if(Array.from(description).length>300){
+        setComposerFeedback(event.target,'error','Korta beskrivningen till 296 tecken eller välj automatisk ikon.');
+        return;
+      }
       const xp = Number(values.get('xp'));
       const tokens = Number(values.get('tokens'));
       const difficulty = String(values.get('difficulty') || 'Lätt');
@@ -2657,7 +2667,7 @@
         await call(client.rpc('admin_update_current_weekly_chore', {
           p_chore_id: String(form.get('choreId')),
           p_title: String(form.get('title') || '').trim(),
-          p_description: String(form.get('description') || '').trim(),
+          p_description: ChoreArt.encode(String(form.get('description')||'').trim(),data.allChores.find(x=>x.id===form.get('choreId'))?.art),
           p_xp: Number(form.get('xp')),
           p_tokens: Number(form.get('tokens')),
           p_difficulty: String(form.get('difficulty') || 'Lätt'),
@@ -2697,7 +2707,7 @@
         const result = await call(client.rpc('admin_update_planned_weekly_chore_group', {
           p_occurrence_ids: occurrenceIds,
           p_title: String(form.get('title') || '').trim(),
-          p_description: String(form.get('description') || '').trim(),
+          p_description: ChoreArt.encode(String(form.get('description')||'').trim(),recurrenceAnchor?.art),
           p_xp: Number(form.get('xp')),
           p_tokens: Number(form.get('tokens')),
           p_difficulty: String(form.get('difficulty') || 'Lätt'),
@@ -2733,7 +2743,7 @@
         await call(client.rpc('admin_update_planned_weekly_chore', {
           p_chore_id: String(form.get('choreId')),
           p_title: String(form.get('title') || '').trim(),
-          p_description: String(form.get('description') || '').trim(),
+          p_description: ChoreArt.encode(String(form.get('description')||'').trim(),data.allChores.find(x=>x.id===form.get('choreId'))?.art),
           p_xp: Number(form.get('xp')),
           p_tokens: Number(form.get('tokens')),
           p_difficulty: String(form.get('difficulty') || 'Lätt'),
@@ -2762,7 +2772,7 @@
       const common = {
         p_plan_id: data.nextPlan.id,
         p_title: title,
-        p_description: String(form.get('detail') || '').trim(),
+        p_description: ChoreArt.encode(String(form.get('detail')||'').trim(),form.get('choreArt')),
         p_xp: Number(form.get('xp')),
         p_tokens: Number(form.get('tokens')),
         p_difficulty: String(form.get('difficulty') || 'Lätt')
@@ -2805,7 +2815,7 @@
       const choreIds = await call(client.rpc('add_current_weekly_chores', {
         p_plan_id: data.plan.id,
         p_title: String(form.get('title')).trim(),
-        p_description: String(form.get('detail') || ''),
+        p_description: ChoreArt.encode(String(form.get('detail')||'').trim(),form.get('choreArt')),
         p_xp: Number(form.get('xp')),
         p_tokens: Number(form.get('tokens')),
         p_difficulty: String(form.get('difficulty') || 'Lätt'),

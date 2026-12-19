@@ -444,6 +444,17 @@ const fixture = (mode,width) => {
         assert.equal(await create.locator('[name="xp"]').isVisible(),false);
         await shot('Familjeaventyret-admin-skapa');
         const titleInput=create.locator('[name="title"]');
+        const picker=create.locator('.art-options');
+        assert.equal(await picker.getByRole('button').count(),12);
+        await titleInput.fill('Duka bordet');
+        assert.equal(await picker.locator('[aria-pressed=true]').getAttribute('title'),'Duka');
+        const plant=picker.getByRole('button',{name:'Växter'});
+        await plant.click();
+        await titleInput.fill('Sköt om rabatten');
+        assert.equal(await plant.getAttribute('aria-pressed'),'true');
+        assert.equal(await create.locator('.art-example strong').innerText(),'Sköt om rabatten');
+        await plant.click();
+        assert.equal(await create.locator('[name=choreArt]').inputValue(),'');
         assert.equal(await create.locator('.task-suggestions').count(),0);
         await titleInput.fill('Duka bordet');
         assert.equal(await titleInput.inputValue(),'Duka bordet');

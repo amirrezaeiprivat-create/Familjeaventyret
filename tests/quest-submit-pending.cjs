@@ -67,10 +67,10 @@ const shim = `window.supabase={createClient(){
   await page.goto(origin);
   await page.locator('body.supabase-active').waitFor();
   await page.getByRole('button',{name:'Markera som klar: Töm diskmaskinen',exact:true}).waitFor({timeout:3000});
-  assert.equal(await otherButton.isVisible(),false,'Home exposes only the next chore by default');
+  assert.equal(await otherButton.isVisible(),true,'Short lists show the other chore directly');
   const choreLabel=await page.getByText('Töm diskmaskinen',{exact:true}).boundingBox();
   const choreAction=await button.boundingBox();
-  assert.ok(choreAction.y>=choreLabel.y+choreLabel.height,'primary action must not cover the title');
+  assert.ok(choreAction.x>=choreLabel.x+choreLabel.width || choreAction.y>=choreLabel.y+choreLabel.height,'primary action must not cover the title');
   assert.ok(choreAction.width>=44&&choreAction.height>=44,'primary action stays thumb-friendly');
   for(const reducedMotion of ['no-preference','reduce']){
    await page.emulateMedia({reducedMotion});
@@ -94,7 +94,7 @@ const shim = `window.supabase={createClient(){
    }
   };
   await shot('Spelare-Hem');
-  await page.locator('.home-today-more > summary').click();
+  if(!await otherButton.isVisible())await page.locator('.home-today-more > summary').click();
   await otherButton.click();
   const retryOther=page.getByRole('button',{name:'Försök igen: Duka bordet',exact:true});
   await retryOther.waitFor();
@@ -139,7 +139,7 @@ const shim = `window.supabase={createClient(){
   assert.deepEqual(calls,['task','task']);
   await page.locator('[data-quest-group="pending"]').click();
   assert.match(await page.locator('.quest-results').innerText(),/Töm diskmaskinen/);
-  assert.equal(await page.locator('[data-quest-status="pending"] .quest-reward').innerText(),'Efter godkännande: 25 XP · 10 mynt');
+  assert.equal(await page.locator('[data-quest-status="pending"] .quest-reward').count(),0);
   await shot('Uppdrag-Vantar');
   assert.deepEqual(errors,[]);
   await page.close();
